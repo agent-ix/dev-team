@@ -32,8 +32,10 @@ One lead can run several teams. Treat the argument as a list.
 
 ## Communication
 
-- **Who talks to whom:** message your planner only; cross-team blockers go
-  through the planner, not lead to lead. Your subagents report to you.
+- **Who talks to whom:** message your planner and your coders; escalate an
+  action that needs the user's authority to the user with `agent-msg escalate`;
+  cross-team blockers go through the planner, not lead to lead. Your subagents
+  report to you.
 - **Send** done, blocked, needs coordination, or handoff. Nothing else (LEAD-R18).
 - **Decide your own work** and record it on the ticket: spec wording and gaps
   (upstream spec wins; write the change), design inside your ticket, the order
