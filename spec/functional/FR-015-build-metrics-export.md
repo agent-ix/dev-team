@@ -28,6 +28,25 @@ The `serve --listen` governor interface required below is not shipped.
 
 ## Behavior
 
+**Kache observations.** `sample` and the scheduled `metrics` exporter observe an
+available kache executable from `PATH` or `IX_BUILD_KACHE`. Kache series are
+host observations and are not joined to individual build requests. They use
+bounded `host`, `store`, and `cache_role` labels; paths, remotes, crate names,
+and error text are never labels.
+
+| Family group | Examples | Meaning |
+|---|---|---|
+| Health and freshness | `ix_kache_up`, `ix_kache_daemon_expected`, `ix_kache_scrape_error`, `ix_kache_observation_ok`, `ix_kache_observation_age_seconds` | Daemon expectation and current or last-good observation state. |
+| Store inventory | `ix_kache_store_bytes`, `ix_kache_store_limit_bytes`, `ix_kache_entries`, `ix_kache_store_inventory_bytes` | Local and bounded remote store capacity and use. |
+| Compile history | `ix_kache_hits_total`, `ix_kache_local_hits_total`, `ix_kache_misses_total`, `ix_kache_remote_hits_total`, `ix_kache_hit_compile_seconds_total`, `ix_kache_miss_compile_seconds_total`, `ix_kache_permit_wait_seconds_total` | Retained compile results, timing, and permit waits. |
+| Remote and collection | `ix_kache_remote_reachable`, `ix_kache_remote_observation_available`, `ix_kache_gc_evicted_entries_total`, `ix_kache_gc_evicted_bytes_total`, `ix_kache_gc_last_run_timestamp`, `ix_kache_passthrough_total` | Observed remote status, collection, and bounded passthrough reasons. |
+
+An absent executable produces no kache series. A failed observation retains
+last-good cache values and reports `ix_kache_observation_ok=0`; `ix_kache_up=0`
+requires a successful observation confirming the daemon is down. Store inventory
+is bounded; `cache_role` comes from validated cache policy and defaults to
+`client`.
+
 The supervised governor (`ix-build serve`, [FR-010](FR-010-scheduler-owned-throttling.md)) serves the Prometheus text over HTTP at `--listen ADDR`, bound to loopback unless told otherwise; it is the same process that samples and throttles. `metrics` writes the same text to standard output or atomically to a file for a textfile collector when the governor is down. The JSON status snapshot of FR-005 carries the same values. Series, labelled by `host` unless noted:
 
 | Series | Type | Extra labels |
@@ -100,6 +119,7 @@ A request whose recorded [FR-010](FR-010-scheduler-owned-throttling.md) end caus
 | FR-015-AC-16 | The sampler emits queue depth only for a source that directly identifies queued waiters; target-directory bytes only for configured, successfully measured directories; and outcome counters only when terminal results can be counted from a truthful source. For the sources specified in this slice, no terminal-outcome source is available, so no build or test outcome series is emitted by the sampler. | Test |
 | FR-015-AC-17 | When a source is unsupported, unobservable, or fails to read or parse, only its derived metric series are omitted, never emitted as zero, and independent source metrics are still sampled. A diagnostic identifies the bounded source and failure reason; when its producer is available, `ix_build_probe_unavailable` uses only the bounded `probe` label and value 1. No unbounded error or path label is emitted. | Test |
 | FR-015-AC-18 | A sample output contains Prometheus text only, with series supported by successful sources and any available bounded unavailable-probe series. `sample` does not create or change the versioned JSON status snapshot, and no sampler-only value is added to it. Failure to read one source does not suppress unrelated valid series or change a running build. | Test |
+| FR-015-AC-19 | A healthy kache fixture emits the documented health, inventory, compile-history, and remote/collection families with bounded labels and counters retained across restart; an absent executable emits no cache series, and a failed observation keeps last-good values with `observation_ok=0` without asserting `up=0`. | Test |
 
 ## Dependencies
 

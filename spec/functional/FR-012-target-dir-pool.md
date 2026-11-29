@@ -50,14 +50,16 @@ case-insensitive filesystems. This prevents two builds from using the same
 directory through aliases or from different worktrees.
 
 **Per-owner mode.** When `target_root` is configured, each owner receives a
-private `CARGO_TARGET_DIR` beneath that root. A later lease for the same owner
-reuses the directory; another owner receives a different directory. At lease
-end, cleanup is skipped while another lease for that owner is active. If
-`trim_after_ms` is configured, the scheduler deletes the owner's directory when
-the newest file's idle age reaches or exceeds that duration. If `max_bytes` is
-configured, it deletes the directory when its measured size exceeds that limit.
-The scheduler refuses symlink entries and never follows or deletes a path
-outside the configured target root.
+private `CARGO_TARGET_DIR` beneath that root for each worktree. A later lease
+for the same owner and worktree reuses the directory; another worktree receives
+a different directory, even for the same owner. At lease end, cleanup is
+skipped while another lease for that target is active. If `trim_after_ms` is
+configured, the scheduler deletes the generated target when the newest file's
+idle age reaches or exceeds that duration. If `max_bytes` is configured, it
+deletes the generated target when its measured size exceeds that limit. Caller-
+supplied `CARGO_TARGET_DIR` values are never trimmed by this policy. The
+scheduler refuses symlink entries and never follows or deletes a path outside
+the configured target root.
 
 ## Acceptance Criteria
 
@@ -70,8 +72,8 @@ outside the configured target root.
 | FR-012-AC-5 | A directory in the pool root that the scheduler did not create appears as foreign in `pool status` and survives `pool prune`. | Test |
 | FR-012-AC-6 | `pool prune` removes free slots older than the configured age or over budget and reports reclaimed bytes; after restart, it releases slots only when lease exit is verified and keeps a slot held while its child group is still running. | Test |
 | FR-012-AC-7 | With a shared compiler cache configured, the job environment points to it, its size counts toward the budget, and hit statistics appear in the job summary; without one, the environment is untouched. | Test |
-| FR-012-AC-8 | In per-owner mode, sequential leases for one owner reuse its `CARGO_TARGET_DIR`, while leases for different owners receive different paths beneath `target_root`. | Test |
-| FR-012-AC-9 | At lease end, a target is deleted when its newest file has been idle for at least `trim_after_ms`, or when its measured size exceeds `max_bytes`; otherwise its artifacts remain available to the next lease for that owner. | Test |
+| FR-012-AC-8 | In per-owner mode, sequential leases for one owner and worktree reuse its `CARGO_TARGET_DIR`, while a different worktree receives a different path beneath `target_root`, including for the same owner. | Test |
+| FR-012-AC-9 | After an owner's final active lease, its generated target is deleted when the newest file has been idle for at least `trim_after_ms` or measured size exceeds `max_bytes`; otherwise artifacts remain available to that owner. A caller-supplied `CARGO_TARGET_DIR` is never trimmed by this rule. | Test |
 | FR-012-AC-10 | Per-owner cleanup is skipped while another lease for that owner is active. A symlink entry or a resolved path that escapes `target_root` is refused, and no path outside the root is deleted. | Test |
 
 ## Dependencies

@@ -17,7 +17,7 @@ PATH `cargo` shim or an explicit
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`
 invocation. In `lease_accounted` mode, each lease is charged and enforced at
 its configured memory cap; admission fits the requested cap plus active lease
-caps within `memory_budget_bytes`. The additional wrapper functions and
+caps within `memory_budget_bytes`. The remaining wrapper functions and
 retirement checks below are target requirements; each row distinguishes current
 shipped behavior from work that remains to be implemented. The tool is Rust
 only, with no Python and no logic-bearing shell.
@@ -41,6 +41,7 @@ Each retired function maps to a requirement:
 | Host admission wrapper: FIFO/load gate and lane locks | `run`, `status`, `cancel`, and `recover` provide shared queue and lease supervision. | Any remaining host-specific lane-lock migration. |
 | Per-lane Cargo admission | PATH `cargo` shim or `run --class <must-fix|point|block|periodic> -- cargo ...`; policy key `real_cargo` selects real Cargo. | No additional admission wrapper is required for Cargo. |
 | Per-ticket build/test admission | PATH `cargo` shim or `run --class <must-fix|point|block|periodic> -- cargo ...`; lease supervision applies to the command. | Repository-specific gate orchestration remains outside the scheduler. |
+| Compiler-cache wrapper | Per-request kache selection is enabled by default when the executable passes a bounded version check; an unavailable or disabled wrapper does not refuse the build, and the lease records the selection. | Cache-specific host metrics are specified in FR-015; cache publication follows the existing policy. |
 
 **Retirement gate.** Existing builds finish under their original wrappers. An
 operator uses `status` and `metrics` evidence over a 24-hour window before
@@ -63,6 +64,7 @@ pending rather than passing.
 | FR-016-AC-3 | The tool tree contains no `.py` file and no shell script with a conditional or loop; Makefile recipes invoke only `cargo` and the built binary. | Inspection |
 | FR-016-AC-4 | Current status: the retirement gate is unobservable until `admission_stall` and `paused_orphan` producers ship; missing observations never count as zero. Target requirement: with producer-backed `status` and `metrics` fixtures, a request waiting 6 minutes with a free slot reports the stall, a paused orphan is reported, and a 24-hour window with at least one build and neither event passes; with no builds it remains unproven and the entry point stays. | Test |
 | FR-016-AC-5 | The reference and migration guide state the cutover order and name `status` and `metrics` as the evidence used for each retirement decision. | Inspection |
+| FR-016-AC-6 | With default cache policy and a kache executable that passes the bounded version check, a request receives the selected `RUSTC_WRAPPER` and records it in the lease. Disabled, missing, unhealthy, or changed-policy selection leaves an empty wrapper and does not refuse the build. | Test |
 
 ## Dependencies
 
