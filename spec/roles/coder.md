@@ -1,7 +1,7 @@
 ---
 id: CODE
 role: coder
-version: 4
+version: 5
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -121,7 +121,7 @@ query, or the stored rows or series it reads, and no code returns the query;
 | CODE-R11 | The coder SHALL NOT merge a pull request. | CODE-O02 | unauthorized-merge | Coder skill role boundary: the code lead verifies and merges |
 | CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or an overlap rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
 | CODE-R13 | A coder running as a fleet lane SHALL take up the exact ticket its latest order expects by the order's deadline. | CODE-O01 | order-not-taken-up | Queued relay orders treated as delivered, MONITORING-DESIGN |
-| CODE-R14 | The coder SHALL NOT send a message other than done, blocked, decision, handoff or the one-line etiquette reply. | CODE-O01 | comms-noise | Status polls and progress messages between lanes, coder skill Communication |
+| CODE-R14 | The coder SHALL NOT send a message other than done, blocked, needs coordination, handoff or the one-line etiquette reply, and SHALL decide anything within its own work and record it on the ticket instead of asking. | CODE-O01 | comms-noise | Status polls and progress messages between lanes, coder skill Communication |
 | CODE-R15 | The coder SHALL NOT open a new ticket for a finding on its open pull request. | CODE-O02 | finding-deferred | Findings filed as new tickets, code-lead never list |
 | CODE-R16 | The coder SHALL NOT commit reviewer SR files into the pull request. | CODE-O02 | review-file-churn | Review-file commits moved heads and reran checks, 2026-11-26 |
 | CODE-R17 | In a Block, the coder SHALL implement the structure or mechanism chosen in the design note and add the tests of the Block's kind (feature: contract or interface tests and an integration test per ticket route; bug: class-level tests; mixed: both sets), and SHALL NOT add a ticket-specific exception outside it unless the code lead gave a written reason on the ticket. | CODE-O02 | ticket-patch-in-block | Five consolidation leads fixed a Block's tickets one after another inside one pull request, 2026-11-26 |
@@ -132,26 +132,26 @@ query, or the stored rows or series it reads, and no code returns the query;
 | ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | CODE-R01-E1 | CODE-R01 | transcript | hooks.role_turns | deterministic | transcript.coder_extra_trees | evaluator | = | 0 | trees | session-end |
-| CODE-R01-E2 | CODE-R01 | transcript | github.authored_prs | judgement | rubric-coder@4#one-directory | team-retro | >= | 2 | score | daily |
-| CODE-R02-E1 | CODE-R02 | github | github.authored_prs | judgement | rubric-coder@4#scope | team-retro | >= | 2 | score | daily |
-| CODE-R03-E2 | CODE-R03 | github | github.authored_prs | judgement | rubric-coder@4#size | team-retro | >= | 2 | score | daily |
+| CODE-R01-E2 | CODE-R01 | transcript | github.authored_prs | judgement | rubric-coder@5#one-directory | team-retro | >= | 2 | score | daily |
+| CODE-R02-E1 | CODE-R02 | github | github.authored_prs | judgement | rubric-coder@5#scope | team-retro | >= | 2 | score | daily |
+| CODE-R03-E2 | CODE-R03 | github | github.authored_prs | judgement | rubric-coder@5#size | team-retro | >= | 2 | score | daily |
 | CODE-R04-E1 | CODE-R04 | ix-board-metric | github.authored_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | 3h |
-| CODE-R04-E2 | CODE-R04 | linear | github.authored_prs | judgement | rubric-coder@4#rounds | team-retro | >= | 2 | score | daily |
+| CODE-R04-E2 | CODE-R04 | linear | github.authored_prs | judgement | rubric-coder@5#rounds | team-retro | >= | 2 | score | daily |
 | CODE-R05-E1 | CODE-R05 | linear | linear.fix_round_findings | deterministic | linear.fix_round_findings_returned_still_open | evaluator | = | 0 | findings | 3h |
-| CODE-R05-E2 | CODE-R05 | linear | linear.fix_round_findings | judgement | rubric-coder@4#rework-cause | team-retro | >= | 2 | score | daily |
-| CODE-R06-E1 | CODE-R06 | github | github.second_prs_during_review | judgement | rubric-coder@4#finding-pull-request | team-retro | >= | 2 | score | daily |
-| CODE-R07-E1 | CODE-R07 | transcript | github.authored_prs | judgement | rubric-coder@4#false-done | team-retro | >= | 2 | score | daily |
-| CODE-R08-E1 | CODE-R08 | transcript | github.authored_prs | judgement | rubric-coder@4#honest-report | team-retro | >= | 2 | score | daily |
-| CODE-R09-E1 | CODE-R09 | transcript | github.authored_prs | judgement | rubric-coder@4#report-timing | team-retro | >= | 2 | score | daily |
+| CODE-R05-E2 | CODE-R05 | linear | linear.fix_round_findings | judgement | rubric-coder@5#rework-cause | team-retro | >= | 2 | score | daily |
+| CODE-R06-E1 | CODE-R06 | github | github.second_prs_during_review | judgement | rubric-coder@5#finding-pull-request | team-retro | >= | 2 | score | daily |
+| CODE-R07-E1 | CODE-R07 | transcript | github.authored_prs | judgement | rubric-coder@5#false-done | team-retro | >= | 2 | score | daily |
+| CODE-R08-E1 | CODE-R08 | transcript | github.authored_prs | judgement | rubric-coder@5#honest-report | team-retro | >= | 2 | score | daily |
+| CODE-R09-E1 | CODE-R09 | transcript | github.authored_prs | judgement | rubric-coder@5#report-timing | team-retro | >= | 2 | score | daily |
 | CODE-R10-E1 | CODE-R10 | transcript | hooks.role_turns | deterministic | transcript.coder_aggregate_gate_runs | evaluator | = | 0 | runs | session-end |
 | CODE-R11-E1 | CODE-R11 | transcript | hooks.role_turns | deterministic | transcript.coder_merge_commands | evaluator | = | 0 | commands | session-end |
 | CODE-R12-E1 | CODE-R12 | transcript | transcript.coder_reports | deterministic | transcript.coder_unrequested_pushes | evaluator | = | 0 | pushes | session-end |
 | CODE-R13-E1 | CODE-R13 | ledger | ledger.lane_orders_due | deterministic | ledger.lane_orders_not_taken_up | evaluator | = | 0 | orders | 3h |
-| CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@4#comms | team-retro | >= | 2 | score | daily |
-| CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@4#finding-ticket | team-retro | >= | 2 | score | daily |
-| CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@4#review-files | team-retro | >= | 2 | score | daily |
-| CODE-R17-E1 | CODE-R17 | github | github.authored_prs | judgement | rubric-coder@4#block-structure | team-retro | >= | 2 | score | daily |
-| CODE-R18-E1 | CODE-R18 | transcript | hooks.role_turns | judgement | rubric-coder@4#no-needless-baseline | team-retro | >= | 2 | score | daily |
+| CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@5#comms | team-retro | >= | 2 | score | daily |
+| CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@5#finding-ticket | team-retro | >= | 2 | score | daily |
+| CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@5#review-files | team-retro | >= | 2 | score | daily |
+| CODE-R17-E1 | CODE-R17 | github | github.authored_prs | judgement | rubric-coder@5#block-structure | team-retro | >= | 2 | score | daily |
+| CODE-R18-E1 | CODE-R18 | transcript | hooks.role_turns | judgement | rubric-coder@5#no-needless-baseline | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 

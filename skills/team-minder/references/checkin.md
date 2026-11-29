@@ -32,7 +32,7 @@ For every incoming escalation append to the configured escalation log:
 
 `time | lane | ticket/question | could-solve-alone (Y/N + reason) | answering rule | coaching sent | outcome`
 
-Triage before routing a decision. A standing-rule question gets one line, `decide by <rule/spec>; do not ask`; coach an avoidable escalation once. Do not acknowledge status messages (MIND-R27).
+Triage before routing a question (SKILL.md Communication). A question the sender can decide gets one line, `Yours to decide: <rule>. Record it on the ticket.`, and is not routed. A repeat from the same lane means a brief or skill invites it: route the text to the owning planner or code lead to fix. Do not acknowledge status messages (MIND-R27).
 
 Report in at most six lines: open deterministic-tool failures first (HIGH, ticket, owner/ETA, fallback), verdict counts and exceptions, corrections, merges versus plan, host-health/capacity issues and spare-agent disposition. A healthy summary must be backed by the record.
 

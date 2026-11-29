@@ -27,8 +27,8 @@ Include each item:
 - Current lane/build capacity source and age, applicable admission policy,
   configured host disk reserve and its source and age, and spec-gap owner
   route. Compare measured free space on the build dir's filesystem with that
-  reserve before admission; missing or stale policy stays unknown and goes to
-  the lead for a decision. Do not invent a universal disk floor or paste a
+  reserve before admission; missing or stale policy stays unknown: record it on the
+  ticket and continue (needs coordination if another lane holds the policy). Do not invent a universal disk floor or paste a
   fixed slot count, old toolchain notice
   or another team's tracker destination from stale `coder-rules.md`.
 - Worktree path and branch. Work only there.
