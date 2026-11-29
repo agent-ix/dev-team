@@ -19,6 +19,8 @@ A supervised governor process, `ix-build serve`, SHALL own host sampling, thrott
 The CLI in dev-tools #55 ships `ix-build queue pause`, `ix-build queue resume`,
 `ix-build metrics` and `ix-build install-tools`. Queue pause holds new admissions
 while running leases finish; it does not pause running processes.
+The durable queue state and install recovery contract is specified in
+[FR-018](FR-018-ix-build-host-lifecycle.md).
 The `hold --reason TEXT [--pause]`, top-level `resume`, `serve`, and
 `service install/status` names below specify the required governor interface;
 they are not shipped commands and must not be used as operator instructions.
