@@ -36,8 +36,9 @@ Each item is a mistake an owner has already corrected, with the reason given.
   gates".
 - Never trust a subagent's gate report without reading the log.
 - Never treat an owner's question as a ruling. Answer it. Don't act on it.
-- Never ask without context, or keep going after asking. The owner can't
-  decide without the use case.
+- Never ask the owner for anything you can decide. Escalate only an action
+  that needs the owner's authority, with the use case, and keep doing other
+  work while you wait.
 - Never interrupt a running coder for new work, even higher-priority work.
   Weave it in at the next slot.
 - Never drop findings because a coder stopped responding. Restate and
