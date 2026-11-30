@@ -24,8 +24,9 @@ State this table's gaps in each cycle's output. A rule whose producer is missing
 | `ix-board fleet status --json` | On main | ix-board FR-034 | none |
 | `ix-board fleet ledger query <view>` | On main; documented views are `idle_minutes`, `idle_lane_with_ready_work_ticks`, `lanes_with_ready_work`, `idle_lane_episode_with_ready_work_max` and `defect_rows`. No view lists open actions by target role | ix-board FR-039 | none |
 | `orchestrator_addressed_actions` ledger view (the backstop to the minder's messages) | Not on main | SWM-288 | none; the backstop is partial |
-| `ix-board fleet assign <lane> <tickets...>` | Not on main | ix-board#94 | ORCH-R01 to ORCH-R05 |
-| `ix-board fleet tick --json` (run by the minder) | Not on main; on ix-board#95 it emits no `need_ready_tickets`, and its busy-ratio and ready-work sources are `unavailable`, so it emits no `add_lane` | ix-board#95 | ORCH-R10, ORCH-R27 |
+| `ix-board fleet assign <lane> <tickets...>` | On main | ix-board FR-035 | none |
+| `ix-board fleet tick --json` (run by the minder) | On main | ix-board FR-038 | none |
+| `ix-board fleet contracts check [--host H] [--json]` | On main | ix-board FR-053 | none |
 | `ix-board fleet plan-coverage` | Not on main | SWM-212 | ORCH-R06 |
 | Drift findings | Not on main | SWM-213 | ORCH-R13 |
 | `ix-board fleet saturation`, `need_ready_tickets` | Not on main | SWM-217 | ORCH-R14, ORCH-R17, ORCH-R20 |
@@ -43,21 +44,21 @@ Each cycle start and end is recorded in the ledger as a cycle event (SWM-255). "
 
 ### 1. Read fleet status
 
-Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. Only a run that exited zero with `complete: true` is evidence that a host or lane is in target, healthy or saturated (ORCH-R07).
+Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. A run that exited zero is the only evidence for a host or lane health claim; defects make the result incomplete and non-zero. Notices do not make rows untrustworthy or prevent exit zero (ORCH-R07).
 
 | Result | Meaning | Action |
 |---|---|---|
-| Exit 0, `complete: true` | Complete | Act on every row. A health statement may cite this run, in this cycle. |
-| Exit 1, `complete: false` | Partial: `defects` non-empty | Act on every row, route every defect (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
+| Exit 0 | Every lane has a determined class; notices may be present | Act on every row. A health statement may cite this run, in this cycle. |
+| Exit 1 | Incomplete: `complete: false`, `defects` non-empty | Act on every row, route every defect (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
 | Exit 3, 4, other, timeout, or command missing | No rows | Treat as a probe defect (step 2) and make no health statement (ORCH-R07). |
 
-The words "in target", "all hosts", "healthy" and "saturated" appear in output only next to the exit-0 `complete: true` run that supports them, from the same cycle. Otherwise the output says what was measured and that the run was incomplete (ORCH-R07).
+The words "in target", "all hosts", "healthy" and "saturated" appear in output only next to the exit-0 run that supports them, from the same cycle. Otherwise the output says what was measured and that the run was incomplete (ORCH-R07).
 
 ### 2. Fix or route every defect
 
 A failed probe, a missing command or any `defects` row is fixed, or routed to a named owner with a ticket, in the cycle it appears (ORCH-R08). The orchestrator owns `fix_source` until it routes it by ticket to the owning repository (Ownership table). Name the defect's source and host in the ticket (ORCH-R08). These are defects to route under ORCH-R08:
 
-- Any `fleet status` defect kind, including `ledger_unwritable`, and the `relay_read_errors` defect a `fleet assign` report carries (ORCH-R08).
+- Any `fleet status` defect kind, including `ledger_unwritable`, every fleet source-contract violation, and the `relay_read_errors` defect a `fleet assign` report carries (ORCH-R08). Notices are not defects and do not trigger defect routing.
 - One `interim_mode` defect per cycle naming every producer in the availability table that is missing (Interim mode).
 - An `owner_unreachable` gap from plan-coverage: `fleet assign` refuses to move a ticket off a lane on a stale host, so the gap cannot be closed with the tools. Route it citing SWM-287 and do not try to re-assign it (ORCH-R06).
 - Every `fleet assign` refusal that no re-run can clear (step 6) (ORCH-R08).
@@ -96,7 +97,7 @@ Select work from the ready queue with `ix-board next --team <TEAM>` and send eac
 
 `ix-board fleet assign <lane> <ticket> [<ticket>...]`
 
-(ix-board#94). Until it is installed, ORCH-R01 to ORCH-R05 are `n.a.` and no assignment is sent (Interim mode). For every assignment:
+(ix-board FR-035). For every assignment:
 
 1. The first ticket of the chain is the exact ticket the lane is expected to take up; the order carries it as `--expect-ticket` (ORCH-R01). Never send an order without a named ticket (ORCH-R01).
 2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
