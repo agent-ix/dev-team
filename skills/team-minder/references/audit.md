@@ -27,7 +27,7 @@ After one audit interval without a named owner **and** ETA (either missing), esc
 Reread check-in and escalation records, scheduler listing and actual run evidence for the full two-hour window:
 
 - Did every scheduled 30-minute check-in happen on time, and did tick/audit loops remain live? List scheduled versus actual times, missing/late runs and their correction.
-- Did any lane remain SUSPECT or IDLE-CONFIRMED for two consecutive check-ins? Did the same-pass correction result in a remote artifact? List every breach and current owner/action.
+- Did any minder check-in verdict remain SUSPECT or IDLE-CONFIRMED for two consecutive check-ins? Did the same-pass correction result in a remote artifact? List every breach and current owner/action. Keep these verdicts separate from lane classes; UNKNOWN remains unknown and cannot count as working or idle.
 - Was any ticket quiet for two hours (no relevant pushed commit, PR change, ticket comment or merge) while its lane was reported working? Read the destinations again; do not trust “posted” claims or build activity.
 - Do the two ground-truth lane samples per host agree with the recorded check-in verdicts? Record both readings and route discrepancies as tool/process defects.
 - Which PRs merged versus the configured plan and dependencies? Count delivery against planned work, not commits/tests as substitutes. Name blocked chains and route sequencing decisions without merge/rebase instructions.

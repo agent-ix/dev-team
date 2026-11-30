@@ -10,7 +10,7 @@ Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeou
 | 0 with no rows, or a scope that matches no row | No lane to mind | Route an `empty_fleet` defect to the orchestrator with the scope and `run_ms` (MIND-R02). |
 | 1 | Incomplete: `complete` false, `defects` non-empty | Act on every row and route every defect (step 2). Do not make health claims. |
 | 3 | `[fleet]` configuration refused | Route to the orchestrator as a defect with stderr (MIND-R02). |
-| 4, other, timeout, or command missing | No rows | Route to the orchestrator as a defect with the command, status and stderr (MIND-R02). The installed `ix-board` must have `fleet` (ix-board main 16b01d9 or later). |
+| 4, other, timeout, or command missing | No rows | Route to the orchestrator as a defect with the command, status and stderr (MIND-R02). The installed `ix-board` must provide `fleet status` (FR-034) and `fleet tick` (FR-038). |
 
 A quiet report is never health (MIND-R02). The `hosts` summary counts `UNREACHABLE` lanes as not working. `UNKNOWN` is never `IDLE`; inspect its pane first and emit or execute `investigate_lane`. Never push work to an unknown lane. `STALE-ORDER` is the `stale_order` flag on a row, not a class. A contradiction is a fleet tool fault: report it on the project, not as a lane fault. Only `defects` affect row trust; `notices` describe known permanent or informational states and do not make the run incomplete.
 
@@ -52,15 +52,17 @@ Admission charges each lease cap against the sum of active lease caps and the
 configured memory budget in `lease_accounted` mode. Do not launch a competing
 Cargo command through a project wrapper.
 
-The status classes are `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE` and `UNKNOWN(reason|contradiction)`. `stale_order` is a separate flag.
+The status classes are `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE` and `UNKNOWN(reason|contradiction)`. `stale_order` and `unreported_branch` are separate flags; neither changes the class.
+
+Record `unreported_branch` with the lane evidence in the tick report. The flag does not itself change the class or authorize a push.
 
 | Class or action | Action |
 |---|---|
 | `WORKING` | None. |
 | `IDLE` with a remaining ticket on its assignment list | The turn is closed and all work facts are known. Push the next ticket (step 4) (MIND-R03). If this minder's own order to the lane is still inside its ack deadline, push nothing; step 4.3 and 4.4 handle it (MIND-R10). |
 | `IDLE` with an empty assignment list (`route_idle_lane`) | Route to the orchestrator with the row evidence: lane, idle age, empty list (MIND-R18). Assignment is the orchestrator's. |
-| `WAITING(tool)`, `WAITING(build)`, `WAITING(child)` | No push. Keep the named active work and its evidence in the report. |
-| `UNKNOWN(reason|contradiction)` / `investigate_lane` | Inspect the pane first, record the observation, and never push work. For a BLOCKED lane, the action goes to its lead. |
+| `WAITING(tool)`, `WAITING(build)`, `WAITING(child)` | No push. Keep the named active work and its evidence in the report. WAITING has no time limit while the tool, build or child work is verifiably running. |
+| `UNKNOWN(reason|contradiction)` or lane-scoped evidence defect / `investigate_lane` | Inspect the pane first, record the observation, and never push work. When the lane class is BLOCKED, `investigate_lane` is addressed to its lead. |
 | `BLOCKED(dialog)`, or `BLOCKED(question)` whose evidence shows `ix_fleet_lane_blocked{reason=queued_question}`, matching a [standing order](standing-orders.md) | Answer per the order and log it (step 5) (MIND-R11, MIND-R12). |
 | `BLOCKED(question)` with relay reason `question` (free-form), `BLOCKED(login)`, `BLOCKED(usage_limit)`, or a dialog or queued question with no matching order | Escalate to the lane's lead with the reason (MIND-R13). Send no input to the pane (MIND-R14). |
 | `STUCK`, `LOOP` | Escalate to the lane's lead (MIND-R04). |
@@ -74,7 +76,7 @@ The status classes are `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`
 
 Send no relay message to a `BLOCKED` lane; a standing-order answer through herdr is the only input it gets (MIND-R19).
 
-A row with an unrecognized class is undetermined: inspect the pane first, do not push, and report the class contract fault to the ix-board project. For `UNKNOWN`, execute `investigate_lane` by looking at the pane first; never push work (MIND-R01). Each lane action starts at rung 0 of the escalation ladder (step 6).
+A row with an unrecognized class is undetermined: inspect the pane first and do not push; follow the action emitted by `fleet tick` without re-deriving the class (MIND-R01). Each lane action starts at rung 0 of the escalation ladder (step 6).
 
 ### 4. Push the next ticket
 

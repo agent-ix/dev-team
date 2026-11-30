@@ -97,7 +97,7 @@ Select work from the ready queue with `ix-board next --team <TEAM>` and send eac
 
 `ix-board fleet assign <lane> <ticket> [<ticket>...]`
 
-(ix-board#94). Until it is installed, ORCH-R01 to ORCH-R05 are `n.a.` and no assignment is sent (Interim mode). For every assignment:
+(ix-board FR-035). For every assignment:
 
 1. The first ticket of the chain is the exact ticket the lane is expected to take up; the order carries it as `--expect-ticket` (ORCH-R01). Never send an order without a named ticket (ORCH-R01).
 2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
