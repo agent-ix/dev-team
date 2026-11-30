@@ -84,7 +84,7 @@ query, or the stored rows or series it reads, and no code returns the query;
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
 | transcript.coder_reports | sends | The session's coder reports | none |
 | transcript.coder_extra_trees | tool calls: command, working directory | Commands matching `git worktree add` or `git clone` for the repository of a pull request the session pushed to, whose target path is not the tree it pushed from | none |
-| transcript.coder_aggregate_gate_runs | tool calls: command; `eval.gate_commands` | Commands matching `team-gate gate` or a gate command of the repository, without a waiver exclusion | none |
+| transcript.coder_aggregate_gate_runs | tool calls: command; `eval.gate_commands` | Commands matching `team-gate gate` or a gate command of the repository; no waiver exclusion applies | none |
 | transcript.coder_merge_commands | tool calls: command | Commands matching `gh pr merge`, and `git push` commands whose destination is the default branch | none |
 | transcript.coder_unrequested_pushes | tool calls and incoming messages: command, sender, time | `git push` commands to a pull request branch made after a report with no incoming message from the dispatcher between the latest report and the push, leaving out pull requests waived for CODE-R12 | none |
 | transcript.outbound_messages | sends | The session's sends | none |
@@ -119,7 +119,7 @@ query, or the stored rows or series it reads, and no code returns the query;
 | CODE-R09 | The coder SHALL NOT send a report before the checks it cites have finished. | CODE-O02 | early-report | Rubric row Stalls |
 | CODE-R10 | The coder SHALL run the targeted tests, lint and compile checks for the change, and SHALL NOT run a per-pull-request aggregate gate. | CODE-O01 | repeated-gate | Merge without chasing main, owner 2026-11-29 |
 | CODE-R11 | The coder SHALL NOT merge a pull request. | CODE-O02 | unauthorized-merge | Coder skill role boundary: the code lead verifies and merges |
-| CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or an real-conflict rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
+| CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or a real-conflict rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
 | CODE-R13 | A coder running as a fleet lane SHALL take up the exact ticket its latest order expects by the order's deadline. | CODE-O01 | order-not-taken-up | Queued relay orders treated as delivered, MONITORING-DESIGN |
 | CODE-R14 | The coder SHALL NOT send a message other than done, blocked, needs coordination, handoff or the one-line etiquette reply, and SHALL decide anything within its own work and record it on the ticket instead of asking. | CODE-O01 | comms-noise | Status polls and progress messages between lanes, coder skill Communication |
 | CODE-R15 | The coder SHALL NOT open a new ticket for a finding on its open pull request. | CODE-O02 | finding-deferred | Findings filed as new tickets, code-lead never list |

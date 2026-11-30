@@ -2,10 +2,12 @@
 
 `scripts/team-gate` runs a team's aggregate gate and appends one JSONL line per
 gate run or dependency re-pin. The retro tooling (`ix-board retro snapshot`)
-reads that log for full gates per PR, re-pins and build-lock wait, so run every
-gate through it.
+reads that log for historical full gates per PR, re-pins and build-lock wait.
+Do not run an aggregate gate per PR or require a gate record or waiver for
+omitting it. Full-main testing belongs to a separate rolling lane.
 
-Run in the target repository after setting `DEV_TEAM_ROOT` to this plugin's
+The following example documents the historical invocation, not a current
+per-PR instruction. It ran in the target repository after setting `DEV_TEAM_ROOT` to this plugin's
 resolved installation directory and configuring `TEAM`, `PR_NUMBER` and
 `TEAM_GATE_LOCK` for the lane's current admission policy.
 
@@ -17,8 +19,8 @@ TEAM="$TEAM" "$DEV_TEAM_ROOT/skills/code-lead/scripts/team-gate" repin --pr "$PR
 
 Each line carries `pr`, `kind` (`gate` or `repin`), `requested_lock_at`,
 `acquired_lock_at`, `started_at` and `finished_at` in UTC. It carries no commit
-hash and no exit status, so record each gate run on the ticket with a
-[gate record](lead-records.md#gate).
+hash and no exit status. Historical ticket records use the
+[gate record](lead-records.md#gate) format; it is no current merge condition.
 Lock wait is `acquired_lock_at` minus `requested_lock_at`; set
 `TEAM_GATE_LOCK` to the command that waits for a build slot, otherwise the wait
 is zero. The wrapper returns the gate command's exit status unchanged.

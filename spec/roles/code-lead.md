@@ -68,6 +68,9 @@ value, and a session row is `unavailable` unless the scope and window hold
 exactly one session of this role (dev-team FR-001, FR-008). A value whose
 configuration is absent is `unavailable`.
 
+Gate-related query rows below retain historical telemetry definitions; current
+merge-policy evaluations do not require their records or gate coverage.
+
 The Producer column states what exists on ix-board `origin/main`: `computed`
 means ix-board computes the value today and only its registration as an
 evaluator query is open; `none` means no ix-board requirement defines it.
@@ -103,7 +106,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | github.review_ready_prs | GitHub `createdAt`, draft events, state | Pull requests ready for review at some time in the window and not closed unmerged | none |
 | github.review_ready_prs_undispatched | the same; `reviewer` comments; lead transcripts: agent dispatch calls; `eval.review_age_limit_hours` | Pull requests whose ready-for-review time plus the limit is in the window, with neither a `reviewer` comment nor a lead dispatch whose prompt names `/reviewer` and the pull request number by that deadline; one still without either from an earlier window is counted again. A pull request with no comment and an unreadable lead transcript makes the value `unavailable` | none |
 | github.merges_beyond_reviewed_change | GitHub merged head and commits; review markers; `rebase` and `final-fix` records | Pull requests merged in the window whose merged head is not review-covered | none |
-| github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Pull requests merged in the window that require a gate and whose merged head is not gate-covered, leaving out pull requests waived for LEAD-R11 | none |
+| github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Historical: pull requests merged under the former policy that changed a non-Markdown file and whose merged head was not gate-covered, excluding historical LEAD-R11 waivers | none |
 | github.prs_ready_to_merge | GitHub pull requests and base branches; markers and records | Pull requests that were ready to merge at some time in the window and are not closed unmerged | none |
 | github.ready_prs_unmerged_over_hour | the same; merge time | Pull requests of `github.prs_ready_to_merge` merged, or still open at evaluation, more than 3600 seconds after becoming ready, leaving out pull requests waived for LEAD-R17 | none |
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
@@ -142,7 +145,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R06 | The code lead SHALL NOT run an aggregate gate per pull request. | LEAD-O02 | aggregate-per-pr | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R07 | The code lead SHALL fold a required dependency pin into the pull request that needs it, never into a repin-only pull request. | LEAD-O02 | repin-churn | Rubric row Pin discipline |
 | LEAD-R08 | The code lead SHALL NOT merge a pull request with a finding whose latest outcome is still-open or missing, other than a finding its one-line final fix closes. | LEAD-O04 | open-finding-merged | Rubric row Merge safety |
-| LEAD-R09 | The code lead SHALL NOT merge a change that no review covered, other than a one-line final fix it read, or an real-conflict rebase whose confined check passed. | LEAD-O04 | unreviewed-change-merged | Rubric row Merge safety; code-lead verify before merge |
+| LEAD-R09 | The code lead SHALL NOT merge a change that no review covered, other than a one-line final fix it read, or a real-conflict rebase whose confined check passed. | LEAD-O04 | unreviewed-change-merged | Rubric row Merge safety; code-lead verify before merge |
 | LEAD-R10 | The code lead SHALL merge only a pull request that carries a recorded independent review. | LEAD-O04 | unreviewed-merge | Rubric row Merge safety; subagents quoted gate output they never ran, code-lead verification |
 | LEAD-R11 | The code lead SHALL verify the targeted checks and one independent review once per pull request, and merge when GitHub shows no conflict even if main advanced, using the existing admin merge method pinned to the full head with `--match-head-commit`. | LEAD-O04 | merge-safety | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R12 | The code lead SHALL give each ticket one worktree, shared by coder, reviewer and gate. | LEAD-O02 | duplicate-worktree | Rubric row One directory |

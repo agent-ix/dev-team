@@ -32,9 +32,10 @@ Include each item:
   fixed slot count, old toolchain notice
   or another team's tracker destination from stale `coder-rules.md`.
 - Worktree path and branch. Work only there.
-- State any explicit repo or org rule that overrides the default of one
-  aggregate gate before merge. Do not request an
-  aggregate gate before review or during fix rounds.
+- Targeted checks and one independent review run once per PR. No per-PR
+  aggregate gate, gate record or waiver is required. Main advancing, including
+  file overlap, triggers no merge-main operation or recheck. After real
+  conflict resolution, rerun only checks for what the resolution touched.
 - Standing rules: no ceremony (ask "does running code read this today?"), no
   compatibility layers, no vendoring or copying between repos, and never
   propose them, code comments explain code and never narrate history or cite
@@ -43,14 +44,14 @@ Include each item:
 - Its own build dir inside the worktree, never a shared one (for Rust,
   `CARGO_TARGET_DIR=<worktree>/target`, covered by the repo's `.gitignore`). A
   gate log built on a shared target dir is not evidence. Retain this same
-  private cache through freeze, review, fix rounds and the lead's final gate;
+  private cache through freeze, review, fix rounds and merge verification;
   do not create a second target. The lead checks measured free space against
-  the current configured reserve before the final gate too.
+  the current configured reserve before further checks too.
 - Spec-only diff (markdown under the spec directory, no code or tests): no
   gate. If the edit touches a file a test embeds, tell the leader instead of
   skipping.
 - Before opening the PR, run focused tests, lint, and compile checks only. The
-  code lead runs the aggregate gate once before merge. If the leader tells
+  code lead verifies these results before merge. If the leader tells
   you your work is folded elsewhere, stop checks and push nothing.
 - Commit early. Commit before running any gate.
 - Cheap tier first, in this order: batch the related code and test edits
@@ -64,22 +65,18 @@ Include each item:
   already records the failure; follow Evidence and baselines in the
   code-lead skill (LEAD-R28, CODE-R18).
 - While iterating, run only the tests and lint the change touches.
-- Name touched Rust crates and focused check/lint/test commands. Reserve the
-  workspace aggregate for the lead's final gate; do not demand duplicate
+- Name touched Rust crates and focused check/lint/test commands. Do not demand
   whole-workspace clippy/feature sweeps from every coder. Name any required
   dependency pin owner/window and include its update in this consuming PR.
-- Final gate log, recorded by the code lead before merge:
-  `make ci > <log> 2>&1; rc=$?; echo "exit=$rc" >> <log>`
-  (use the repo's own aggregate gate in place of `make ci`; if that gate has
-  several steps, join them with `&&` so the exit is honest). Capture `rc`
-  before echoing. Keep the log outside the repo and report its path and exit
-  code. Do not run this gate before review or during fix rounds.
+- Capture targeted-check logs and exit codes honestly. Keep logs outside the
+  repo. Do not use `merge-gate-recipe --preflight` or `--run`; the plain form
+  may select targeted tests.
 - Freeze the candidate once focused checks are clean: push the branch and open
   the PR, then stop changing it. Do not merge. This frozen diff, tests
   included, is what the reviewer reviews — including whether each new test's
   failure case actually exercises the intended path.
 - For a priority-goal PR, do not take another task until the lead reports the
-  PR merged, including while waiting for review, disposition or the final gate.
+  PR merged, including while waiting for review, disposition or merge verification.
 - If something is missing or unclear, say so in the report instead of guessing.
   Questions go in the report too; keep working on everything that doesn't
   depend on the answer.
@@ -90,7 +87,7 @@ Include each item:
   another lane's cache. End with a report in this shape:
   - PR number
   - Retained worktree and private build-cache path (or no cache needed)
-  - Gate log path and exit code
+  - Targeted-check log paths and exit codes
   - Done, found, left undone
   - Decisions the leader or owner must make
   - Lessons worth remembering for later tickets (optional)
@@ -138,8 +135,7 @@ replacement's end-to-end test passes.
   the reported behavior. On a file outside the PR's file list, record that
   result in the finding's `outside_diff_failure`.
 - Run the focused checks the review actually needs and report log paths and
-  exit codes. Do not run the aggregate gate during review; the code lead runs
-  it once before merge.
+  exit codes. Do not run a per-PR aggregate gate.
 - Do not run a baseline or mutate the code under test to show the failure when
   the ticket or CI already records it (LEAD-R28).
 - For a re-review or a disposition pass: follow-up messages from your
@@ -162,7 +158,7 @@ leader <name>, fix round for PR #N (your original brief)." Then include:
   ticket (see [SR-file custody](#sr-file-custody)).
 - Fix inside the same PR and branch. One pusher per branch.
 - Reuse the ticket's retained private cache in its sole worktree; retain it
-  again at handback for disposition and the lead's final gate.
+  again at handback for disposition and merge verification.
 - Run confined checks only (build, lint, touched tests, affected integration
   tests, and docs). Never run the aggregate gate during a fix round. Record
   check results and any build-lock wait.
@@ -177,8 +173,7 @@ leader <name>, fix round for PR #N (your original brief)." Then include:
   Keep these checks confined to the fix-round changes; do not run the aggregate
   gate in a fix round.
 - Any correction made after a confined check reruns only the checks it touches.
-  The one aggregate gate runs before merge,
-  subject to explicit repo or org rules (see
+  No per-PR aggregate gate is required (see
   [verify before merge](#verify-before-merge)).
 
 If the original coder can't be resumed (session gone, harness restarted),
@@ -252,33 +247,28 @@ the head, reruns checks and adds churn. They live on the tracker ticket.
 
 ## Verify before merge
 
-Run the repo's aggregate gate exactly once before merge. The code lead owns
-this check, after review and all fix rounds finish. Do not run an aggregate
-gate before review or during a fix round. Rerun it only after a failed run, or
-when the head changed beyond what the passing run covers (a passing overlap
-rebase and a one-line final fix are covered). Follow
-an explicit repo or org rule when it overrides this default, and post a
-[waiver record](lead-records.md#waiver) for the rule it replaces. Record every
-gate run with a [gate record](lead-records.md#gate), and any build-lock wait,
-in the ticket's state record. Fix rounds, dependency re-pins, and cross-repo
-checks use confined checks only.
+Verify the targeted checks and the one independent review once per PR. Keep
+review methods, findings, test and tag requirements intact. No aggregate gate,
+gate record or waiver is required for omitting it. Do not use
+`merge-gate-recipe --preflight` or `--run`; its plain form may select tests.
+Full-suite testing of main belongs to a separate rolling lane. The author lane
+fixes any main regression its merge causes.
 
-Subagents have quoted gate output they never ran. Check these yourself:
+Check these yourself:
 
-1. The gate log's last line carries `exit=0`. A log from a shared target dir
-   is not evidence.
-2. `gh pr view <N> --json mergeable` shows the PR is mergeable.
-3. If main moved since the gate ran, compare
-   `git diff --name-only <base> origin/main` (`<base>` is
-   `git merge-base <branch> origin/main`) against the PR's files. Overlap means
-   rebase and rerun the confined check — send the rebase to the branch's
-   coder; one pusher per branch — then post a
-   [rebase record](lead-records.md#rebase) with the check's exit status.
-   No overlap means no rerun (LEAD-R26).
-4. A PR outside a spec-only directory has the full-gate evidence required by
-   the repo's policy. Tests can
-   embed docs. A markdown-only spec PR that touches no embedded file skips
-   the gate.
+1. The targeted-check logs show passing exit statuses for this change. A log
+   from a shared target dir is not evidence.
+2. `gh pr view <N> --json mergeable` shows no conflict. Unknown mergeability
+   is not evidence of no conflict; re-read GitHub's state when available.
+3. Do not merge main into the branch or repeat checks because main moved,
+   including file overlap. After resolving a real conflict, ask the branch's
+   coder to rerun only checks for what the resolution touched; one pusher per
+   branch. Record the confined result with a
+   [rebase record](lead-records.md#rebase).
+4. Merge as soon as the conditions above and review conditions below hold,
+   even if main advanced. Review the diff and pin the full checked head:
+   `gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full-head-sha>`.
+   Use a merge commit for stacked PRs.
 5. The ticket's review comments carry `/reviewer`'s markers, matched to
    *this* PR, not an older review left on the same ticket:
    a `<!-- reviewer ... pr=<repo>#<N> ... -->` comment per
@@ -307,6 +297,6 @@ Subagents have quoted gate output they never ran. Check these yourself:
    fix round is still owed, not a PR ready to merge, unless your final-fix
    record names it.
 7. The head you merge is covered: it is the `head=` of the latest reviewer or
-   disposition marker and of a passing gate record, or differs from each only by
-   a passing rebase record or a final-fix record
+   disposition marker, or differs from it only by
+   a passing real-conflict rebase record or a final-fix record
    ([lead records](lead-records.md)).

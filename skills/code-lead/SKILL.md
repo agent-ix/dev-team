@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull ready work from the team's tracker plan in order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 5
+role_spec_version: 6
 ---
 
 # Code Lead
@@ -10,7 +10,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 5. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 6. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -109,7 +109,8 @@ One lead can run several teams. Treat the argument as a list.
 - git, `gh` (or the org's equivalent), and a tracker CLI (for example
   `linear`). No dependency edges in the tracker: use its milestones or stated
   order, or ask for the ordered list.
-- A **gate** is the repo's aggregate CI check (`make ci` or equivalent).
+- An **aggregate gate** is the repo's full CI check (`make ci` or equivalent);
+  it is not a per-PR merge condition.
 - The work-task skill is the repo's own, if installed (`/github-work-task`,
   `/linear-work-task`). quoin skills are optional; without quoin the reviewer
   checks acceptance criteria against tests by hand.
@@ -261,9 +262,9 @@ Steps:
    PR exists. It is not a PR review: it does not count toward one reviewer review
    per PR (REV-R01) or the review-round tripwire (LEAD-R24). Resume the same
    reviewer for the diff review when possible.
-5. **No needless merge-check reruns.** When main moved and the moved files do
-   not overlap the files the PR changes, do not rerun the merge check
-   (LEAD-R26).
+5. **No chasing main.** Main advancing, including overlapping files, does not
+   trigger a merge-main operation or recheck. Resolve real conflicts and rerun
+   only checks for what the resolution touched (LEAD-R26).
 6. **Waiting is not a state** (LEAD-R25). At every tick, a lead that is waiting
    names the exact wait (build slot, review, decision) and starts the next
    independent step.
@@ -352,7 +353,7 @@ universal destination from another team's instructions.
    working on what does not depend on the answer.
 4. **Freeze:** the coder opens the PR. Nothing changes on the branch until
    review returns. Retain its sole worktree and named private cache through
-   review, fix rounds and the final aggregate gate; freeze is not completion.
+   review, fix rounds and merge verification; freeze is not completion.
 5. **Review:** dispatch the reviewer within the review age limit of the PR
    becoming ready for review (LEAD-R02): one hour, unless the team's
    `review_age_limit_hours` in `$TEAM_RETRO_HOME/<team>/eval.json` (default root
@@ -367,7 +368,7 @@ universal destination from another team's instructions.
    ([fix-round message](references/briefs.md#fix-round-message)).
 7. **Disposition:** skip if the review found nothing and still covers the head
    you will merge ([verification](references/briefs.md#verify-before-merge) item
-   7). A change it does not cover, such as a gate failure fixed after a clean
+   7). A change it does not cover, such as a targeted-check failure fixed after a clean
    review, goes back to the same reviewer, which reviews it and records the new
    head (LEAD-R09). For findings, resume the same reviewer for a disposition
    pass ([message](references/briefs.md#disposition-pass-message)): one pass,
@@ -407,58 +408,59 @@ Merge only a PR that carries a recorded independent review (LEAD-R10) and has
 no open finding (LEAD-R08): every finding's latest outcome is `fixed`,
 `rejected`, `deferred` or `accepted-no-change`, or your recorded one-line final
 fix closes it. Merge no change that no review covered, other than that final
-fix or an overlap rebase whose confined check passed
+fix or a real-conflict rebase whose confined check passed
 (LEAD-R09). Pin the merge to the head you checked with `--match-head-commit`.
 
-When `/reviewer` has posted the methods it recorded as selected for the diff
-to the tracker, and every finding is fixed, the code lead merges:
-`gh pr merge <N> --squash`, adding `--admin` where org rules allow. That is
-the whole condition. The planner's sign-off and extra evidence comments are not
-required. Run the repo's aggregate gate once, after the review is clean and
-before merging, not earlier (LEAD-R20), and record every run on the ticket
-([gate record](references/lead-records.md), LEAD-R19). Rerun it only after a
-failed run or when the head changed beyond what the passing run covers
-(LEAD-R06). Merge no PR that changes a file other than Markdown without a
-passing gate that covers the merged head (LEAD-R11): the gated head itself, or
-one that differs only by a passing overlap rebase or a
-recorded one-line final fix. Earlier fix rounds, re-pins and cross-repo checks
-use confined checks only. A PR with only spec markdown skips the gate (if a
-test embeds the edited file, tell that file's owner). A repo, org or direct user
-rule that differs wins; record it for the PR with a
-[waiver record](references/lead-records.md#waiver) naming the rule it replaces
-and the text that states the difference. Post none without such a rule
-(LEAD-R21). Merge within one hour of the PR becoming ready to merge, which is the
-latest of the clean review that covers the head, the passing covering gate and
-any later rebase check, unless a repo, org or user rule holds it (LEAD-R17).
+Run the targeted tests and one independent review once per PR (LEAD-R11).
+Preserve every selected review method, finding bar, test and requirement-tag
+rule. Once review findings are resolved and targeted checks pass, merge as
+soon as GitHub shows no conflict, even if main advanced:
+`gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full-head-sha>`.
+Use a merge commit for stacked PRs. Review the diff and pin the full head SHA.
+The planner's sign-off and extra evidence comments are not required.
+
+Do not run an aggregate gate per PR (LEAD-R06), or require a gate record or
+waiver for omitting it (LEAD-R19). Do not use `merge-gate-recipe --preflight`
+or `--run`; its plain form may select tests (LEAD-R20). Do not merge main into
+branches solely to repeat checks. Main advancing, even with overlapping files,
+is no recheck trigger. After resolving a real conflict, rerun only checks for
+what the resolution touched (LEAD-R26). Check review coverage of changed code
+under LEAD-R09; fix rounds use the fix diff and its tests, not a second full
+review unless a rule changed.
+
+Merge within one hour of readiness (LEAD-R17), unless a repo, org or user rule
+holds it. Readiness requires clean review covering the head, passing targeted
+checks and GitHub showing no conflict. If the merge turns main red, the author
+lane fixes it (LEAD-R30). Full-suite testing of main belongs to a separate
+rolling lane and is not a merge condition.
 
 ## Priority-goal PRs
 
 For each open PR that serves an active priority goal in the planner's plan:
 
 - Keep its assigned worker on that PR from first push through merge. A fix
-  round, disposition pass, gate wait or build-lock wait does not release the
+  round, disposition pass or build-lock wait does not release the
   worker to another ticket. Preserve the goal's minimum worker count.
 - Track the PR's current stage and the time of its last meaningful change in
-  the state record: a new commit, a review or disposition result, a gate start
+  the state record: a new commit, a review or disposition result, a targeted-check start
   or result, a merge, or a changed blocker. A routine status message does not
   reset the clock. Reconcile against the tracker and GitHub each work cycle.
-- Give its aggregate gate the next turn on a shared build lock, ahead of
-  lower-priority work, without interrupting a running gate. Record when the PR
-  began waiting and when its gate started.
+- Give its targeted checks priority under the shared build scheduler without
+  interrupting running work. Record when the PR began waiting and when its
+  checks started.
 
 ## Efficiency
 
 - **Batch tiny fixes** into an open PR for the same repo. Stop a coder whose work is folded elsewhere at once.
 - **One target dir per worktree** (`<worktree>/target`, named in every brief);
   a shared dir gives false failures. Retain that cache through review, fixes
-  and the lead's final gate, including for retained priority-goal workers.
+  and merge verification, including for retained priority-goal workers.
   The lead owns cleanup under closeout; a coder's handback is not cleanup.
-- **Gate at the required checkpoints, not per slice**, with the exit code
-  captured before echoing it.
+- **Targeted checks once per PR**, with exit statuses captured honestly.
 - **Focused iteration:** briefs name touched crates and their required checks.
   Coders and fix rounds run those checks, not repeated workspace-wide checks
-  or a second target directory for an unrelated feature sweep. The lead owns
-  one final aggregate gate per PR under current repo/user policy.
+  or a second target directory for an unrelated feature sweep. No per-PR
+  aggregate gate is required.
 - **Pin discipline:** name the dependency pin owner and update window in the
   existing plan. Fold a needed dependency update into the consuming PR; do not
   open repin-only PRs (LEAD-R07) or chase every tag/head. Follow repo manifest/lock policy,
