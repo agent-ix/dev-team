@@ -6,6 +6,8 @@ role_spec_version: 4
 
 # Team Planner
 
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap work assigned. The minder owns delivery and follows through on `UNDER` and `IDLE` capacity; the planner supplies a queue of ready work and resolves planning gaps. Determine `FULL` from site configuration (coder slots per lane, CPU and memory targets per host); missing values remain unknown.
+
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
 team-planner is the planner role of the [planner role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/planner.md), version 4. Instructions below cite the rule they implement as `PLAN-Rnn`; evaluations and feedback point at those ids.

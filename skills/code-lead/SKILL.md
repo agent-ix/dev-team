@@ -6,6 +6,8 @@ role_spec_version: 6
 
 # Code Lead
 
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ready ticket with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses site-configured coder slots per lane and CPU/memory targets per host; unknown thresholds stay unknown.
+
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
 code-lead is the code lead role of the

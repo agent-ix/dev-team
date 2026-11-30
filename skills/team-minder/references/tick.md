@@ -1,5 +1,7 @@
 # Five-minute tick (MIND-R01–R23)
 
+Alongside activity class, record capacity verdict `FULL`, `UNDER`, `IDLE`, or `UNKNOWN`. `FULL` requires site-configured coder slots per lane to be staffed and host CPU/memory targets to be met. In the same tick, ensure `UNDER` and `IDLE` lanes receive more ready work through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum queue of two tickets per lane while ready work exists. Missing targets/evidence remain `UNKNOWN`.
+
 ### 1. Read fleet status
 
 Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeout 120` on macOS) and keep its exit status, stdout and stderr. Also run `ix-board fleet tick --json` when installed and execute its committed actions. If absent, record the interim gap below. These tools are the classification source; supplementary verification follows [checkin.md](checkin.md), never a silent replacement (MIND-R08, MIND-R24, MIND-R26).
@@ -27,11 +29,10 @@ Every `defects` row is routed in the tick it appears (MIND-R02). Cite the defect
 
 A defect present last tick is routed again this tick; persistence is part of the evidence, not a reason for silence (MIND-R05).
 
-Until their producers ship, the minder runs with five gaps against the role spec. Each tick, route one `interim_mode` defect to the orchestrator naming every gap still open (MIND-R02):
+Until their producers ship, the minder runs with four gaps against the role spec. Each tick, route one `interim_mode` defect to the orchestrator naming every gap still open (MIND-R02):
 
 | Gap | Rule not yet met | Producer |
 |---|---|---|
-| No committed `fleet tick` run starts the tick | MIND-R07 | SWM-256, SWM-255 |
 | Ladder state in `<ladder-record>`, not the ledger | MIND-R04, MIND-R05 | SWM-255 |
 | Dialog answers in `<answer-record>`, not the answer log | MIND-R12 | SWM-258 |
 | Escalations carry a condition key, not a ledger action id | MIND-R16 | SWM-255 |
@@ -59,8 +60,8 @@ Cargo command through a project wrapper.
 | `BLOCKED(dialog)`, or `BLOCKED(question)` whose evidence shows `ix_fleet_lane_blocked{reason=queued_question}`, matching a [standing order](standing-orders.md) | Answer per the order and log it (step 5) (MIND-R11, MIND-R12). |
 | `BLOCKED(question)` with relay reason `question` (free-form), `BLOCKED(login)`, `BLOCKED(usage_limit)`, or a dialog or queued question with no matching order | Escalate to the lane's lead with the reason (MIND-R13). Send no input to the pane (MIND-R14). |
 | `STUCK`, `LOOP` | Escalate to the lane's lead (MIND-R04). |
-| `escalate_drain` action (a lane still draining after the drain cap; from `fleet tick` once installed) | Send it to the lane's lead with the action row evidence (MIND-R20). |
-| An action the orchestrator executes (from `fleet tick` once installed): `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the cap, or `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved` | Send it to the orchestrator as a relay message in the tick it is emitted, with the action row evidence. The orchestrator never runs `fleet tick`, so this message is its only copy of the action (MIND-R21). |
+| `escalate_drain` action (a lane still draining after the drain cap; when emitted by `fleet tick`) | Send it to the lane's lead with the action row evidence (MIND-R20). |
+| An action the orchestrator executes (when emitted by `fleet tick`): `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the cap, or `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved` | Send it to the orchestrator as a relay message in the tick it is emitted, with the action row evidence. The orchestrator never runs `fleet tick`, so this message is its only copy of the action (MIND-R21). |
 | `STALE-ORDER` | Re-send the order with its `--expect-ticket` (MIND-R10). |
 | `DEAD` (`route_dead_lane`) | Route to the orchestrator with the row evidence: lane, last event, evidence (MIND-R17). |
 | A lead idle or waiting more than 20 minutes with no named wait (build slot, review or decision in its `focus` or latest ticket comment) | Send it to that lead as a defect with the row evidence (`state_age_secs`, `focus`); it then climbs the ladder to the orchestrator (MIND-R22). |

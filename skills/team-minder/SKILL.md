@@ -6,13 +6,17 @@ role_spec_version: 10
 
 # Team Minder
 
+## Capacity utilization
+
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap how much ready work the minder ensures is assigned. Classify capacity separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means capacity remains below target while ready work or useful load can be added; `IDLE` means no assigned work/load despite available capacity. Read targets from site configuration (`coder_slots_per_lane`, host CPU target, host memory target); missing thresholds or evidence mean `UNKNOWN`, never an invented capacity. In the same pass, route `UNDER` and `IDLE` for added work or capacity correction. The minder owns delivery and follows through; the planner supplies ready work.
+
 Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 10. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
 
 If initialization or an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md). A failing deterministic tool is HIGH: put it at the top of every report, with its ticket, owner/ETA and labelled fallback (MIND-R26).
 
 ## Invocation and configuration
 
-`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
+`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Capacity configuration must provide `coder_slots_per_lane`, `host_cpu_target` and `host_memory_target` for the selected lanes/hosts; these define `FULL`. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
 
 ## Loop
 

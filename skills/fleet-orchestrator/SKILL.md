@@ -6,6 +6,8 @@ role_spec_version: 8
 
 # Fleet Orchestrator
 
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assignments. Classify `FULL`, `UNDER`, and `IDLE` from site-configured coder slots per lane and CPU/memory targets per host. In each cycle, supply `UNDER` and `IDLE` lanes with more ready work, preserving ORCH-R03's minimum queue of two tickets per lane. The minder owns delivery; the orchestrator executes assignment actions and confirms outcomes.
+
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
 fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 8. It owns the fleet plan: which ready tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
@@ -21,15 +23,15 @@ State this table's gaps in each cycle's output. A rule whose producer is missing
 
 | Tool | State | Ticket | Rules `n.a.` while missing |
 |---|---|---|---|
-| `ix-board fleet status --json` | On main | ix-board FR-034 | none |
-| `ix-board fleet ledger query <view>` | On main; documented views are `idle_minutes`, `idle_lane_with_ready_work_ticks`, `lanes_with_ready_work`, `idle_lane_episode_with_ready_work_max` and `defect_rows`. No view lists open actions by target role | ix-board FR-039 | none |
-| `orchestrator_addressed_actions` ledger view (the backstop to the minder's messages) | Not on main | SWM-288 | none; the backstop is partial |
-| `ix-board fleet assign <lane> <tickets...>` | Not on main | ix-board#94 | ORCH-R01 to ORCH-R05 |
-| `ix-board fleet tick --json` (run by the minder) | Not on main; on ix-board#95 it emits no `need_ready_tickets`, and its busy-ratio and ready-work sources are `unavailable`, so it emits no `add_lane` | ix-board#95 | ORCH-R10, ORCH-R27 |
-| `ix-board fleet plan-coverage` | Not on main | SWM-212 | ORCH-R06 |
-| Drift findings | Not on main | SWM-213 | ORCH-R13 |
-| `ix-board fleet saturation`, `need_ready_tickets` | Not on main | SWM-217 | ORCH-R14, ORCH-R17, ORCH-R20 |
-| `ix-board fleet capacity` calibrate, capacity history | Not on main | SWM-216, SWM-252 | ORCH-R16 to ORCH-R24, ORCH-R28, ORCH-R29 |
+| `ix-board fleet status --json` | Available in installed CLI (`ix-board fleet --help`) | ix-board FR-034 | none |
+| `ix-board fleet ledger query <view>` | Available in installed CLI; open actions by target role are not exposed in current view list | ix-board FR-039 | No ledger backstop for addressed actions; SWM-288 |
+| `orchestrator_addressed_actions` ledger view (the backstop to the minder's messages) | Not listed by installed `ix-board fleet ledger --help` | SWM-288 | Backstop remains partial |
+| `ix-board fleet assign <lane> <tickets...>` | Available in installed CLI; syntax verified with `ix-board fleet assign --help` | ix-board#94 | none for assignment; report runtime failures as defects |
+| `ix-board fleet tick --json` (run by the minder) | Available in installed CLI; syntax verified with `ix-board fleet tick --help` | ix-board#95 | none for tick invocation; report runtime failures as defects |
+| `ix-board fleet plan-coverage` | Not listed by installed `ix-board fleet --help` | SWM-212 | ORCH-R06 |
+| Drift findings | Not listed by installed `ix-board fleet --help` | SWM-213 | ORCH-R13 |
+| `ix-board fleet saturation` | Available in installed CLI; command verified with `ix-board fleet saturation --help` | SWM-217 | Report any missing source/runtime behavior; help alone does not prove behavior |
+| `ix-board fleet capacity` | Available in installed CLI with `status`, `start`, and `step`; verified with `ix-board fleet capacity --help` | SWM-216, SWM-252 | Calibration/history operations beyond listed commands remain unavailable |
 
 The installed `ix-board` can lag main; read `ix-board fleet --help` to see which commands exist (Interim mode).
 
@@ -96,7 +98,7 @@ Select work from the ready queue with `ix-board next --team <TEAM>` and send eac
 
 `ix-board fleet assign <lane> <ticket> [<ticket>...]`
 
-(ix-board#94). Until it is installed, ORCH-R01 to ORCH-R05 are `n.a.` and no assignment is sent (Interim mode). For every assignment:
+(ix-board#94). If unavailable in the installed CLI, ORCH-R01 to ORCH-R05 are `n.a.` and no assignment is sent (Interim mode). For every assignment:
 
 1. The first ticket of the chain is the exact ticket the lane is expected to take up; the order carries it as `--expect-ticket` (ORCH-R01). Never send an order without a named ticket (ORCH-R01).
 2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).

@@ -133,6 +133,7 @@ that reads it names its producer here:
 | MIND-M01 | Missed idle minutes: lane minutes in IDLE while the lane held a remaining assigned ticket | ledger | ledger.missed_idle_minutes | minutes/day | 30 | lower |
 | MIND-M02 | Detection-to-action latency, p90: tick action emitted to the lane reaching the action's expected state | ledger | ledger.detection_to_action_p90 | minutes | 10 | lower |
 | MIND-M03 | Blocked lane minutes: lane minutes in BLOCKED of any reason | ledger | ledger.blocked_lane_minutes | minutes/day | 30 | lower |
+| MIND-M04 | Under-capacity lane/host minutes against site-configured targets | fleet status and capacity config | under_capacity_minutes | minutes/day | 0 | lower |
 
 ## Objectives
 
@@ -141,6 +142,7 @@ that reads it names its producer here:
 | MIND-O01 | A lane with assigned work does not sit idle | MIND-M01 |
 | MIND-O02 | Every detected problem is acted on quickly | MIND-M02 |
 | MIND-O03 | Blocked lanes are cleared | MIND-M03 |
+| MIND-O04 | Every configured lane and host uses its full safe configured work capacity | MIND-M04 |
 
 ## Rules
 
@@ -175,6 +177,7 @@ that reads it names its producer here:
 | MIND-R27 | The minder SHALL send only done/blocked/needs-coordination/handoff; lane messages are limited to ownership conflicts, spec-criterion changes, cross-repository ordering or a 60-minute no-artifact stall in one line; it SHALL NOT design lane fixes, relay review findings, give step-by-step merge/rebase orders, poll or acknowledge status; before routing an incoming question it SHALL triage it: a question the sender can decide gets the one-line `Yours to decide` reply and is not routed, and only a fact the sender lacks is sent; etiquette reminders are limited to one per sender per hour. | MIND-O02 | coordination-overreach | Repeated nudges, review relays and merge orders, SWM-485; Peter 2026-11-28, SWM-548 |
 | MIND-R28 | An interactive minder invocation SHALL set up independently named 5-minute tick, 30-minute check-in and two-hour audit loops, offset off :00/:30, creating each only after the scheduler listing confirms that name/scope absent; a scheduled prompt SHALL never create loops and loops SHALL be removed only on the owner's explicit instruction. | MIND-O02 | verification-loop-absent | Tick existed without check-in or audit, SWM-485 |
 | MIND-R29 | Every two-hour audit SHALL list tool friction since the prior audit, including repeated attempts, undocumented fields and flags found by trial, and file/update the owning skill or a ticket for a new skill for each entry with its exact failing invocation. | MIND-O02 | tool-friction-workaround | Tool usage learned by trial without skill correction, SWM-485 |
+| MIND-R30 | Each minder pass SHALL classify capacity separately from activity as FULL, UNDER, IDLE, or UNKNOWN, using site-configured coder slots per lane and CPU/memory targets per host plus verified evidence; it SHALL route UNDER and IDLE for additional work or capacity correction in the same pass, and UNKNOWN SHALL NOT count as FULL. | MIND-O04 | underused-capacity | Working lanes and hosts left below configured targets |
 
 ## Evaluations
 
