@@ -1,7 +1,7 @@
 ---
 id: LEAD
 role: code-lead
-version: 5
+version: 6
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -21,8 +21,7 @@ relationships:
 
 The code lead runs the coding lane for one team or project: it takes planned
 tickets in order, dispatches a [coder](coder.md) and one
-[reviewer](reviewer.md) per pull request, verifies, runs the aggregate gate once
-after review, merges, keeps the tracker true and keeps landing work. It
+[reviewer](reviewer.md) per pull request, verifies targeted checks, merges, keeps the tracker true and keeps landing work. It
 orchestrates and does not author code, specs or reviews. Planning and order
 belong to the [planner](planner.md).
 
@@ -39,8 +38,10 @@ request per repository, with its steps as commits; a Sweep (a mechanical wide
 change) gets one pull request and a mechanical review. The task, ticket,
 project or owner instruction overrides the class default (LEAD-R22).
 
-A repository, organization or direct user rule that differs from a gate or merge
-rule here wins. The code lead records it as a `waiver` record
+The mandatory merge-without-chasing-main policy applies to every agent-ix
+repository. It supersedes older aggregate-gate and current-main recheck rules.
+No gate record or waiver is required for omitting an aggregate gate. Other
+repository, organization or direct user overrides retain their `waiver` record
 ([FR-017](../functional/FR-017-role-evaluation-records.md)).
 
 Targets are initial values. The evaluator's role rows (dev-team FR-008) show
@@ -66,6 +67,9 @@ are those of FR-017. Counts are over the evaluation window and the team's scope.
 value, and a session row is `unavailable` unless the scope and window hold
 exactly one session of this role (dev-team FR-001, FR-008). A value whose
 configuration is absent is `unavailable`.
+
+Gate-related query rows below retain historical telemetry definitions; current
+merge-policy evaluations do not require their records or gate coverage.
 
 The Producer column states what exists on ix-board `origin/main`: `computed`
 means ix-board computes the value today and only its registration as an
@@ -102,7 +106,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | github.review_ready_prs | GitHub `createdAt`, draft events, state | Pull requests ready for review at some time in the window and not closed unmerged | none |
 | github.review_ready_prs_undispatched | the same; `reviewer` comments; lead transcripts: agent dispatch calls; `eval.review_age_limit_hours` | Pull requests whose ready-for-review time plus the limit is in the window, with neither a `reviewer` comment nor a lead dispatch whose prompt names `/reviewer` and the pull request number by that deadline; one still without either from an earlier window is counted again. A pull request with no comment and an unreadable lead transcript makes the value `unavailable` | none |
 | github.merges_beyond_reviewed_change | GitHub merged head and commits; review markers; `rebase` and `final-fix` records | Pull requests merged in the window whose merged head is not review-covered | none |
-| github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Pull requests merged in the window that require a gate and whose merged head is not gate-covered, leaving out pull requests waived for LEAD-R11 | none |
+| github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Historical: pull requests merged under the former policy that changed a non-Markdown file and whose merged head was not gate-covered, excluding historical LEAD-R11 waivers | none |
 | github.prs_ready_to_merge | GitHub pull requests and base branches; markers and records | Pull requests that were ready to merge at some time in the window and are not closed unmerged | none |
 | github.ready_prs_unmerged_over_hour | the same; merge time | Pull requests of `github.prs_ready_to_merge` merged, or still open at evaluation, more than 3600 seconds after becoming ready, leaving out pull requests waived for LEAD-R17 | none |
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
@@ -138,12 +142,12 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R03 | The code lead SHALL move a gated or stale, unworked started ticket to the team's ready state. | LEAD-O01 | stale-claim | Rubric row Honest state |
 | LEAD-R04 | The code lead SHALL close a ticket in the work cycle its change and every completion obligation are on the default branch. | LEAD-O01 | merged-open | Merged pull requests left on open tickets, department monitoring metric merged_open |
 | LEAD-R05 | The code lead SHALL keep every pull request within the current review round policy. | LEAD-O03 | round-excess | Rubric row Fix rounds |
-| LEAD-R06 | Unless a repository or organization rule requires it, the code lead SHALL NOT run the aggregate gate on a head that an earlier passing run already covers. | LEAD-O02 | repeated-gate | Rubric row Gate discipline; strategy "One gate per pull request" |
+| LEAD-R06 | The code lead SHALL NOT run an aggregate gate per pull request. | LEAD-O02 | aggregate-per-pr | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R07 | The code lead SHALL fold a required dependency pin into the pull request that needs it, never into a repin-only pull request. | LEAD-O02 | repin-churn | Rubric row Pin discipline |
 | LEAD-R08 | The code lead SHALL NOT merge a pull request with a finding whose latest outcome is still-open or missing, other than a finding its one-line final fix closes. | LEAD-O04 | open-finding-merged | Rubric row Merge safety |
-| LEAD-R09 | The code lead SHALL NOT merge a change that no review covered, other than a one-line final fix it read, or an overlap rebase whose confined check passed. | LEAD-O04 | unreviewed-change-merged | Rubric row Merge safety; code-lead verify before merge |
+| LEAD-R09 | The code lead SHALL NOT merge a change that no review covered, other than a one-line final fix it read, or a real-conflict rebase whose confined check passed. | LEAD-O04 | unreviewed-change-merged | Rubric row Merge safety; code-lead verify before merge |
 | LEAD-R10 | The code lead SHALL merge only a pull request that carries a recorded independent review. | LEAD-O04 | unreviewed-merge | Rubric row Merge safety; subagents quoted gate output they never ran, code-lead verification |
-| LEAD-R11 | Unless a repository or organization rule sets another gate requirement, the code lead SHALL NOT merge a pull request that changes a file other than Markdown without a passing aggregate gate that covers the merged head. | LEAD-O04 | ungated-merge | Never leave a repo red, code-lead never list |
+| LEAD-R11 | The code lead SHALL verify the targeted checks and one independent review once per pull request, and merge when GitHub shows no conflict even if main advanced, using the existing admin merge method pinned to the full head with `--match-head-commit`. | LEAD-O04 | merge-safety | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R12 | The code lead SHALL give each ticket one worktree, shared by coder, reviewer and gate. | LEAD-O02 | duplicate-worktree | Rubric row One directory |
 | LEAD-R13 | The code lead SHALL admit builds only within current configured or verified capacity. | LEAD-O02 | capacity-overload | Rubric row Resources |
 | LEAD-R14 | The code lead SHALL assign ready work to every confirmed idle lane or worker. | LEAD-O01 | idle-with-ready | Rubric row Agent recovery |
@@ -151,16 +155,17 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R16 | The code lead SHALL NOT author code, spec or review changes itself. | LEAD-O01 | lead-does-the-work | Never code the change yourself, code-lead never list |
 | LEAD-R17 | Unless a repository, organization or user rule holds it, the code lead SHALL merge a pull request within one hour of its becoming ready to merge. | LEAD-O02 | reviewed-unmerged | Strategy "Merge-out first": reviewed work waiting to land |
 | LEAD-R18 | The code lead SHALL NOT send a message other than done, blocked, needs coordination, handoff or the one-line etiquette reply, and SHALL decide anything within its own work and record it on the ticket instead of asking. | LEAD-O01 | comms-noise | Status polls and progress messages between lanes, code-lead skill Communication |
-| LEAD-R19 | The code lead SHALL record each aggregate gate run on the pull request's ticket. | LEAD-O04 | gate-unrecorded | The gate log holds no commit and no exit status; code-lead verify before merge |
-| LEAD-R20 | Unless a repository or organization rule requires it, the code lead SHALL NOT start the aggregate gate while the pull request's review is not clean. | LEAD-O02 | early-gate | Rubric row Gate discipline: one final lead gate after review |
+| LEAD-R19 | The code lead SHALL NOT require a gate record or waiver for omitting the per-pull-request aggregate gate. | LEAD-O04 | gate-ceremony | Merge without chasing main, owner 2026-11-29 |
+| LEAD-R20 | The code lead SHALL NOT use `merge-gate-recipe --preflight` or `--run`; its plain form MAY select targeted tests. | LEAD-O02 | aggregate-recipe | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R21 | The code lead SHALL post a waiver record only for a role rule that the repository, organization or direct user rule at its `ref` differs from. | LEAD-O04 | unfounded-waiver | A waiver the evaluated role posts removes a pull request from that rule's queries, FR-017 waived |
 | LEAD-R22 | The code lead SHALL classify each group of tickets as Point, Batch, Block or Sweep and apply that class's default, unless the task, ticket, project or owner instruction says otherwise. | LEAD-O03 | work-class-ignored | Five consolidation leads split one redesign into one pull request per ticket step, 2026-11-26 |
 | LEAD-R23 | Before opening a pull request, the code lead SHALL fold the change into an open pull request of the same Block when one exists; a Block gets one branch and one pull request per repository, unless the task, ticket, project or owner instruction says otherwise (LEAD-R22), other than an urgent crash fix or a genuinely independent must-fix piece. | LEAD-O03 | block-split | Five consolidation leads split one redesign into one pull request per ticket step, 2026-11-26 |
 | LEAD-R24 | When a pull request has more than 2 review rounds, more than 15 commits (not counted for a Block, whose steps are commits), or has been open 3 hours with no movement, the code lead SHALL stop, consolidate or recut it, and write one line on the ticket saying why. | LEAD-O03 | tripwire-ignored | One pull request reached 10 review rounds, 2026-11-26 |
 | LEAD-R25 | A code lead that is idle or waiting for more than 20 minutes SHALL name the exact wait (build slot, review or decision) and start the next independent step in the same tick. | LEAD-O01 | unnamed-wait | Leads idle or waiting for hours with no named wait, 2026-11-26 |
-| LEAD-R26 | The code lead SHALL NOT rerun a merge check because main moved when the moved files do not overlap the files the pull request changes. | LEAD-O02 | repeated-merge-check | Merge checks rerun on every main move, 2026-11-26 |
+| LEAD-R26 | The code lead SHALL NOT merge main into a branch or rerun checks solely because main moved, including overlapping files. After resolving a real conflict, it SHALL rerun only checks for what the resolution touched. | LEAD-O02 | repeated-merge-check | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R27 | For a Block, the code lead SHALL treat the group as one piece of work with one consistent structure: a design note on the parent ticket before the first code commit, by kind (feature: concepts and their single definitions, module or crate boundaries and interfaces, shared data types, composition, reused or changed structure, order of steps, why the structure serves all tickets and what a later ticket in the area adds; bug: cause class, other sites, the general fix; mixed: both in one note), with a recorded design review of it; SHALL close each ticket by the shared structure or mechanism, a ticket-specific exception needing the lead's written reason on the ticket; SHALL require the tests of the kind (feature: contract or interface tests for the shared pieces and an integration test per ticket route; bug: class-level tests over all sites; mixed: both sets); and SHALL list the structure or cause class, the sites or routes covered and those tests in the pull request description. Tickets that share neither a structure nor a cause are split into Points with the evidence on the ticket, unless the owner, ticket or project explicitly says Block (LEAD-R22), in which case the lead records the missing basis on the ticket and keeps the Block. The design review is a review of the design note on the parent ticket before any pull request exists; it does not count toward REV-R01 or the LEAD-R24 review-round tripwire. | LEAD-O03 | block-as-serial-patches | Five consolidation leads fixed a Block's tickets one after another inside one pull request, 2026-11-26 |
 | LEAD-R28 | The code lead SHALL NOT run, or tell a coder or planner to run, a baseline that the evidence on the ticket already covers. A defect has evidence when the ticket or CI names a failing test, or a command and a head, or the default branch records the failure; that is the baseline. SHALL NOT: rerun a recorded baseline before the fix; loop or repeat baseline runs (an N-run loop is allowed only for an intermittent failure when one run takes under a minute); hold a baseline for a build slot; run a whole-suite, whole-crate or multi-crate run as a baseline; re-baseline because main moved; or put a measure-or-baseline-before-coding step in a brief. A measurement belongs in a design note only where a number decides the design. | LEAD-O03 | needless-baseline | Needless baselines wasted lane time; owner statement, 2026-11-26 |
+| LEAD-R30 | The author lane SHALL fix any regression its merge causes on main. Full-suite testing of main SHALL belong to a separate rolling lane and SHALL NOT be a per-pull-request merge condition. | LEAD-O04 | main-regression | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R29 | On a question from its coders, the code lead SHALL reply only with a fact the coder lacks or the one-line `Yours to decide` reply, and SHALL NOT rule on content or give steps, commands or fix hints. | LEAD-O01 | answered-own-decision | Peter 2026-11-28, SWM-548 |
 
 ## Evaluations
@@ -168,50 +173,51 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LEAD-R01-E1 | LEAD-R01 | ix-board-metric | linear.path_tickets_unblocked_at_window_start | deterministic | retro.path_closed | evaluator | >= | 1 | issues | daily |
-| LEAD-R01-E2 | LEAD-R01 | linear | retro.path_remaining | judgement | rubric-code-lead@5#gate-progress | team-retro | >= | 2 | score | daily |
+| LEAD-R01-E2 | LEAD-R01 | linear | retro.path_remaining | judgement | rubric-code-lead@6#gate-progress | team-retro | >= | 2 | score | daily |
 | LEAD-R02-E1 | LEAD-R02 | github | github.review_ready_prs | deterministic | github.review_ready_prs_undispatched | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R02-E2 | LEAD-R02 | ix-board-metric | retro.prs_open | judgement | rubric-code-lead@5#review-flow | team-retro | >= | 2 | score | daily |
+| LEAD-R02-E2 | LEAD-R02 | ix-board-metric | retro.prs_open | judgement | rubric-code-lead@6#review-flow | team-retro | >= | 2 | score | daily |
 | LEAD-R03-E1 | LEAD-R03 | ix-board-metric | retro.wip_active | deterministic | retro.claims_without_movement | evaluator | = | 0 | issues | 3h |
-| LEAD-R03-E2 | LEAD-R03 | linear | retro.wip_active | judgement | rubric-code-lead@5#honest-state | team-retro | >= | 2 | score | daily |
+| LEAD-R03-E2 | LEAD-R03 | linear | retro.wip_active | judgement | rubric-code-lead@6#honest-state | team-retro | >= | 2 | score | daily |
 | LEAD-R04-E1 | LEAD-R04 | ix-board-metric | github.merged_prs | deterministic | retro.merged_open | evaluator | = | 0 | issues | 3h |
 | LEAD-R05-E1 | LEAD-R05 | ix-board-metric | retro.prs_open | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R05-E2 | LEAD-R05 | linear | retro.prs_open | judgement | rubric-code-lead@5#fix-rounds | team-retro | >= | 2 | score | daily |
-| LEAD-R06-E1 | LEAD-R06 | linear | linear.gate_records | deterministic | linear.redundant_gate_runs | evaluator | = | 0 | runs | 3h |
-| LEAD-R06-E2 | LEAD-R06 | linear | linear.gate_records | judgement | rubric-code-lead@5#gate-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R05-E2 | LEAD-R05 | linear | retro.prs_open | judgement | rubric-code-lead@6#fix-rounds | team-retro | >= | 2 | score | daily |
+| LEAD-R06-E1 | LEAD-R06 | transcript | github.merged_prs | judgement | rubric-code-lead@6#gate-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R06-E2 | LEAD-R06 | linear | linear.gate_records | judgement | rubric-code-lead@6#gate-discipline | team-retro | >= | 2 | score | daily |
 | LEAD-R07-E1 | LEAD-R07 | ix-board-metric | retro.prs_open | deterministic | retro.repin_only_prs | evaluator | = | 0 | pull_requests | daily |
-| LEAD-R07-E2 | LEAD-R07 | github | retro.prs_open | judgement | rubric-code-lead@5#pin-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R07-E2 | LEAD-R07 | github | retro.prs_open | judgement | rubric-code-lead@6#pin-discipline | team-retro | >= | 2 | score | daily |
 | LEAD-R08-E1 | LEAD-R08 | linear | github.merged_prs | deterministic | linear.findings_open_at_merge | evaluator | = | 0 | findings | 3h |
-| LEAD-R08-E2 | LEAD-R08 | linear | github.merged_prs | judgement | rubric-code-lead@5#open-findings | team-retro | >= | 2 | score | daily |
+| LEAD-R08-E2 | LEAD-R08 | linear | github.merged_prs | judgement | rubric-code-lead@6#open-findings | team-retro | >= | 2 | score | daily |
 | LEAD-R09-E1 | LEAD-R09 | github | github.merged_prs | deterministic | github.merges_beyond_reviewed_change | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R09-E2 | LEAD-R09 | github | github.merged_prs | judgement | rubric-code-lead@5#merge-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R09-E2 | LEAD-R09 | github | github.merged_prs | judgement | rubric-code-lead@6#merge-safety | team-retro | >= | 2 | score | daily |
 | LEAD-R10-E1 | LEAD-R10 | linear | github.merged_prs | deterministic | linear.merged_prs_without_review_record | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R11-E1 | LEAD-R11 | github | github.merged_prs | deterministic | github.merges_without_covering_gate | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R11-E2 | LEAD-R11 | github | github.merged_prs | judgement | rubric-code-lead@5#gate-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R11-E1 | LEAD-R11 | transcript | github.merged_prs | judgement | rubric-code-lead@6#gate-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R11-E2 | LEAD-R11 | github | github.merged_prs | judgement | rubric-code-lead@6#gate-safety | team-retro | >= | 2 | score | daily |
 | LEAD-R12-E1 | LEAD-R12 | transcript | hooks.role_turns | deterministic | transcript.lead_extra_trees | evaluator | = | 0 | trees | session-end |
-| LEAD-R12-E2 | LEAD-R12 | transcript | hooks.role_turns | judgement | rubric-code-lead@5#one-directory | team-retro | >= | 2 | score | daily |
+| LEAD-R12-E2 | LEAD-R12 | transcript | hooks.role_turns | judgement | rubric-code-lead@6#one-directory | team-retro | >= | 2 | score | daily |
 | LEAD-R13-E1 | LEAD-R13 | ix-board-metric | hooks.role_turns | deterministic | retro.host_overcommit_units_max | evaluator | = | 0 | units | 3h |
-| LEAD-R13-E2 | LEAD-R13 | ix-board-metric | hooks.role_turns | judgement | rubric-code-lead@5#resources | team-retro | >= | 2 | score | daily |
+| LEAD-R13-E2 | LEAD-R13 | ix-board-metric | hooks.role_turns | judgement | rubric-code-lead@6#resources | team-retro | >= | 2 | score | daily |
 | LEAD-R14-E1 | LEAD-R14 | ix-board-metric | prom.ix_team_ready_issues | deterministic | retro.idle_with_ready | evaluator | = | 0 | lanes | 3h |
-| LEAD-R14-E2 | LEAD-R14 | ix-board-metric | prom.ix_team_ready_issues | judgement | rubric-code-lead@5#agent-recovery | team-retro | >= | 2 | score | daily |
-| LEAD-R15-E1 | LEAD-R15 | transcript | transcript.outbound_messages | judgement | rubric-code-lead@5#delivery | team-retro | >= | 2 | score | daily |
+| LEAD-R14-E2 | LEAD-R14 | ix-board-metric | prom.ix_team_ready_issues | judgement | rubric-code-lead@6#agent-recovery | team-retro | >= | 2 | score | daily |
+| LEAD-R15-E1 | LEAD-R15 | transcript | transcript.outbound_messages | judgement | rubric-code-lead@6#delivery | team-retro | >= | 2 | score | daily |
 | LEAD-R16-E1 | LEAD-R16 | transcript | hooks.role_turns | deterministic | transcript.lead_authored_edits | evaluator | = | 0 | edits | session-end |
 | LEAD-R17-E1 | LEAD-R17 | github | github.prs_ready_to_merge | deterministic | github.ready_prs_unmerged_over_hour | evaluator | = | 0 | pull_requests | 3h |
-| LEAD-R17-E2 | LEAD-R17 | github | github.prs_ready_to_merge | judgement | rubric-code-lead@5#merge-latency | team-retro | >= | 2 | score | daily |
-| LEAD-R18-E1 | LEAD-R18 | transcript | transcript.outbound_messages | judgement | rubric-code-lead@5#comms | team-retro | >= | 2 | score | daily |
-| LEAD-R19-E1 | LEAD-R19 | ix-board-metric | retro.gate_log_runs | deterministic | linear.gate_runs_without_record | evaluator | = | 0 | runs | 3h |
-| LEAD-R20-E1 | LEAD-R20 | linear | linear.gate_records | deterministic | linear.gate_runs_before_clean_review | evaluator | = | 0 | runs | 3h |
-| LEAD-R21-E1 | LEAD-R21 | linear | linear.waiver_records | judgement | rubric-code-lead@5#waivers | team-retro | >= | 2 | score | daily |
-| LEAD-R22-E1 | LEAD-R22 | github | retro.prs_open | judgement | rubric-code-lead@5#work-class | team-retro | >= | 2 | score | daily |
-| LEAD-R23-E1 | LEAD-R23 | github | retro.prs_open | judgement | rubric-code-lead@5#fold-open-pr | team-retro | >= | 2 | score | daily |
-| LEAD-R24-E1 | LEAD-R24 | github | retro.prs_open | judgement | rubric-code-lead@5#tripwires | team-retro | >= | 2 | score | daily |
-| LEAD-R25-E1 | LEAD-R25 | transcript | hooks.role_turns | judgement | rubric-code-lead@5#named-wait | team-retro | >= | 2 | score | daily |
-| LEAD-R26-E1 | LEAD-R26 | github | github.merged_prs | judgement | rubric-code-lead@5#merge-check | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E1 | LEAD-R27 | linear | linear.plan_items | judgement | rubric-code-lead@5#block-design-note | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E2 | LEAD-R27 | github | retro.prs_open | judgement | rubric-code-lead@5#block-tests | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E3 | LEAD-R27 | github | retro.prs_open | judgement | rubric-code-lead@5#block-closure | team-retro | >= | 2 | score | daily |
-| LEAD-R28-E1 | LEAD-R28 | transcript | hooks.role_turns | judgement | rubric-code-lead@5#no-needless-baseline | team-retro | >= | 2 | score | daily |
-| LEAD-R29-E1 | LEAD-R29 | transcript | hooks.role_turns | judgement | rubric-code-lead@5#triage | team-retro | >= | 2 | score | daily |
-| LEAD-R28-E2 | LEAD-R28 | linear | linear.plan_items | judgement | rubric-code-lead@5#baseline-in-brief | team-retro | >= | 2 | score | daily |
+| LEAD-R17-E2 | LEAD-R17 | github | github.prs_ready_to_merge | judgement | rubric-code-lead@6#merge-latency | team-retro | >= | 2 | score | daily |
+| LEAD-R18-E1 | LEAD-R18 | transcript | transcript.outbound_messages | judgement | rubric-code-lead@6#comms | team-retro | >= | 2 | score | daily |
+| LEAD-R19-E1 | LEAD-R19 | transcript | github.merged_prs | judgement | rubric-code-lead@6#gate-records | team-retro | >= | 2 | score | daily |
+| LEAD-R20-E1 | LEAD-R20 | transcript | github.merged_prs | judgement | rubric-code-lead@6#gate-recipe | team-retro | >= | 2 | score | daily |
+| LEAD-R21-E1 | LEAD-R21 | linear | linear.waiver_records | judgement | rubric-code-lead@6#waivers | team-retro | >= | 2 | score | daily |
+| LEAD-R22-E1 | LEAD-R22 | github | retro.prs_open | judgement | rubric-code-lead@6#work-class | team-retro | >= | 2 | score | daily |
+| LEAD-R23-E1 | LEAD-R23 | github | retro.prs_open | judgement | rubric-code-lead@6#fold-open-pr | team-retro | >= | 2 | score | daily |
+| LEAD-R24-E1 | LEAD-R24 | github | retro.prs_open | judgement | rubric-code-lead@6#tripwires | team-retro | >= | 2 | score | daily |
+| LEAD-R25-E1 | LEAD-R25 | transcript | hooks.role_turns | judgement | rubric-code-lead@6#named-wait | team-retro | >= | 2 | score | daily |
+| LEAD-R26-E1 | LEAD-R26 | github | github.merged_prs | judgement | rubric-code-lead@6#merge-check | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E1 | LEAD-R27 | linear | linear.plan_items | judgement | rubric-code-lead@6#block-design-note | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E2 | LEAD-R27 | github | retro.prs_open | judgement | rubric-code-lead@6#block-tests | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E3 | LEAD-R27 | github | retro.prs_open | judgement | rubric-code-lead@6#block-closure | team-retro | >= | 2 | score | daily |
+| LEAD-R28-E1 | LEAD-R28 | transcript | hooks.role_turns | judgement | rubric-code-lead@6#no-needless-baseline | team-retro | >= | 2 | score | daily |
+| LEAD-R30-E1 | LEAD-R30 | transcript | github.merged_prs | judgement | rubric-code-lead@6#main-regression | team-retro | >= | 2 | score | daily |
+| LEAD-R29-E1 | LEAD-R29 | transcript | hooks.role_turns | judgement | rubric-code-lead@6#triage | team-retro | >= | 2 | score | daily |
+| LEAD-R28-E2 | LEAD-R28 | linear | linear.plan_items | judgement | rubric-code-lead@6#baseline-in-brief | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 
@@ -226,9 +232,10 @@ grades the waiver records.
 | Review and flow | LEAD-R02, LEAD-R17 | review-flow, merge-latency |
 | Honest state | LEAD-R03, LEAD-R04 | honest-state |
 | Fix rounds | LEAD-R05 | fix-rounds |
-| Gate discipline | LEAD-R06, LEAD-R19, LEAD-R20 | gate-discipline |
+| Gate discipline | LEAD-R06, LEAD-R19, LEAD-R20 | gate-discipline, gate-records, gate-recipe |
 | Pin discipline | LEAD-R07 | pin-discipline |
 | Merge safety | LEAD-R08, LEAD-R09, LEAD-R10, LEAD-R11 | open-findings, merge-safety, gate-safety |
+| Main regressions | LEAD-R30 | main-regression |
 | One directory | LEAD-R12 | one-directory |
 | Resources | LEAD-R13 | resources |
 | Agent recovery | LEAD-R14 | agent-recovery |
@@ -243,13 +250,14 @@ grades the waiver records.
   LEAD-R15 (whether a statement claims delivery), LEAD-R18 (message kind), LEAD-R29 (whether the coder lacked the fact) and
   LEAD-R21 (whether the cited rule differs). Each depends on the meaning of
   prose, which no recorded fact states.
-- A failed gate, and a change after a passing gate that coverage does not allow,
-  both leave the head uncovered, so the next run is not redundant.
+- Historical gate queries remain available for old records; they do not impose
+  gate coverage on current pull requests. Gate-policy rules are judged from
+  commands and ticket evidence, including absence of gate or waiver demands.
 - LEAD-R01 is `n.a.` when the window opens with no unblocked gate-path ticket;
   the check `gate-progress` then grades whether the blocker has an owner.
-- LEAD-R04, LEAD-R10, LEAD-R16, LEAD-R19 and LEAD-R20 have no judgement
-  evaluation of their own; the checks `honest-state` and `gate-discipline` grade
-  LEAD-R03 and LEAD-R06 only.
+- LEAD-R04, LEAD-R10 and LEAD-R16 have no judgement evaluation of their own.
+  LEAD-R06, LEAD-R11, LEAD-R19, LEAD-R20 and LEAD-R30 use the current
+  merge-policy rubric rather than historical gate-coverage queries.
 - A deterministic result that leaves out a waived pull request lists it as
   evidence (FR-017). LEAD-R21 grades every waiver, including one that covers
   another role's rule.

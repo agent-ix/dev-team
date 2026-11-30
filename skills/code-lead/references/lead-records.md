@@ -3,7 +3,7 @@
 The code lead posts these comments on the PR's ticket as the facts happen. The
 role evaluations read them
 ([FR-017](https://github.com/agent-ix/dev-team/blob/main/spec/functional/FR-017-role-evaluation-records.md)),
-and they are the gate result the ticket's state record keeps. The marker is the
+and the ticket's state record keeps their evidence. The marker is the
 first line of the comment. Values contain no spaces, `pr=` is `<repo>#<n>`, and
 every commit is the full hash. Never post one for something you did not read.
 
@@ -13,7 +13,8 @@ linear issue comment add "$TICKET" --body-file <record>.md
 
 ## Gate
 
-After every aggregate gate run, passed or failed:
+Historical format for earlier aggregate gate runs. Current PRs require no
+aggregate gate, gate record or waiver for omitting it:
 
 ```
 <!-- lead-record repo=<owner>/<repo> pr=<repo>#<n> kind=gate head=<commit gated> exit=<gate exit status> started=<started_at> finished=<finished_at> -->
@@ -26,7 +27,8 @@ nothing uncommitted.
 
 ## Rebase
 
-After the confined check of an overlap rebase:
+After a confined check following real-conflict resolution. File overlap or
+main advancing alone does not trigger a rebase or check:
 
 ```
 <!-- lead-record repo=<owner>/<repo> pr=<repo>#<n> kind=rebase from=<head before> head=<head after> exit=<confined check exit status> -->
@@ -52,6 +54,6 @@ only then. `ref` points at the text that states the differing rule:
 <!-- lead-record repo=<owner>/<repo> pr=<repo>#<n> kind=waiver covers=<rule id> ref=<file or message that states the rule> -->
 ```
 
-One comment names one rule id, for example `covers=LEAD-R11` for a repo that has
-no aggregate gate, or `covers=CODE-R10` for a repo that has the coder run it.
+One comment names one rule id. Do not post a waiver for omitting an aggregate
+gate: that omission is the current merge policy.
 

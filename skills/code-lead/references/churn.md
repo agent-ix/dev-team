@@ -33,7 +33,8 @@ source age separately from reported worker activity.
 2. Test each proposed repeated gate, pin or hold: which changed input or risk
    will it check, and what decision uses the result? Remove repetition that adds
    no evidence within current authority. Keep required review and merge gates.
-3. Use focused checks during iteration and one lead-run final aggregate gate.
+3. Use targeted checks and one independent review once per PR. Do not run an
+   aggregate gate per PR or repeat checks because main advanced.
    Fold same-Block work into its one PR, keep review records on the ticket, and
    act on a tripwire (more than 2 review rounds, 15 commits (not a Block) or 3 idle hours) by
    consolidating or recutting.

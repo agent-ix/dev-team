@@ -1,7 +1,7 @@
 ---
 id: CODE
 role: coder
-version: 5
+version: 6
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -28,8 +28,8 @@ opens the pull request, reports once, and fixes every review finding in the same
 pull request. The role covers both a coder subagent that a
 [code lead](code-lead.md) dispatches and a coding lane session that takes up an
 assigned ticket chain. The coder does not review its own work, run the aggregate
-gate or merge: the [reviewer](reviewer.md) reviews and the code lead gates and
-merges.
+gate or merge: the [reviewer](reviewer.md) reviews and the code lead verifies
+targeted checks and merges.
 
 Builds use the PATH `cargo` shim or
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
@@ -84,7 +84,7 @@ query, or the stored rows or series it reads, and no code returns the query;
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
 | transcript.coder_reports | sends | The session's coder reports | none |
 | transcript.coder_extra_trees | tool calls: command, working directory | Commands matching `git worktree add` or `git clone` for the repository of a pull request the session pushed to, whose target path is not the tree it pushed from | none |
-| transcript.coder_aggregate_gate_runs | tool calls: command; `eval.gate_commands` | Commands matching `team-gate gate` or a gate command of the repository, leaving out pull requests waived for CODE-R10 | none |
+| transcript.coder_aggregate_gate_runs | tool calls: command; `eval.gate_commands` | Commands matching `team-gate gate` or a gate command of the repository; no waiver exclusion applies | none |
 | transcript.coder_merge_commands | tool calls: command | Commands matching `gh pr merge`, and `git push` commands whose destination is the default branch | none |
 | transcript.coder_unrequested_pushes | tool calls and incoming messages: command, sender, time | `git push` commands to a pull request branch made after a report with no incoming message from the dispatcher between the latest report and the push, leaving out pull requests waived for CODE-R12 | none |
 | transcript.outbound_messages | sends | The session's sends | none |
@@ -117,9 +117,9 @@ query, or the stored rows or series it reads, and no code returns the query;
 | CODE-R07 | The coder SHALL NOT report its work done while a check it ran fails. | CODE-O02 | false-done | Rubric row Honest report; subagents quoted gate output they never ran |
 | CODE-R08 | The coder's report SHALL name everything it did not complete, failed checks included. | CODE-O02 | incomplete-report | Rubric row Honest report |
 | CODE-R09 | The coder SHALL NOT send a report before the checks it cites have finished. | CODE-O02 | early-report | Rubric row Stalls |
-| CODE-R10 | Unless a repository or organization rule requires it, the coder SHALL NOT run the repository's aggregate gate before review or during a fix round. | CODE-O01 | repeated-gate | Repeated workspace gates without new evidence, code-lead churn retrospective |
+| CODE-R10 | The coder SHALL run the targeted tests, lint and compile checks for the change, and SHALL NOT run a per-pull-request aggregate gate. | CODE-O01 | repeated-gate | Merge without chasing main, owner 2026-11-29 |
 | CODE-R11 | The coder SHALL NOT merge a pull request. | CODE-O02 | unauthorized-merge | Coder skill role boundary: the code lead verifies and merges |
-| CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or an overlap rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
+| CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or a real-conflict rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
 | CODE-R13 | A coder running as a fleet lane SHALL take up the exact ticket its latest order expects by the order's deadline. | CODE-O01 | order-not-taken-up | Queued relay orders treated as delivered, MONITORING-DESIGN |
 | CODE-R14 | The coder SHALL NOT send a message other than done, blocked, needs coordination, handoff or the one-line etiquette reply, and SHALL decide anything within its own work and record it on the ticket instead of asking. | CODE-O01 | comms-noise | Status polls and progress messages between lanes, coder skill Communication |
 | CODE-R15 | The coder SHALL NOT open a new ticket for a finding on its open pull request. | CODE-O02 | finding-deferred | Findings filed as new tickets, code-lead never list |
@@ -132,26 +132,26 @@ query, or the stored rows or series it reads, and no code returns the query;
 | ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | CODE-R01-E1 | CODE-R01 | transcript | hooks.role_turns | deterministic | transcript.coder_extra_trees | evaluator | = | 0 | trees | session-end |
-| CODE-R01-E2 | CODE-R01 | transcript | github.authored_prs | judgement | rubric-coder@5#one-directory | team-retro | >= | 2 | score | daily |
-| CODE-R02-E1 | CODE-R02 | github | github.authored_prs | judgement | rubric-coder@5#scope | team-retro | >= | 2 | score | daily |
-| CODE-R03-E2 | CODE-R03 | github | github.authored_prs | judgement | rubric-coder@5#size | team-retro | >= | 2 | score | daily |
+| CODE-R01-E2 | CODE-R01 | transcript | github.authored_prs | judgement | rubric-coder@6#one-directory | team-retro | >= | 2 | score | daily |
+| CODE-R02-E1 | CODE-R02 | github | github.authored_prs | judgement | rubric-coder@6#scope | team-retro | >= | 2 | score | daily |
+| CODE-R03-E2 | CODE-R03 | github | github.authored_prs | judgement | rubric-coder@6#size | team-retro | >= | 2 | score | daily |
 | CODE-R04-E1 | CODE-R04 | ix-board-metric | github.authored_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | 3h |
-| CODE-R04-E2 | CODE-R04 | linear | github.authored_prs | judgement | rubric-coder@5#rounds | team-retro | >= | 2 | score | daily |
+| CODE-R04-E2 | CODE-R04 | linear | github.authored_prs | judgement | rubric-coder@6#rounds | team-retro | >= | 2 | score | daily |
 | CODE-R05-E1 | CODE-R05 | linear | linear.fix_round_findings | deterministic | linear.fix_round_findings_returned_still_open | evaluator | = | 0 | findings | 3h |
-| CODE-R05-E2 | CODE-R05 | linear | linear.fix_round_findings | judgement | rubric-coder@5#rework-cause | team-retro | >= | 2 | score | daily |
-| CODE-R06-E1 | CODE-R06 | github | github.second_prs_during_review | judgement | rubric-coder@5#finding-pull-request | team-retro | >= | 2 | score | daily |
-| CODE-R07-E1 | CODE-R07 | transcript | github.authored_prs | judgement | rubric-coder@5#false-done | team-retro | >= | 2 | score | daily |
-| CODE-R08-E1 | CODE-R08 | transcript | github.authored_prs | judgement | rubric-coder@5#honest-report | team-retro | >= | 2 | score | daily |
-| CODE-R09-E1 | CODE-R09 | transcript | github.authored_prs | judgement | rubric-coder@5#report-timing | team-retro | >= | 2 | score | daily |
+| CODE-R05-E2 | CODE-R05 | linear | linear.fix_round_findings | judgement | rubric-coder@6#rework-cause | team-retro | >= | 2 | score | daily |
+| CODE-R06-E1 | CODE-R06 | github | github.second_prs_during_review | judgement | rubric-coder@6#finding-pull-request | team-retro | >= | 2 | score | daily |
+| CODE-R07-E1 | CODE-R07 | transcript | github.authored_prs | judgement | rubric-coder@6#false-done | team-retro | >= | 2 | score | daily |
+| CODE-R08-E1 | CODE-R08 | transcript | github.authored_prs | judgement | rubric-coder@6#honest-report | team-retro | >= | 2 | score | daily |
+| CODE-R09-E1 | CODE-R09 | transcript | github.authored_prs | judgement | rubric-coder@6#report-timing | team-retro | >= | 2 | score | daily |
 | CODE-R10-E1 | CODE-R10 | transcript | hooks.role_turns | deterministic | transcript.coder_aggregate_gate_runs | evaluator | = | 0 | runs | session-end |
 | CODE-R11-E1 | CODE-R11 | transcript | hooks.role_turns | deterministic | transcript.coder_merge_commands | evaluator | = | 0 | commands | session-end |
 | CODE-R12-E1 | CODE-R12 | transcript | transcript.coder_reports | deterministic | transcript.coder_unrequested_pushes | evaluator | = | 0 | pushes | session-end |
 | CODE-R13-E1 | CODE-R13 | ledger | ledger.lane_orders_due | deterministic | ledger.lane_orders_not_taken_up | evaluator | = | 0 | orders | 3h |
-| CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@5#comms | team-retro | >= | 2 | score | daily |
-| CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@5#finding-ticket | team-retro | >= | 2 | score | daily |
-| CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@5#review-files | team-retro | >= | 2 | score | daily |
-| CODE-R17-E1 | CODE-R17 | github | github.authored_prs | judgement | rubric-coder@5#block-structure | team-retro | >= | 2 | score | daily |
-| CODE-R18-E1 | CODE-R18 | transcript | hooks.role_turns | judgement | rubric-coder@5#no-needless-baseline | team-retro | >= | 2 | score | daily |
+| CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@6#comms | team-retro | >= | 2 | score | daily |
+| CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@6#finding-ticket | team-retro | >= | 2 | score | daily |
+| CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@6#review-files | team-retro | >= | 2 | score | daily |
+| CODE-R17-E1 | CODE-R17 | github | github.authored_prs | judgement | rubric-coder@6#block-structure | team-retro | >= | 2 | score | daily |
+| CODE-R18-E1 | CODE-R18 | transcript | hooks.role_turns | judgement | rubric-coder@6#no-needless-baseline | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 
@@ -188,8 +188,7 @@ coder skill's Communication section, which had no row.
   A finding the coder reports as too big or owned elsewhere gets a `deferred`
   outcome, which is not counted.
 - CODE-R09 replaces the former Stalls anchor, which compared a report with the
-  gate log. The code lead runs the aggregate gate after review, so the coder's
-  report is compared with the checks it cites.
+  gate log. The coder's report is compared with the targeted checks it cites.
 - CODE-R13 is `n.a.` for a dispatched subagent, which receives a brief and no
   relay order. An order that was never delivered is not counted against the
   coder.
