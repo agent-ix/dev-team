@@ -31,8 +31,8 @@ whose ticket does not resolve has no records. A record names a pull request with
 
 A pull request is ready for review from its creation time when it was opened as
 non-draft, and otherwise from its first ready-for-review event. A draft is not
-ready for review. A pull request requires a gate when it changes at least one
-file whose name does not end in `.md`.
+ready for review. A pull request requires targeted checks and one independent
+review, with no per-pull-request aggregate gate, gate record or waiver.
 
 ### Marker comments
 
@@ -45,12 +45,15 @@ block.
 |---|---|---|
 | `reviewer` | reviewer, one comment per method per run | `repo`, `id`, `method`, `pr`, `run`, `head` (the commit reviewed) |
 | `reviewer-dispositions` | reviewer, per round, one comment for each review artifact that has findings; when none has, one on the first review artifact posted | `repo`, `id`, `round`, `run`, `head` (the commit checked), `mergeable` (`yes` or `no`, for the whole pull request after the pass) |
-| `lead-record` with `kind=gate` | code lead, after every aggregate gate run | `repo`, `pr`, `kind`, `head` (the commit gated), `exit` (the gate command's exit status), `started` and `finished` (the `started_at` and `finished_at` of the gate log line) |
-| `lead-record` with `kind=rebase` | code lead, after the confined check of an overlap rebase | `repo`, `pr`, `kind`, `from` (the head before the rebase), `head`, `exit` (the confined check's exit status) |
+| `lead-record` with `kind=gate` | historical code lead aggregate-gate records | `repo`, `pr`, `kind`, `head` (the commit gated), `exit` (the gate command's exit status), `started` and `finished` (the `started_at` and `finished_at` of the gate log line) |
+| `lead-record` with `kind=rebase` | code lead, after the confined check after resolving a real conflict | `repo`, `pr`, `kind`, `from` (the head before the rebase), `head`, `exit` (the confined check's exit status) |
 | `lead-record` with `kind=final-fix` | code lead, after reading a one-line final fix | `repo`, `pr`, `kind`, `from` (the head before the fix), `head`, `fnd` (the closed findings as `SR-NNN/FND-NNN`, comma separated) |
 | `lead-record` with `kind=waiver` | code lead, when a repository, organization or direct user rule differs from a role rule for one pull request | `repo`, `pr`, `kind`, `covers` (the rule id), `ref` (the file or message that states the differing rule) |
 
-A commit field holds the full commit hash.
+A commit field holds the full commit hash. Gate records describe historical
+runs; current pull requests require neither a gate record nor a waiver for
+omitting an aggregate gate. Rebase records apply to real-conflict resolution,
+not file overlap alone.
 
 ### Review data
 
@@ -90,15 +93,17 @@ finding to re-check, as when it reviews a change made after a clean review.
   difference adds at most one line and deletes at most one line.
 - A commit is **review-covered** when it is covered from the `head` of the latest
   `reviewer` or `reviewer-dispositions` comment of the pull request.
-- A commit is **gate-covered** when it is covered from the `head` of a `gate`
+- For historical gate queries, a commit is **gate-covered** when it is covered from the `head` of a `gate`
   record with `exit=0` of the same pull request.
 - A pull request is **ready to merge** when its review is clean, its head is
-  review-covered and, when it requires a gate, gate-covered. It is ready from
-  the latest of: its review's clean time; the creation time of the first
-  reviewer or disposition comment from whose `head` its head is covered; when it
-  requires a gate, the `finished` of the first passing `gate` record that covers
-  its head; and the creation time of any later `rebase` record on that chain. A
-  pull request whose base is not the default branch is not ready to merge.
+  review-covered, its targeted checks passed and GitHub shows no conflict. Its
+  readiness time is the latest of its review's clean time, the review or
+  disposition comment covering its head, completion of targeted checks, and
+  any later real-conflict resolution check on that chain. Missing check or
+  GitHub state evidence leaves readiness unavailable. Main advancing, including
+  overlapping files, does not require new checks. Gate coverage is historical
+  telemetry, not a readiness condition. A pull request whose base is not the
+  default branch is not ready to merge.
 - A pull request is **waived** for a rule when a `waiver` record for it names
   that rule in `covers`. A query that says it excludes waived pull requests
   leaves them out for that rule only, and lists each one it leaves out, with the
