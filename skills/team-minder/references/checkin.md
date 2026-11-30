@@ -8,7 +8,7 @@ Run only this procedure from a scheduled check-in; never create schedules here (
 2. For every configured lane, read its own ticket and remote artifacts: pushed branch commit, PR activity, ticket comment or merge in the preceding 60 minutes. Record artifact id/URL, observed timestamp, ticket and what changed. A status echo, bot timestamp or unrelated comment does not establish progress. Verify claims such as “posted” by reading the destination. A local-only commit, build (queued, running or finished), WORKING timer or pane label is not an artifact. For a newly started lane record its start time; its check-in verdict remains SUSPECT until evidence exists, without sending a 60-minute stall message early.
 3. Use hand evidence only for incomplete/undetermined tools and the two-lane spot check per host: read pane tail and compare it to the last reading; inspect actual build requests and, when needed, the worktree/branch. A long unchanged tail or background-agent wait (over 45 minutes) needs investigation, not a WORKING verdict based on a timer. Keep hand evidence labelled as fallback. Report every disagreement with both readings under MIND-R26; a status contradiction is an ix-board project tool fault, not a lane fault. Do not silently replace the deterministic classification.
 
-The check-in verdicts below belong to this minder procedure. They are recorded separately from the lane class and never replace it. An `UNKNOWN` lane class remains `UNKNOWN` until investigated; its check-in verdict is `SUSPECT`, never `VERIFIED-WORKING` or `IDLE-CONFIRMED`.
+The check-in verdicts below belong to this minder procedure. They are recorded separately from the lane class and never replace it. While a lane class is `UNKNOWN`, keep its check-in verdict `SUSPECT`; it can never be `VERIFIED-WORKING` or `IDLE-CONFIRMED`. Pane investigation does not by itself change the lane class.
 
 | Minder check-in verdict | Required evidence |
 |---|---|
@@ -16,7 +16,7 @@ The check-in verdicts below belong to this minder procedure. They are recorded s
 | SUSPECT | Artifact absent/stale, incomplete or conflicting evidence, stuck tail or unexplained wait; builds alone never clear it. Keep unavailable evidence explicit. |
 | IDLE-CONFIRMED | Direct observation confirms an input-ready lane with no active/queued work and no recent relevant artifact. A tool's IDLE class alone is insufficient. |
 
-Keep the deterministic class and minder check-in verdict as separate fields. For `UNKNOWN`, inspect the pane first and do not push work; do not turn it into a working or idle verdict. `UNREACHABLE` remains unreachable, never fabricated idle. A known `IDLE` class requires a closed session turn and known build and child-work facts. Notices are recorded but are not defects and do not by themselves make the status run incomplete.
+Keep the deterministic class and minder check-in verdict as separate fields. For `UNKNOWN`, inspect the pane first and do not push work; while the class remains unknown, the check-in verdict remains SUSPECT. `UNREACHABLE` remains unreachable, never fabricated idle. A known `IDLE` class requires a closed session turn and known build and child-work facts. Notices are recorded but are not defects and do not by themselves make the status run incomplete.
 
 ## Action and capacity
 
