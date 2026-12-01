@@ -100,7 +100,7 @@ Select each lane's next item from the configured plan, in the mode the plan decl
 
 | Plan mode | Chain to send |
 |---|---|
-| wave/Block | The owner lane's current Block: its unmerged steps in step order. When that Block is done, or waits on the Block it is sequenced after, the first later item that does not wait: the lane-map next Block, then the queue behind the Blocks in plan order. Never split a Block across lanes, start it before the Block it is sequenced after has merged, or give it to a lane other than its owner unless the plan names a new owner (ORCH-R34). |
+| wave/Block | The owner lane's current Block: its unmerged steps in step order. When that Block is done, or waits on the Block it is sequenced after, the first later item that does not wait: the lane-map next Block, then the queue behind the Blocks in plan order. Never split a Block across lanes, start it before the Block it is sequenced after has merged, or give it to a lane other than its owner unless the plan names a new owner (ORCH-R33). |
 | chunk | The next unassigned chunk from `ix-board focus plan-chunk --json` with the plan's selectors and `--size`: its `issues` in `dependency_layer` order. An issue with `ready: false` is a plan defect for the planner (step 8); send the chain only up to it. |
 | ready queue | `ix-board next --team <TEAM>`. Only when the plan declares this mode or no plan is configured. |
 
@@ -144,7 +144,7 @@ Run `ix-board fleet plan-coverage --json` (SWM-212). Every gap it reports is clo
 
 | List | Close by |
 |---|---|
-| `unowned_ready` | Assign the ticket to a lane (step 5). A ticket noted `owner_unreachable` cannot be moved with the tools; route it (step 2) (ORCH-R06). |
+| `unowned_ready` | If the ticket is a plan item, assign it to its owner lane as step 5 selects it. A ready ticket outside the plan is a plan defect for the planner (step 8); do not assign it. A ticket noted `owner_unreachable` cannot be moved with the tools; route it (step 2) (ORCH-R06). |
 | `short_queues` | Top the lane up to two or more remaining tickets where one order fits (ORCH-R03). |
 | `stale_assignments` | Re-assign the lane without the Done, Canceled or merged ticket (ORCH-R06). |
 

@@ -246,6 +246,9 @@ grades the waiver records.
 
 ## Evaluation notes
 
+- LEAD-R14-E1 counts idle lanes against tracker-ready issues, a proxy that
+  matches the plan only in ready queue mode; LEAD-R14-E2 grades whether each
+  idle lane got its next item from the configured plan in the plan's mode.
 - Judgement-only rules, graded by team-retro and flagged under dev-team FR-006:
   LEAD-R15 (whether a statement claims delivery), LEAD-R18 (message kind), LEAD-R29 (whether the coder lacked the fact) and
   LEAD-R21 (whether the cited rule differs). Each depends on the meaning of
