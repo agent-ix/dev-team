@@ -1,5 +1,7 @@
 # Five-minute tick (MIND-R01–R23)
 
+Record capacity separately from activity. `FULL` means configured coder slots per lane are staffed and per-host CPU/memory targets are met; `UNDER` means safe capacity is unused while ready work or useful host load can be added; `IDLE` means capacity is available without assigned work/load. In the same tick, ensure `UNDER` and `IDLE` lanes receive more ready work through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum of two queued tickets per lane. Missing targets/evidence remain `UNKNOWN`.
+
 ### 1. Read fleet status
 
 Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeout 120` on macOS) and keep its exit status, stdout and stderr. Run `ix-board fleet tick --json` and execute its committed actions. These tools are the classification and action source; supplementary verification follows [checkin.md](checkin.md), never a silent replacement (MIND-R08, MIND-R24, MIND-R26).
@@ -29,7 +31,7 @@ Do not route `notices` as defects. A `contradiction` defect is a fleet tool faul
 
 A defect present last tick is routed again this tick; persistence is part of the evidence, not a reason for silence (MIND-R05).
 
-The remaining interim gaps are routed once per tick as `interim_mode` (MIND-R02):
+The four remaining interim gaps are routed once per tick as `interim_mode` (MIND-R02):
 
 | Gap | Rule not yet met | Producer |
 |---|---|---|

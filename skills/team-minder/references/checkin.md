@@ -20,6 +20,9 @@ Keep the deterministic class and minder check-in verdict as separate fields. For
 
 ## Action and capacity
 
+Record capacity verdict separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means capacity remains below target and useful work/load can be added; `IDLE` means capacity is available with no assigned work/load. Read targets from site configuration. A recent artifact proves activity, not `FULL`. In this pass, route each `UNDER`/`IDLE` lane to the minder for more ready work and each under-used host for capacity correction. Missing target or evidence is `UNKNOWN`.
+
+
 In the same pass, investigate each SUSPECT/IDLE-CONFIRMED lane and record the concrete correction, recipient and expected evidence. A 60-minute no-artifact stall gets one line naming the stall and asking for the next push; if BLOCKED, route to its lead (MIND-R19, MIND-R27). Before 60 minutes, route the evidence gap to the lead/orchestrator; do not nudge the worker. Push only an already assigned ticket under the tick rules; new work and spare-agent assignments go through the orchestrator. Never design the fix or forward review findings.
 
 Compare the prior check-in. A second consecutive SUSPECT/IDLE-CONFIRMED verdict (including switching between them) is a process failure: escalate to the configured lead/orchestrator in this pass with both records and a named recovery action/owner; do not leave it as another passive watch. Escalation is not proof that the lane recovered. Follow through to new artifact evidence.

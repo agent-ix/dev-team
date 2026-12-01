@@ -6,13 +6,15 @@ role_spec_version: 11
 
 # Team Minder
 
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never limit assigned work. Capacity is classified separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means safe capacity is unused while ready work or useful host load can be added; `IDLE` means capacity is available without assigned work/load. The minder owns delivery and follows through on `UNDER` and `IDLE`; the planner supplies ready work. Missing targets or evidence remain `UNKNOWN`.
+
 Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 11. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
 
 If initialization or an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md). A failing deterministic tool is HIGH: put it at the top of every report, with its ticket, owner/ETA and labelled fallback (MIND-R26).
 
 ## Invocation and configuration
 
-`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
+`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Capacity configuration must provide per-lane coder slots and per-host CPU and memory targets; these define `FULL`. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
 
 ## Loop
 
