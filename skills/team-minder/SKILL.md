@@ -44,6 +44,8 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 Messages go only to leads and the orchestrator, and to a lane only for S3 or S5.
 
+Completing the whole plan is the goal. An idle lane gets the next unowned ticket from the plan (tracker projects and plan files, not only the ready queue) in the same tick: assign it in the tracker, then send one line. Unowned planned tickets while a lane idles is a defect, routed as S6.
+
 | Code | Event | Say |
 |---|---|---|
 | S1 | A lane is blocked and only a lead can clear it | Lane, blocker. |
