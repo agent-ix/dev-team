@@ -1,20 +1,20 @@
 # Five-minute tick (MIND-R01–R23)
 
-Alongside activity class, record capacity verdict `FULL`, `UNDER`, `IDLE`, or `UNKNOWN`. `FULL` requires site-configured coder slots per lane to be staffed and host CPU/memory targets to be met. In the same tick, ensure `UNDER` and `IDLE` lanes receive more ready work through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum queue of two tickets per lane while ready work exists. Missing targets/evidence remain `UNKNOWN`.
+Record capacity separately from activity. `FULL` means configured coder slots per lane are staffed and per-host CPU/memory targets are met; `UNDER` means safe capacity is unused while ready work or useful host load can be added; `IDLE` means capacity is available without assigned work/load. In the same tick, ensure `UNDER` and `IDLE` lanes receive more ready work through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum of two queued tickets per lane. Missing targets/evidence remain `UNKNOWN`.
 
 ### 1. Read fleet status
 
-Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeout 120` on macOS) and keep its exit status, stdout and stderr. Also run `ix-board fleet tick --json` when installed and execute its committed actions. If absent, record the interim gap below. These tools are the classification source; supplementary verification follows [checkin.md](checkin.md), never a silent replacement (MIND-R08, MIND-R24, MIND-R26).
+Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeout 120` on macOS) and keep its exit status, stdout and stderr. Run `ix-board fleet tick --json` and execute its committed actions. These tools are the classification and action source; supplementary verification follows [checkin.md](checkin.md), never a silent replacement (MIND-R08, MIND-R24, MIND-R26).
 
 | Exit | Meaning | Action |
 |---|---|---|
-| 0 with one or more rows | Complete: no defect | Act on every row. |
+| 0 with one or more rows | Every row has a determined class; notices may be present | Act on every row. Health claims may cite this run. |
 | 0 with no rows, or a scope that matches no row | No lane to mind | Route an `empty_fleet` defect to the orchestrator with the scope and `run_ms` (MIND-R02). |
-| 1 | Partial: `complete` false, `defects` non-empty | Act on every row and route every defect (step 2). Healthy rows stay usable. |
+| 1 | Incomplete: `complete` false, `defects` non-empty | Act on every row and route every defect (step 2). Do not make health claims. |
 | 3 | `[fleet]` configuration refused | Route to the orchestrator as a defect with stderr (MIND-R02). |
-| 4, other, timeout, or command missing | No rows | Route to the orchestrator as a defect with the command, status and stderr (MIND-R02). The installed `ix-board` must have `fleet` (ix-board main 16b01d9 or later). |
+| 4, other, timeout, or command missing | No rows | Route to the orchestrator as a defect with the command, status and stderr (MIND-R02). The installed `ix-board` must provide `fleet status` (FR-034) and `fleet tick` (FR-038). |
 
-A quiet report is never health (MIND-R02). The `hosts` summary counts `UNREACHABLE` lanes as not working.
+A quiet report is never health (MIND-R02). The `hosts` summary counts `UNREACHABLE` lanes as not working. `UNKNOWN` is never `IDLE`; inspect its pane first and emit or execute `investigate_lane`. Never push work to an unknown lane. `STALE-ORDER` is the `stale_order` flag on a row, not a class. A contradiction is a fleet tool fault: report it on the project, not as a lane fault. Only `defects` affect row trust; `notices` describe known permanent or informational states and do not make the run incomplete.
 
 ### 2. Route every defect
 
@@ -22,14 +22,16 @@ Every `defects` row is routed in the tick it appears (MIND-R02). Cite the defect
 
 | Defect | Action |
 |---|---|
-| `no_events`, or `missing_lane`, `stale_source`, `unreadable_source` naming a lane on a reachable host | The lane is undetermined: treat it as `IDLE` in this tick (step 3) and route the defect to the orchestrator (MIND-R01, MIND-R02). |
+| `UNKNOWN` row or a lane-scoped evidence defect on a reachable host | Execute `investigate_lane`: inspect the pane first, record what it shows, and never push work. A contradiction is reported as an ix-board project tool fault, not as a lane fault (MIND-R01, MIND-R02). |
 | `missing_host`, `stale_host_registry`, `host_lane_list_absent` | Route to the orchestrator as a host defect. Its lanes stay `UNREACHABLE`; they are handled through the host defect, not as idle lanes (MIND-R02). |
 | `host_hook_events_absent` | Route to the orchestrator as a host defect. The host is reachable, so its lanes are still acted on by class in step 3 (MIND-R02, MIND-R09). |
 | `relay_activity_absent`, `lane_registry_absent`, `series_absent`, `series_naming_unverified`, `clock_skew`, and `stale_source` or `unreadable_source` naming no lane | Route to the orchestrator as a source defect (MIND-R02). |
 
+Do not route `notices` as defects. A `contradiction` defect is a fleet tool fault and is reported against the ix-board project with its source, rule, host and bounded sample; it does not make the lane itself faulty.
+
 A defect present last tick is routed again this tick; persistence is part of the evidence, not a reason for silence (MIND-R05).
 
-Until their producers ship, the minder runs with four gaps against the role spec. Each tick, route one `interim_mode` defect to the orchestrator naming every gap still open (MIND-R02):
+The four remaining interim gaps are routed once per tick as `interim_mode` (MIND-R02):
 
 | Gap | Rule not yet met | Producer |
 |---|---|---|
@@ -52,17 +54,23 @@ Admission charges each lease cap against the sum of active lease caps and the
 configured memory budget in `lease_accounted` mode. Do not launch a competing
 Cargo command through a project wrapper.
 
-| Class | Action |
+The status classes are `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE` and `UNKNOWN(reason|contradiction)`. `stale_order` and `unreported_branch` are separate flags; neither changes the class.
+
+Record `unreported_branch` with the lane evidence in the tick report. The flag does not itself change the class or authorize a push.
+
+| Class or action | Action |
 |---|---|
 | `WORKING` | None. |
-| `IDLE` with a remaining ticket on its assignment list | Push the next ticket (step 4) (MIND-R03). If this minder's own order to the lane is still inside its ack deadline, push nothing; step 4.3 and 4.4 handle it (MIND-R10). |
+| `IDLE` with a remaining ticket on its assignment list | The turn is closed and all work facts are known. Push the next ticket (step 4) (MIND-R03). If this minder's own order to the lane is still inside its ack deadline, push nothing; step 4.3 and 4.4 handle it (MIND-R10). |
 | `IDLE` with an empty assignment list (`route_idle_lane`) | Route to the orchestrator with the row evidence: lane, idle age, empty list (MIND-R18). Assignment is the orchestrator's. |
+| `WAITING(tool)`, `WAITING(build)`, `WAITING(child)` | No push. Keep the named active work and its evidence in the report. WAITING has no time limit while the tool, build or child work is verifiably running. |
+| `UNKNOWN(reason|contradiction)` or lane-scoped evidence defect / `investigate_lane` | Inspect the pane first, record the observation, and never push work. When the lane class is BLOCKED, `investigate_lane` is addressed to its lead. |
 | `BLOCKED(dialog)`, or `BLOCKED(question)` whose evidence shows `ix_fleet_lane_blocked{reason=queued_question}`, matching a [standing order](standing-orders.md) | Answer per the order and log it (step 5) (MIND-R11, MIND-R12). |
 | `BLOCKED(question)` with relay reason `question` (free-form), `BLOCKED(login)`, `BLOCKED(usage_limit)`, or a dialog or queued question with no matching order | Escalate to the lane's lead with the reason (MIND-R13). Send no input to the pane (MIND-R14). |
 | `STUCK`, `LOOP` | Escalate to the lane's lead (MIND-R04). |
-| `escalate_drain` action (a lane still draining after the drain cap; when emitted by `fleet tick`) | Send it to the lane's lead with the action row evidence (MIND-R20). |
-| An action the orchestrator executes (when emitted by `fleet tick`): `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the cap, or `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved` | Send it to the orchestrator as a relay message in the tick it is emitted, with the action row evidence. The orchestrator never runs `fleet tick`, so this message is its only copy of the action (MIND-R21). |
-| `STALE-ORDER` | Re-send the order with its `--expect-ticket` (MIND-R10). |
+| `escalate_drain` action (a lane still draining after the drain cap) | Send it to the lane's lead with the action row evidence (MIND-R20). |
+| An action the orchestrator executes: `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the cap, or `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved` | Send it to the orchestrator as a relay message in the tick it is emitted, with the action row evidence. The orchestrator never runs `fleet tick`, so this message is its only copy of the action (MIND-R21). |
+| `stale_order: true` | Re-send the unconfirmed order with its `--expect-ticket` (MIND-R10); this flag does not change the lane class. |
 | `DEAD` (`route_dead_lane`) | Route to the orchestrator with the row evidence: lane, last event, evidence (MIND-R17). |
 | A lead idle or waiting more than 20 minutes with no named wait (build slot, review or decision in its `focus` or latest ticket comment) | Send it to that lead as a defect with the row evidence (`state_age_secs`, `focus`); it then climbs the ladder to the orchestrator (MIND-R22). |
 | A PR past a tripwire: more than 2 review rounds, more than 15 commits (not a Block), or open 3 hours with no movement (from `gh pr view` and the ticket's review markers) | Send it to the PR's lead as a tripwire with the PR, counts and last movement; the lead consolidates or recuts (MIND-R23). |
@@ -70,7 +78,7 @@ Cargo command through a project wrapper.
 
 Send no relay message to a `BLOCKED` lane; a standing-order answer through herdr is the only input it gets (MIND-R19).
 
-A row with a class missing from this table, or `UNKNOWN`, is undetermined and is treated as `IDLE` in this tick (MIND-R01). Each of these actions is rung 0 of the escalation ladder (step 6).
+A row with an unrecognized class is undetermined: inspect the pane first and do not push; follow the action emitted by `fleet tick` without re-deriving the class (MIND-R01). Each lane action starts at rung 0 of the escalation ladder (step 6).
 
 ### 4. Push the next ticket
 
@@ -105,4 +113,4 @@ Every escalation carries its condition key and the `fleet status` evidence: row 
 
 ## Tick output
 
-Put any open deterministic-tool failure at the top, with HIGH, ticket, owner/ETA and labelled fallback (MIND-R26). Then report lane, host, class, defect, action/recipient, rung and order confirmation (`confirmed by focus <TICKET>` or `unconfirmed`), plus each defect and route. A complete all-WORKING report with no open ladder or tool failure may be one line.
+Put any open deterministic-tool failure at the top, with HIGH, ticket, owner/ETA and labelled fallback (MIND-R26). Then report lane, host, class, defect or notice, action/recipient, rung and order confirmation (`confirmed by focus <TICKET>` or `unconfirmed`), plus each defect and route. An exit-0 all-WORKING report with no open ladder or tool failure may be one line.

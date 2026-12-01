@@ -92,8 +92,6 @@ probe (ORCH-R02). Each cycle it routes one `interim_mode` defect, with a ticket
 
 | Missing producer | Rules `n.a.` meanwhile |
 |---|---|
-| `fleet assign` (ix-board#94, SWM-257) | ORCH-R01, ORCH-R02, ORCH-R03, ORCH-R04, ORCH-R05 |
-| `fleet tick` (ix-board#95, SWM-256) and its delivery to the orchestrator | ORCH-R10, ORCH-R27 |
 | `fleet plan-coverage` (SWM-212) | ORCH-R06 |
 | drift findings (SWM-213, ix-board FR-037) | ORCH-R13 |
 | `fleet saturation` (SWM-217, ix-board FR-041) | ORCH-R14, ORCH-R17, ORCH-R20 |
