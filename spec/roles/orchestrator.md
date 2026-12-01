@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 9
+version: 10
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -110,7 +110,7 @@ adds or re-scopes plan items.
 
 | Plan mode | Selection |
 |---|---|
-| wave/Block | The owner lane of the Block gets the Block's unmerged steps as one chain in step order. A Block is never split across lanes, never started before the Block it is sequenced after has merged, and never given to a lane other than its owner unless the plan names a new owner. When the lane's current Block is done, or waits on the Block it is sequenced after, the lane gets the first later item that does not wait: its lane-map next Block, then the queue behind the Blocks in plan order. |
+| wave/Block | Each unmerged step of a Block goes, in step order, to the lane the plan names for it: the Block's owner lane unless the plan gives that step to another lane. The orchestrator never splits a Block across lanes itself, never starts a Block before the Block it is sequenced after has merged, and never gives a step to a lane the plan does not name for it. When the lane's current Block is done, or waits on the Block it is sequenced after, the lane gets the first later item that does not wait: its lane-map next Block, then the queue behind the Blocks in plan order. |
 | chunk | The next unassigned chunk from `ix-board focus plan-chunk` with the plan's selectors and size goes to one lane as one chain in the chunk's order. |
 | ready queue | The head of `ix-board next --team <TEAM>`. Used only when the plan declares this mode or no plan is configured. |
 
@@ -323,7 +323,7 @@ that reads it names its producer here:
 | ORCH-R30 | A lane still draining after the drain cap (default 4 hours) SHALL be escalated to its code lead by the minder's `escalate_drain` send (MIND-R20). An `escalate_drain` addressed to the orchestrator SHALL be acted on under ORCH-R10, citing the ledger action row as its evidence. | ORCH-O06 | capacity-overload | Drain may span cycles, capacity review round 2 |
 | ORCH-R31 | The orchestrator SHALL NOT stop or delete its own recurring loop (cron, loop or wakeup) except on the owner's explicit instruction; a lead's claim that it is halted, or an ambiguous message, is not such an instruction. | ORCH-O01 | loop-removed | IXD's only minder cron deleted on an ambiguous message, 2026-11-23 |
 | ORCH-R32 | The orchestrator SHALL send a message only of the kinds done, blocked, needs coordination or handoff, and SHALL answer an out-of-scope or status-poll message with the one-line etiquette reply at most once per sender per hour. | ORCH-O03 | comms-noise | Status polls and FYIs between lanes, code-lead and coder communication rules |
-| ORCH-R33 | The orchestrator SHALL select every assigned chain from the configured plan in the mode the plan declares, and SHALL NOT reorder, skip, add or re-scope plan items; in wave/Block mode it SHALL send a Block only to its owner lane, in step order, never split across lanes and never before the Block it is sequenced after has merged. `ix-board next` SHALL be used to select work only in ready queue mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01 |
+| ORCH-R33 | The orchestrator SHALL select every assigned chain from the configured plan in the mode the plan declares, and SHALL NOT reorder, skip, add or re-scope plan items; in wave/Block mode it SHALL send each step only to the lane the plan names for it (the Block's owner unless the plan gives the step to another lane), in step order, SHALL NOT split a Block across lanes the plan does not name, and SHALL NOT start a Block before the Block it is sequenced after has merged. `ix-board next` SHALL be used to select work only in ready queue mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01 |
 
 ## Evaluations
 
@@ -344,27 +344,27 @@ samples do not erase earlier misses.
 | ORCH-R02-E1 | ORCH-R02 | relay-receipts | relay.orchestrator_orders | deterministic | relay.orchestrator_orders_not_via_fleet_assign | evaluator | = | 0 | orders | 3h |
 | ORCH-R03-E1 | ORCH-R03 | ledger | ledger.lanes_with_ready_work | deterministic | ledger.short_queue_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R04-E1 | ORCH-R04 | ledger | ledger.unconfirmed_assign_results | deterministic | ledger.unconfirmed_assignments_without_followup | evaluator | = | 0 | assignments | tick |
-| ORCH-R04-E2 | ORCH-R04 | transcript | ledger.unconfirmed_assign_results | judgement | rubric-orchestrator@3#confirmation | director | >= | 2 | score | daily |
+| ORCH-R04-E2 | ORCH-R04 | transcript | ledger.unconfirmed_assign_results | judgement | rubric-orchestrator@4#confirmation | director | >= | 2 | score | daily |
 | ORCH-R05-E1 | ORCH-R05 | ledger | ledger.assignments_sent | deterministic | ledger.assignment_confirm_latency_max | evaluator | <= | 5 | minutes | 3h |
 | ORCH-R06-E1 | ORCH-R06 | ledger | ledger.plan_coverage_gap_rows | deterministic | ledger.plan_coverage_gap_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R07-E1 | ORCH-R07 | transcript | transcript.fleet_health_claims | deterministic | transcript.in_target_claims_without_complete_status | evaluator | = | 0 | claims | session-end |
-| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@3#in-target-claim | director | >= | 2 | score | daily |
+| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@4#in-target-claim | director | >= | 2 | score | daily |
 | ORCH-R08-E1 | ORCH-R08 | linear | ledger.defect_rows | deterministic | linear.defects_neither_fixed_nor_routed_after_one_cycle | evaluator | = | 0 | defects | tick |
-| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@3#failed-probe | director | >= | 2 | score | daily |
+| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@4#failed-probe | director | >= | 2 | score | daily |
 | ORCH-R09-E1 | ORCH-R09 | ledger | ledger.idle_lane_with_ready_work_ticks | deterministic | ledger.idle_lane_episode_with_ready_work_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R10-E1 | ORCH-R10 | ledger | ledger.orchestrator_rungs_emitted | deterministic | ledger.orchestrator_rung_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@3#dismissed-evidence | director | >= | 2 | score | daily |
+| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@4#dismissed-evidence | director | >= | 2 | score | daily |
 | ORCH-R11-E1 | ORCH-R11 | ledger | prom.host_build_pause_intervals | deterministic | ledger.idle_lane_minutes_during_build_pause | evaluator | <= | 10 | minutes | 3h |
 | ORCH-R12-E1 | ORCH-R12 | ledger | ledger.lane_count_reductions | deterministic | ledger.lane_reductions_without_throttle_evidence | evaluator | = | 0 | reductions | daily |
-| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@3#thermal-excuse | director | >= | 2 | score | daily |
+| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@4#thermal-excuse | director | >= | 2 | score | daily |
 | ORCH-R13-E1 | ORCH-R13 | ledger | ledger.drift_findings | deterministic | ledger.drift_finding_open_cycles_max | evaluator | <= | 1 | cycles | 3h |
 | ORCH-R14-E1 | ORCH-R14 | relay-receipts | ledger.need_ready_tickets_actions | deterministic | relay.need_ready_tickets_without_planner_order | evaluator | = | 0 | actions | tick |
 | ORCH-R15-E1 | ORCH-R15 | transcript | transcript.owner_ownership_questions | deterministic | transcript.ownership_answers_without_lane_address | evaluator | = | 0 | answers | session-end |
-| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@3#who-owns | director | >= | 2 | score | daily |
+| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@4#who-owns | director | >= | 2 | score | daily |
 | ORCH-R16-E1 | ORCH-R16 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_violating_ramp | evaluator | = | 0 | steps | daily |
 | ORCH-R17-E1 | ORCH-R17 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_judged_without_demand | evaluator | = | 0 | steps | daily |
 | ORCH-R18-E1 | ORCH-R18 | ledger | ledger.discovery_knee_signals | deterministic | ledger.discovery_raised_past_knee | evaluator | = | 0 | steps | daily |
-| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@3#capacity-knee | director | >= | 2 | score | weekly |
+| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@4#capacity-knee | director | >= | 2 | score | weekly |
 | ORCH-R19-E1 | ORCH-R19 | ledger | ledger.discovery_runs_ended | deterministic | ledger.discovery_runs_without_recorded_level | evaluator | = | 0 | runs | daily |
 | ORCH-R20-E1 | ORCH-R20 | ledger | ledger.unrecorded_hosts_with_demand | deterministic | ledger.unrecorded_hosts_without_discovery_run | evaluator | = | 0 | hosts | daily |
 | ORCH-R21-E1 | ORCH-R21 | ledger | ledger.hosts_with_recorded_level | deterministic | ledger.host_minutes_above_recorded_level_outside_bounded_discovery | evaluator | = | 0 | minutes | daily |
@@ -382,7 +382,7 @@ samples do not erase earlier misses.
 | ORCH-R32-E1 | ORCH-R32 | transcript | transcript.orchestrator_outbound_messages | deterministic | transcript.orchestrator_messages_outside_allowed_kinds | evaluator | = | 0 | messages | 3h |
 | ORCH-R32-E2 | ORCH-R32 | transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | 3h |
 | ORCH-R33-E1 | ORCH-R33 | ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | 3h |
-| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@3#plan-selection | director | >= | 2 | score | daily |
+| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@4#plan-selection | director | >= | 2 | score | daily |
 
 ## Evaluation notes
 

@@ -1,7 +1,7 @@
 ---
 name: fleet-orchestrator
 description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --json`, acts on the actions the minder sends it, assigns exact ticket chains to lanes with `ix-board fleet assign` and confirms each outcome, keeps every lane's queue at two or more, closes every plan-coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [scope] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
-role_spec_version: 9
+role_spec_version: 10
 ---
 
 # Fleet Orchestrator
@@ -10,7 +10,7 @@ Every lane and host should use all work and build capacity it can safely sustain
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 9. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
+fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 10. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
 Builds run through the PATH `cargo` shim or
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
@@ -100,7 +100,7 @@ Select each lane's next item from the configured plan, in the mode the plan decl
 
 | Plan mode | Chain to send |
 |---|---|
-| wave/Block | The owner lane's current Block: its unmerged steps in step order. When that Block is done, or waits on the Block it is sequenced after, the first later item that does not wait: the lane-map next Block, then the queue behind the Blocks in plan order. Never split a Block across lanes, start it before the Block it is sequenced after has merged, or give it to a lane other than its owner unless the plan names a new owner (ORCH-R33). |
+| wave/Block | The lane's current Block: its unmerged steps in step order that the plan gives to this lane (the Block owner gets every step the plan does not give to another lane). When that Block is done, or waits on the Block it is sequenced after, the first later item that does not wait: the lane-map next Block, then the queue behind the Blocks in plan order. Never split a Block across lanes yourself, start it before the Block it is sequenced after has merged, or give a step to a lane the plan does not name for it (ORCH-R33). |
 | chunk | The next unassigned chunk from `ix-board focus plan-chunk --json` with the plan's selectors and `--size`: its `issues` in `dependency_layer` order. An issue with `ready: false` is a plan defect for the planner (step 8); send the chain only up to it. |
 | ready queue | `ix-board next --team <TEAM>`. Only when the plan declares this mode or no plan is configured. |
 
