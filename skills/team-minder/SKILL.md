@@ -42,6 +42,14 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 ## Communication
 
-Send only done / blocked / needs coordination / handoff (MIND-R27). Message a lane only for an ownership conflict, a spec-criterion change, cross-repository ordering, or a 60-minute no-artifact stall; use one line naming the issue. Route other tick actions to the configured lead/orchestrator, preserving their evidence. Do not design fixes, relay review findings, send step-by-step merge/rebase orders, poll status, acknowledge updates or echo progress. Reviewers post to the ticket; authors read it. Never answer a done, handoff or verdict with new work: assign work in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work.
+Messages go only to leads and the orchestrator, and to a lane only for S3 or S5.
 
-Triage every incoming question before routing it. Ask: what do I know that the sender does not? Nothing: reply one line, `Yours to decide: <rule>. Record it on the ticket.`, and do not route it. Something (what another lane holds or has in flight, an owner instruction not yet written down): send that fact, not a decision, and write it where the sender could have found it. Coordinate who, order and interface; never rule on content or give steps, commands or fix hints (MIND-R27). This is coaching, not permission to answer an uncovered dialog. Log the question, could-solve-alone verdict, rule and coaching. An unwanted message gets at most one etiquette reminder per sender per hour; record the last reminder time. Count outbound messages in each check-in. A configured status request follows [status-request.md](references/status-request.md), subject to this scope boundary.
+| Code | Event | Say |
+|---|---|---|
+| S1 | A lane is blocked and only a lead can clear it | Lane, blocker. |
+| S3 | Ownership conflict, spec-criterion change or cross-repo ordering | Lanes, what must line up. |
+| S5 | A claimed ticket has no artifact for 60 minutes | Lane, ticket, last artifact. |
+| S6 | A lane is idle on two checks and the tracker queue has no ticket for it | Lane, to the orchestrator. |
+| S7 | A source, host or tool defect from a tick | Evidence, to the orchestrator or tooling lead. |
+
+**Never send:** N1 progress; N2 a result the ticket already shows (reviewers post to the ticket, authors read it); N3 acks of updates; N4 forwarded review findings or verdicts; N5 new work in reply to a message (assign in the tracker; a message may only say the queue has work); N6 a rule answer the ticket or a standing order gives (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.`, and coach: send the fact the sender lacks, never a decision, steps or fix hints); N7 status polls; N8 broadcasts; N9 repeats or a second message to one recipient in a work cycle. An unwanted message gets one `Comms N<n>: <name>` reply, once per sender per hour. Log each question, its could-solve-alone verdict and rule, and count outbound messages in each check-in (MIND-R27). A configured status request follows [status-request.md](references/status-request.md), subject to this scope boundary.

@@ -15,10 +15,18 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 ## Communication
 
-- **Who talks to whom:** message the planner for plan-level findings, the code lead for execution-level findings, the user for an action that needs the user's authority. Nobody else.
-- **Send** a repeating loop with its numbers, a blocker, needs coordination, or a handoff. Nothing else.
-- **Never send** per-tick status, "all healthy", acks, or a finding already sent for the same condition. Silence is normal.
-- **Unwanted message** (outside your scope): reply once with one line, `Comms etiquette: send only done / blocked / needs coordination / handoff (see Communication in /team-retro).`, and do not act on it.
+- **Who talks to whom:** the planner for plan-level findings, the code lead for execution-level findings, the user for an action that needs the user's authority. Nobody else.
+
+**Send only for these events.** One line; name the ticket or PR.
+
+| Code | Event | Say |
+|---|---|---|
+| S1 | Blocked: only someone else can clear it | Who and what. |
+| S3 | Coordination: a finding touches another lane | Lane, what must line up. |
+| S4 | Handoff: the recipient must act | Ticket or PR link. |
+| S8 | A loop repeats across snapshots | The loop and its numbers, once per condition. |
+
+**Never send:** N1 progress or per-tick status; N2 a result the tracker already shows; N3 acks and "all healthy"; N4 forwarded findings; N5 new work in reply to a message (assign in the tracker); N7 status polls; N9 a repeat of a finding already sent for the same condition. An unwanted message gets one reply, `Comms N<n>: <name>`, and no action.
 
 ## Loop setup (first thing, once)
 

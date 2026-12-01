@@ -160,7 +160,9 @@ The in-fleet ladder runs worker, lane lead, orchestrator. The tick emits it and 
 
 ## Communication
 
-Send a message only for done, blocked, needs coordination or a handoff: assignments, planner requests for ready tickets, defect tickets and the escalations above (ORCH-R32). Answer an out-of-scope or status-poll message once with `Comms etiquette: send only done / blocked / needs coordination / handoff (see Communication in /fleet-orchestrator).`, and at most once per sender per hour (ORCH-R32). The minder's routes in step 4 are in scope and are not answered with it (ORCH-R32).
+Send only for these events: S1 blocked (who, what); S2 needs the user's authority (`agent-msg escalate`); S3 coordination (lane, what must line up); S4 handoff the recipient must act on; S6 a lane idle on two checks with no ticket in the tracker queue (assign it in the tracker first, then one line); S7 shared tool defect (evidence, to the tooling lead) (ORCH-R32). Assignments are made in the tracker with `ix-board fleet assign`; the message is the notice, never the only record.
+
+Never send: N1 progress; N2 a result the ticket already shows; N3 acks; N4 forwarded findings or verdicts; N5 new work in reply to a message; N6 a question the ticket, plan or a standing rule answers; N7 status polls; N8 broadcasts or FYIs; N9 repeats, or a second message to one recipient in a cycle. An out-of-scope message gets one reply, `Comms N<n>: <name>`, at most once per sender per hour. The minder's routes in step 4 are in scope and are not answered with it (ORCH-R32).
 
 ## Output
 

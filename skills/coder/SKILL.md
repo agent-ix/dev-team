@@ -15,27 +15,33 @@ The dispatching brief is authoritative for ticket, scope, worktree, branch and b
 ## Communication
 
 - **Who talks to whom:** report to your code-lead only.
-- **Send** done, blocked, needs coordination, or handoff. Nothing else (CODE-R14).
-- **Done is a handoff, not a progress report.** Send `done` only when the recipient must act on it (a PR ready for review, a lane released, a decision unblocked). A merge, review verdict, test result, red-test finding or finished ticket goes on the ticket or PR, where its reader finds it; do not message it, and never forward a verdict. Never answer a `done`, `handoff` or verdict with an ack or with new work: work is assigned in the tracker (assignee, project, milestone, ready queue), and a message may only say the queue has work. One message per recipient per work cycle.
-- **Decide your own work** and record it on the ticket: spec wording and gaps
-  (upstream spec wins; write the change), design inside your ticket, the order
-  of your own cross-repo changes (provider first), pins, tooling, and anything
-  a standing rule or the code answers. Never ask anyone to decide these
-  (CODE-R14).
-- **Needs coordination** means the work touches another lane. Name the lane or
-  repo, what has to line up (ownership, order, a shared interface) and what you
-  propose or are already doing. It asks nobody to decide for you.
-- **Blocked** means only someone else can clear it. Say who and what; keep
-  doing other work.
-- An action that needs the user's authority: report it as blocked to your
-  code lead, who escalates it with `agent-msg escalate`.
-- **Never send** per-commit, per-push, per-test-run, per-gate or per-review-step
-  progress; acks; "still working"; FYIs about work outside the recipient's
-  scope; status polls. Read status from git, gh, Linear and the pane instead.
-- **Unwanted message** (a never-send kind, or outside your scope): reply once
-  with one line, `Comms etiquette: send only done / blocked / needs coordination / handoff (see Communication in /coder).`,
-  and do not act on it. Send at most one reminder per sender per hour.
-- Silence is normal. Do not re-nudge.
+
+**Send only for these events.** One line; name the ticket or PR.
+
+| Code | Event | Say |
+|---|---|---|
+| S1 | Blocked: only someone else can clear it | Who and what. Keep working on the rest. |
+| S3 | Coordination: your work touches another lane | Lane or repo, what must line up (ownership, order, interface), what you propose. |
+| S4 | Handoff: the recipient must act (PR ready for review, lane released, ticket handed over) | Ticket or PR link. |
+| S2 | Needs the user's authority | Report it as S1 to your code-lead, who escalates. |
+
+**Never send** (silence is normal):
+
+| Code | Do not |
+|---|---|
+| N1 | Report progress: commit, push, build, test run, gate, review step, merge. |
+| N2 | Report a result the ticket or PR already shows: verdict, finding, red test, done. |
+| N3 | Ack, thank, say "noted" or "still working". |
+| N4 | Forward another agent's message, finding or verdict. |
+| N5 | Give new work in reply to a message. Assign in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work. |
+| N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
+| N7 | Poll status. Read git, gh, Linear and the pane. |
+| N8 | Broadcast, or send an FYI outside the recipient's scope. |
+| N9 | Repeat, re-nudge, send a second message to one recipient in a work cycle, or give steps, commands or fix hints. |
+
+An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most one per sender per hour.
+
+**Yours to decide** (N6): spec wording and gaps (upstream spec wins), design inside your ticket, the order of your own cross-repo changes (provider first), pins, tooling, anything a standing rule or the code answers.
 
 ## 1. Set up
 
