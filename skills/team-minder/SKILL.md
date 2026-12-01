@@ -37,21 +37,21 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 - Every tick: read [tick.md](references/tick.md), execute and route deterministic actions (MIND-R01–R23), subject to MIND-R27's scope constraint.
 - Every 30 minutes: read [checkin.md](references/checkin.md); deterministic signal first, then verify a pushed commit, PR, ticket comment or merge in the last 60 minutes. Builds and pane timers do not prove progress (MIND-R24).
-- Every two hours: read [audit.md](references/audit.md); audit cadence, evidence, capacity, tool truthfulness and tool friction, then correct failures (MIND-R25, MIND-R26, MIND-R29).
+- Every two hours: read [audit.md](references/audit.md); audit cadence, evidence, capacity, tool truthfulness, tool friction and the self-review of the minder's own failure classes, then correct failures (MIND-R25, MIND-R26, MIND-R29).
 - For configured pane evidence or authorized standing-order input, read [herdr-for-leads.md](references/herdr-for-leads.md). For dialog answers also read [standing-orders.md](references/standing-orders.md) (MIND-R11–R14, MIND-R19).
 
 ## Communication
 
-Messages go only to leads and the orchestrator, and to a lane only for S3 or S5.
+Messages go only to leads and the orchestrator, and to a lane only for S3 or S5, besides the MIND-R03/R15 orders that push an already assigned ticket.
 
-Completing the whole plan is the goal. An idle lane with no remaining assigned ticket is routed to the orchestrator in the same tick, which assigns its next item from the configured plan in the plan's mode (MIND-R18; [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5). When one agent holds both roles, it runs orchestrator step 5 in the same pass. A lane idle while the plan has a next item for it is a defect, routed as S6.
+Completing the whole plan is the goal. An idle lane with no remaining assigned ticket is S6: route it to the orchestrator in the same tick, which assigns its next item from the configured plan in the plan's mode (MIND-R18; [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5). When one agent holds both roles, it runs orchestrator step 5 in the same pass.
 
 | Code | Event | Say |
 |---|---|---|
 | S1 | A lane is blocked and only a lead can clear it | Lane, blocker. |
 | S3 | Ownership conflict, spec-criterion change or cross-repo ordering | Lanes, what must line up. |
 | S5 | A claimed ticket has no artifact for 60 minutes | Lane, ticket, last artifact. |
-| S6 | A lane is idle on two checks and the tracker queue has no ticket for it | Lane, to the orchestrator. |
+| S6 | A lane is idle with no remaining assigned ticket | Lane, to the orchestrator, in the tick it is found (MIND-R18). |
 | S7 | A source, host or tool defect from a tick | Evidence, to the orchestrator or tooling lead. |
 
 **Never send:** N1 progress; N2 a result the ticket already shows (reviewers post to the ticket, authors read it); N3 acks of updates; N4 forwarded review findings or verdicts; N5 new work in reply to a message (assign in the tracker; a message may only say the queue has work); N6 a rule answer the ticket or a standing order gives (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.`, and coach: send the fact the sender lacks, never a decision, steps or fix hints); N7 status polls; N8 broadcasts; N9 repeats or a second message to one recipient in a work cycle. An unwanted message gets one `Comms N<n>: <name>` reply, once per sender per hour. Log each question, its could-solve-alone verdict and rule, and count outbound messages in each check-in (MIND-R27). A configured status request follows [status-request.md](references/status-request.md), subject to this scope boundary.

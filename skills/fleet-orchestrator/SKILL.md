@@ -178,7 +178,7 @@ The in-fleet ladder runs worker, lane lead, orchestrator. The tick emits it and 
 
 ## Communication
 
-Send only for these events: S1 blocked (who, what); S2 needs the user's authority (`agent-msg escalate`); S3 coordination (lane, what must line up), including plan gaps sent to planners (step 8); S4 handoff the recipient must act on; S6 a lane idle on two checks with no ticket on its list (assign its next plan item, step 5, or send plan exhausted, step 8); S7 shared tool defect (evidence, to the tooling lead) (ORCH-R32). An assignment is the tracker assignee plus `ix-board fleet assign` (step 5); the order is the message, never the only record.
+Send only for these events: S1 blocked (who, what); S2 needs the user's authority (`agent-msg escalate`); S3 coordination (lane, what must line up); S4 handoff the recipient must act on, including plan exhausted or a plan defect sent to its planner (step 8); S7 shared tool defect (evidence, to the tooling lead) (ORCH-R32). An idle lane the minder routes (its S6) gets its next plan item by assignment, not by a message: the tracker assignee plus `ix-board fleet assign` (step 5).
 
 Never send: N1 progress; N2 a result the ticket already shows; N3 acks; N4 forwarded findings or verdicts; N5 new work in reply to a message; N6 a question the ticket, plan or a standing rule answers; N7 status polls; N8 broadcasts or FYIs; N9 repeats, or a second message to one recipient in a cycle. An out-of-scope message gets one reply, `Comms N<n>: <name>`, at most once per sender per hour. The minder's routes in step 4 are in scope and are not answered with it (ORCH-R32).
 

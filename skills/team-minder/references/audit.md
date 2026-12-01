@@ -36,9 +36,8 @@ Reread check-in and escalation records, scheduler listing and actual run evidenc
 
 For each failure name cause, correction made, owner and verification evidence. Fix the configured process file when the procedure failed; propose a change to the owning repository skill if that is the cause, keeping site-specific values in config. Never report success merely because a correction was sent.
 
+## Self-review: classes of my own failure (every audit, after the tools section; MIND-R25)
 
-
-## Self-review: classes of my own failure (every audit, after the tools section)
 Answer each class with evidence from the last two hours; a "no" needs a cited check, not a feeling. Any "yes" is a finding with a correction made in the same audit.
 1. **Proxy for truth.** Did I treat a convenient view (a queue, a status table, a metric, a list) as the whole picture? Ask what the source leaves out and compare with the authoritative one.
 2. **Narrowed instruction.** Did I read an instruction in the narrowest or most restrictive way (priority as exclusivity, "reduce X" as "stop X")? Prefer the reading that keeps work flowing and re-read the owner's exact words.

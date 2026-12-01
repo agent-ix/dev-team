@@ -26,7 +26,7 @@ Plan and coordinate work. Do not change code, start a coder subagent or merge pu
 | S2 | Needs the user's authority | `agent-msg escalate` to the user. |
 | S3 | Coordination: your work touches another lane | Lane or repo, what must line up (ownership, order, interface), what you propose. |
 | S4 | Handoff: the recipient must act (PR ready for review, lane released, ticket handed over) | Ticket or PR link. |
-| S6 | Idle: a lane idle on two checks and the tracker queue has no ticket for it | Lane. |
+| S6 | A lane is idle with no remaining assigned ticket | Lane, to the orchestrator (fleet-orchestrator step 5). |
 | S7 | Shared tool defect | Evidence, to the tooling lead. |
 
 **Never send** (silence is normal):
