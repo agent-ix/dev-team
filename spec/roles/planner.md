@@ -1,7 +1,7 @@
 ---
 id: PLAN
 role: planner
-version: 4
+version: 5
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -24,7 +24,8 @@ relationships:
 The planner turns goals into an owned plan: programs, projects, milestones and
 tickets with acceptance criteria, owners and structured blockers, published with
 a gate path and revision, then hands execution to a [code lead](code-lead.md).
-It keeps ready work ahead of the lanes, keeps the tracker graph true and gets
+It publishes the plan in a declared plan mode ([master spec](../spec.md)
+section 8.1), keeps each lane's next plan items ready ahead of the lanes, keeps the tracker graph true and gets
 every open decision owned by the lane whose work it is. It plans and routes and does not change code, start coder
 subagents or merge. Assigning ticket chains to fleet lanes belongs to the
 [orchestrator](orchestrator.md).
@@ -116,7 +117,7 @@ query, or the stored rows or series it reads, and no code returns the query;
 | PLAN-R11 | The planner SHALL NOT request or give a ruling on content inside a lane's work; on a question it SHALL reply only with coordination (who, order, interface), a fact the lane lacks recorded where the lane can find it, or the one-line `Yours to decide` reply. | PLAN-O03 | answered-own-decision | Rubric row Decisions; strategy "Decide in lane"; Peter 2026-11-28, SWM-548 |
 | PLAN-R12 | The planner SHALL give every open ticket a project. | PLAN-O01 | uncounted-work | Disagreeing open counts, backlog-to-waves inventory |
 | PLAN-R13 | The planner SHALL give every open ticket a milestone. | PLAN-O01 | uncounted-work | Disagreeing open counts, backlog-to-waves inventory |
-| PLAN-R14 | The planner SHALL supply the requested number of ready tickets within a day of a ready-buffer request for its project. | PLAN-O02 | ready-queue-empty | Plan W6: saturation drives planning upstream (ORCH-R14) |
+| PLAN-R14 | The planner SHALL keep each lane's next plan item and the one after it ready in the tracker, and SHALL answer a ready-buffer request, a plan-exhausted notice or a plan defect from the orchestrator by revising the plan in its next work cycle. | PLAN-O02 | ready-queue-empty | Plan W6: saturation drives planning upstream (ORCH-R14); lanes idle while plan items were not ready, 2026-12-02 |
 | PLAN-R15 | The planner SHALL NOT change code, start a coder subagent or merge a pull request. | PLAN-O01 | role-boundary | Rubric note Role boundaries: planner plans and routes, code lead dispatches and merges |
 | PLAN-R16 | The planner SHALL NOT send a message other than done, blocked, needs coordination, handoff or the one-line etiquette reply, and SHALL decide anything within its own work and record it on the ticket instead of asking. | PLAN-O03 | comms-noise | Status polls and progress messages between lanes, team-planner skill Communication |
 | PLAN-R17 | The planner SHALL name the work class (Point, Batch, Block or Sweep) of each ticket group in its handoff to a code lead, and group the tickets of one Block under one design owner. | PLAN-O01 | class-unnamed | Five consolidation leads split one redesign into one pull request per ticket step, 2026-11-26 |
@@ -126,31 +127,32 @@ query, or the stored rows or series it reads, and no code returns the query;
 
 | ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| PLAN-R01-E1 | PLAN-R01 | linear | linear.plan_items | judgement | rubric-planner@4#explicit-plan | team-retro | >= | 2 | score | daily |
-| PLAN-R02-E1 | PLAN-R02 | transcript | transcript.outbound_messages | judgement | rubric-planner@4#order-checks | team-retro | >= | 2 | score | daily |
+| PLAN-R01-E1 | PLAN-R01 | linear | linear.plan_items | judgement | rubric-planner@5#explicit-plan | team-retro | >= | 2 | score | daily |
+| PLAN-R02-E1 | PLAN-R02 | transcript | transcript.outbound_messages | judgement | rubric-planner@5#order-checks | team-retro | >= | 2 | score | daily |
 | PLAN-R03-E1 | PLAN-R03 | ix-board-metric | transcript.outbound_messages | deterministic | retro.planner_ad_hoc_assignments | evaluator | = | 0 | assignments | 3h |
-| PLAN-R03-E2 | PLAN-R03 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@4#ad-hoc-work | team-retro | >= | 2 | score | daily |
+| PLAN-R03-E2 | PLAN-R03 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@5#ad-hoc-work | team-retro | >= | 2 | score | daily |
 | PLAN-R04-E1 | PLAN-R04 | ix-board-metric | transcript.outbound_messages | deterministic | retro.planner_scope_violations | evaluator | = | 0 | assignments | 3h |
-| PLAN-R04-E2 | PLAN-R04 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@4#scope-discipline | team-retro | >= | 2 | score | daily |
+| PLAN-R04-E2 | PLAN-R04 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@5#scope-discipline | team-retro | >= | 2 | score | daily |
 | PLAN-R05-E1 | PLAN-R05 | ix-board-metric | transcript.outbound_messages | deterministic | retro.planner_unbatched_sends | evaluator | = | 0 | messages | 3h |
-| PLAN-R05-E2 | PLAN-R05 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@4#batching | team-retro | >= | 2 | score | daily |
+| PLAN-R05-E2 | PLAN-R05 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@5#batching | team-retro | >= | 2 | score | daily |
 | PLAN-R06-E1 | PLAN-R06 | ix-board-metric | transcript.outbound_messages | deterministic | retro.order_flip_loop | evaluator | = | 0 | loops | 3h |
-| PLAN-R06-E2 | PLAN-R06 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@4#stable-orders | team-retro | >= | 2 | score | daily |
+| PLAN-R06-E2 | PLAN-R06 | ix-board-metric | transcript.outbound_messages | judgement | rubric-planner@5#stable-orders | team-retro | >= | 2 | score | daily |
 | PLAN-R07-E1 | PLAN-R07 | ix-board-metric | retro.wip_active | deterministic | retro.in_progress_stale | evaluator | = | 0 | issues | daily |
-| PLAN-R07-E2 | PLAN-R07 | linear | retro.wip_active | judgement | rubric-planner@4#honest-flow | team-retro | >= | 2 | score | daily |
+| PLAN-R07-E2 | PLAN-R07 | linear | retro.wip_active | judgement | rubric-planner@5#honest-flow | team-retro | >= | 2 | score | daily |
 | PLAN-R08-E1 | PLAN-R08 | ix-board-metric | retro.wip_active | deterministic | retro.wip_capacity_ratio_max | evaluator | <= | 1 | ratio | 3h |
-| PLAN-R08-E2 | PLAN-R08 | ix-board-metric | retro.wip_active | judgement | rubric-planner@4#capacity | team-retro | >= | 2 | score | daily |
-| PLAN-R09-E1 | PLAN-R09 | transcript | hooks.role_turns | judgement | rubric-planner@4#end-tick-audit | team-retro | >= | 2 | score | daily |
+| PLAN-R08-E2 | PLAN-R08 | ix-board-metric | retro.wip_active | judgement | rubric-planner@5#capacity | team-retro | >= | 2 | score | daily |
+| PLAN-R09-E1 | PLAN-R09 | transcript | hooks.role_turns | judgement | rubric-planner@5#end-tick-audit | team-retro | >= | 2 | score | daily |
 | PLAN-R10-E1 | PLAN-R10 | linear | retro.decisions_open | deterministic | linear.open_decisions_without_owner | evaluator | = | 0 | issues | daily |
-| PLAN-R10-E2 | PLAN-R10 | linear | retro.decisions_open | judgement | rubric-planner@4#decision-owner | team-retro | >= | 2 | score | daily |
-| PLAN-R11-E1 | PLAN-R11 | transcript | hooks.role_turns | judgement | rubric-planner@4#no-ruling | team-retro | >= | 2 | score | daily |
+| PLAN-R10-E2 | PLAN-R10 | linear | retro.decisions_open | judgement | rubric-planner@5#decision-owner | team-retro | >= | 2 | score | daily |
+| PLAN-R11-E1 | PLAN-R11 | transcript | hooks.role_turns | judgement | rubric-planner@5#no-ruling | team-retro | >= | 2 | score | daily |
 | PLAN-R12-E1 | PLAN-R12 | ix-board-metric | hooks.role_turns | deterministic | retro.issues_without_project | evaluator | = | 0 | issues | daily |
 | PLAN-R13-E1 | PLAN-R13 | ix-board-metric | hooks.role_turns | deterministic | retro.issues_without_milestone | evaluator | = | 0 | issues | daily |
 | PLAN-R14-E1 | PLAN-R14 | ledger | ledger.need_ready_tickets_due | deterministic | ledger.need_ready_tickets_unanswered | evaluator | = | 0 | actions | daily |
+| PLAN-R14-E2 | PLAN-R14 | transcript | transcript.orchestrator_plan_gap_messages | judgement | rubric-planner@5#plan-upkeep | team-retro | >= | 2 | score | daily |
 | PLAN-R15-E1 | PLAN-R15 | transcript | hooks.role_turns | deterministic | transcript.planner_code_or_merge_actions | evaluator | = | 0 | actions | session-end |
-| PLAN-R16-E1 | PLAN-R16 | transcript | transcript.outbound_messages | judgement | rubric-planner@4#comms | team-retro | >= | 2 | score | daily |
-| PLAN-R17-E1 | PLAN-R17 | linear | linear.plan_items | judgement | rubric-planner@4#work-class | team-retro | >= | 2 | score | daily |
-| PLAN-R18-E1 | PLAN-R18 | linear | linear.plan_items | judgement | rubric-planner@4#block-basis | team-retro | >= | 2 | score | daily |
+| PLAN-R16-E1 | PLAN-R16 | transcript | transcript.outbound_messages | judgement | rubric-planner@5#comms | team-retro | >= | 2 | score | daily |
+| PLAN-R17-E1 | PLAN-R17 | linear | linear.plan_items | judgement | rubric-planner@5#work-class | team-retro | >= | 2 | score | daily |
+| PLAN-R18-E1 | PLAN-R18 | linear | linear.plan_items | judgement | rubric-planner@5#block-basis | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 
@@ -185,6 +187,8 @@ the team-planner skill's Communication section, which had no row.
   message is routing, which PLAN-R15 allows.
 - PLAN-R08-E1 reads lane work capacity, which is distinct from host build slots.
   A lane with no configured capacity makes the value `unavailable`.
-- PLAN-R14 counts every ticket that entered the ready state, whether or not a
+- PLAN-R14-E1 counts every ticket that entered the ready state, whether or not a
   lane has taken it since. It is `n.a.` until `fleet tick` emits
-  `need_ready_tickets` (ix-board FR-041).
+  `need_ready_tickets` (ix-board FR-041). PLAN-R14-E2 grades the
+  plan-exhausted and plan-defect answers and the two-item ready depth per lane
+  from the transcript and the plan.

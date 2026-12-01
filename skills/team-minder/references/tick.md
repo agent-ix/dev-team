@@ -1,6 +1,6 @@
 # Five-minute tick (MIND-R01–R23)
 
-Record capacity separately from activity. `FULL` means configured coder slots per lane are staffed and per-host CPU/memory targets are met; `UNDER` means safe capacity is unused while ready work or useful host load can be added; `IDLE` means capacity is available without assigned work/load. In the same tick, ensure `UNDER` and `IDLE` lanes receive more ready work through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum of two queued tickets per lane. Missing targets/evidence remain `UNKNOWN`.
+Record capacity separately from activity. `FULL` means configured coder slots per lane are staffed and per-host CPU/memory targets are met; `UNDER` means safe capacity is unused while the plan has items no lane holds or useful host load can be added; `IDLE` means capacity is available without assigned work/load. In the same tick, ensure `UNDER` and `IDLE` lanes receive their next item from the plan through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum of two queued tickets per lane. Missing targets/evidence remain `UNKNOWN`.
 
 ### 1. Read fleet status
 

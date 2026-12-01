@@ -1,7 +1,7 @@
 ---
 name: code-lead
-description: Run the coding lane for one team as its long-lived code lead. Pull ready work from the team's tracker plan in order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 6
+description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
+role_spec_version: 7
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 6. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 7. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -400,9 +400,10 @@ Move gated or stale, unworked tickets to the team's configured ready state (LEAD
 (for example Specced), preserving blocker relations and an evidence comment.
 Keep actively worked review/fix/gate stages distinct from an unattended claim;
 unknown activity is not proof of staleness. A merged PR closes a ticket only
-when all its scoped completion obligations are met (LEAD-R04). Assign the next verified
-ready work within current scope/capacity to every confirmed idle lane or worker
-in the same cycle (LEAD-R14).
+when all its scoped completion obligations are met (LEAD-R04). Assign every confirmed idle lane or worker its next item from the configured
+plan, in the plan's mode (master spec section 8.1), within current capacity and
+in the same cycle (LEAD-R14). The plan sets the order; `ix-board next` chooses
+work only when the plan declares ready queue mode.
 
 ## Merge policy
 
