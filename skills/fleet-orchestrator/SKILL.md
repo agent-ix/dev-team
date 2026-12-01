@@ -1,7 +1,7 @@
 ---
 name: fleet-orchestrator
 description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --json`, acts on the actions the minder sends it, assigns exact ticket chains to lanes with `ix-board fleet assign` and confirms each outcome, keeps every lane's queue at two or more, closes every plan-coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [scope] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
-role_spec_version: 10
+role_spec_version: 11
 ---
 
 # Fleet Orchestrator
@@ -10,7 +10,7 @@ Every lane and host should use all work and build capacity it can safely sustain
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 10. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
+fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 11. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
 Builds run through the PATH `cargo` shim or
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
@@ -178,7 +178,9 @@ The in-fleet ladder runs worker, lane lead, orchestrator. The tick emits it and 
 
 ## Communication
 
-Send a message only for done, blocked, needs coordination or a handoff: assignments, plan gaps sent to planners (step 8), defect tickets and the escalations above (ORCH-R32). Answer an out-of-scope or status-poll message once with `Comms etiquette: send only done / blocked / needs coordination / handoff (see Communication in /fleet-orchestrator).`, and at most once per sender per hour (ORCH-R32). The minder's routes in step 4 are in scope and are not answered with it (ORCH-R32).
+Send only for these events: S1 blocked (who, what); S2 needs the user's authority (`agent-msg escalate`); S3 coordination (lane, what must line up); S4 handoff the recipient must act on, including plan exhausted or a plan defect sent to its planner (step 8); S7 shared tool defect (evidence, to the tooling lead) (ORCH-R32). An idle lane the minder routes (its S6) gets its next plan item by assignment, not by a message: the tracker assignee plus `ix-board fleet assign` (step 5).
+
+Never send: N1 progress; N2 a result the ticket already shows; N3 acks; N4 forwarded findings or verdicts; N5 new work in reply to a message; N6 a question the ticket, plan or a standing rule answers; N7 status polls; N8 broadcasts or FYIs; N9 repeats, or a second message to one recipient in a cycle. An out-of-scope message gets one reply, `Comms N<n>: <name>`, at most once per sender per hour. The minder's routes in step 4 are in scope and are not answered with it (ORCH-R32).
 
 ## Output
 

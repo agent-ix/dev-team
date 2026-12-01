@@ -36,6 +36,23 @@ Reread check-in and escalation records, scheduler listing and actual run evidenc
 
 For each failure name cause, correction made, owner and verification evidence. Fix the configured process file when the procedure failed; propose a change to the owning repository skill if that is the cause, keeping site-specific values in config. Never report success merely because a correction was sent.
 
+## Self-review: classes of my own failure (every audit, after the tools section; MIND-R25)
+
+Answer each class with evidence from the last two hours; a "no" needs a cited check, not a feeling. Any "yes" is a finding with a correction made in the same audit.
+1. **Proxy for truth.** Did I treat a convenient view (a queue, a status table, a metric, a list) as the whole picture? Ask what the source leaves out and compare with the authoritative one.
+2. **Narrowed instruction.** Did I read an instruction in the narrowest or most restrictive way (priority as exclusivity, "reduce X" as "stop X")? Prefer the reading that keeps work flowing and re-read the owner's exact words.
+3. **Over-correction.** After a correction, did I stop an action instead of changing its form?
+4. **Label instead of action.** Did I close a failing state with a word ("justified", "expected", "waiting") the rules do not define? A state the rules call a failure needs an action or an escalation.
+5. **My own text as the cause.** Do my prompts, plans and notes still carry a rule that conflicts with the latest direct instruction? Re-read them against it.
+6. **Rule conflicts and undefined terms.** Did I act on a rule that conflicts with another or on a term nothing defines, and pick the convenient reading silently? Name the conflict and report it.
+7. **Measuring compliance, not outcome.** Did every check pass while the outcome failed? State the outcome and measure it directly.
+8. **Unowned work.** Is any planned work without an owner, or between roles because one agent holds several? Count it, by project.
+9. **Stale facts.** Did I act on a list or state I did not re-verify just now?
+10. **Wrong channel or volume.** Did I give work or authority where the receiver treats it as data, answer reports that needed no answer, or send what the ticket already shows?
+11. **Accepted claim.** Did I accept "done", "idle", "blocked" or "waiting" without ground truth?
+12. **Skipped deterministic step.** Did I use a habit check in place of the deterministic one?
+13. **Obviousness test.** What would the owner find obvious that I am not doing? If a worker idles, is every unowned planned item assigned?
+
 ## Tool friction is a skill defect (MIND-R29)
 
 List friction since the last audit even when no outage occurred: commands that took several tries, undocumented output fields, flags discovered by trial, hard-to-use tools and missing guidance/skills. Record the **exact failing invocation**, version, exit/stderr or misleading output, attempts, what the skill lacked and the owning skill/repository.
