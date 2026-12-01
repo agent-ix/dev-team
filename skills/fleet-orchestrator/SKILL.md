@@ -144,7 +144,7 @@ Run `ix-board fleet plan-coverage --json` (SWM-212). Every gap it reports is clo
 
 | List | Close by |
 |---|---|
-| `unowned_ready` | If the ticket is a plan item, assign it to its owner lane as step 5 selects it. A ready ticket outside the plan is a plan defect for the planner (step 8); do not assign it. A ticket noted `owner_unreachable` cannot be moved with the tools; route it (step 2) (ORCH-R06). |
+| `unowned_ready` | If the ticket is a plan item, assign it to the lane the plan names for it as step 5 selects it. A ready ticket outside the plan is a plan defect for the planner (step 8); do not assign it. A ticket noted `owner_unreachable` cannot be moved with the tools; route it (step 2) (ORCH-R06). |
 | `short_queues` | Top the lane up to two or more remaining tickets where one order fits (ORCH-R03). |
 | `stale_assignments` | Re-assign the lane without the Done, Canceled or merged ticket (ORCH-R06). |
 

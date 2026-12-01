@@ -54,7 +54,7 @@ Apply the corrections: close stale tickets with the merge that delivered them, a
    goes to its owner once. Keep honest staffing and build counts separate.
 4. Hand each batch to a code lead with `ix-board focus plan-chunk` so readiness, blockers and acceptance excerpts travel with it.
 5. Publish the plan at the location named in site configuration, in the terms of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1. The orchestrator assigns from it and nothing else, so it must declare its plan mode and give what that mode needs:
-   - wave/Block: the waves in order; per Block its owner lane, its steps (tickets) in order and the Block it is sequenced after, if any; a lane map from each lane's current Block to its next Block; and the ranked queue behind the Blocks.
+   - wave/Block: the waves in order; per Block its owner lane, its steps (tickets) in order, the lane for any step given to a lane other than the owner, and the Block it is sequenced after, if any; a lane map from each lane's current Block to its next Block; and the ranked queue behind the Blocks.
    - chunk: the focus selectors (initiative, project or milestone) and the chunk size for `ix-board focus plan-chunk`.
    - ready queue: the team for `ix-board next --team <TEAM>`.
 
