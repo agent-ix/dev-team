@@ -39,6 +39,7 @@ One lead can run several teams. Treat the argument as a list.
   cross-team blockers go through the planner, not lead to lead. Your subagents
   report to you.
 - **Send** done, blocked, needs coordination, or handoff. Nothing else (LEAD-R18).
+- **Done is a handoff, not a progress report.** Send `done` only when the recipient must act on it (a PR ready for review, a lane released, a decision unblocked). A merge, review verdict, test result, red-test finding or finished ticket goes on the ticket or PR, where its reader finds it; do not message it, and never forward a verdict. Never answer a `done`, `handoff` or verdict with an ack or with new work: work is assigned in the tracker (assignee, project, milestone, ready queue), and a message may only say the queue has work. One message per recipient per work cycle.
 - **Decide your own work** and record it on the ticket: spec wording and gaps
   (upstream spec wins; write the change), design inside your ticket, the order
   of your own cross-repo changes (provider first; open that PR yourself), pins,
@@ -393,7 +394,7 @@ universal destination from another team's instructions.
     this ticket; compare measured free space with the current configured host
     reserve and record its source and age. Missing or stale policy stays
     unknown; do not invent a universal floor. Never delete another lane's
-    cache. Update the state record. Report the merged slice to the planner.
+    cache. Update the state record and the ticket; the planner reads the merged slice there, so send no message for it.
 
 At each work cycle reconcile started claims with actual activity and blockers.
 Move gated or stale, unworked tickets to the team's configured ready state (LEAD-R03)

@@ -64,6 +64,7 @@ outcomes go in the comment itself. See
 
 - **Who talks to whom:** report to your code-lead only.
 - **Send** done, blocked, needs coordination, or handoff. Nothing else (REV-R14).
+- **Done is a handoff, not a progress report.** Send `done` only when the recipient must act on it (a PR ready for review, a lane released, a decision unblocked). A merge, review verdict, test result, red-test finding or finished ticket goes on the ticket or PR, where its reader finds it; do not message it, and never forward a verdict. Never answer a `done`, `handoff` or verdict with an ack or with new work: work is assigned in the tracker (assignee, project, milestone, ready queue), and a message may only say the queue has work. One message per recipient per work cycle.
 - **Decide your own review** and record it on the ticket: methods, findings,
   severity and disposition checks, and anything a standing rule or the code
   answers. Never ask anyone to decide these. Needs coordination only when the

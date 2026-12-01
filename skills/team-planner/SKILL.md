@@ -18,6 +18,7 @@ Plan and coordinate work. Do not change code, start a coder subagent or merge pu
 
 - **Who talks to whom:** message your own code-leads, a peer planner for a true blocker (once), and the user. Never `agent-msg send all` unless the user asked for that broadcast.
 - **Send** done, blocked, needs coordination, or handoff. Nothing else (PLAN-R16).
+- **Done is a handoff, not a progress report.** Send `done` only when the recipient must act on it (a PR ready for review, a lane released, a decision unblocked). A merge, review verdict, test result, red-test finding or finished ticket goes on the ticket or PR, where its reader finds it; do not message it, and never forward a verdict. Never answer a `done`, `handoff` or verdict with an ack or with new work: work is assigned in the tracker (assignee, project, milestone, ready queue), and a message may only say the queue has work. One message per recipient per work cycle.
 - **Decide your own work** and record it on the ticket: plan order, ticket
   scope and splits, readiness, which lane owns a ticket, and anything a
   standing rule, the tracker or the code answers. Unclaimed ownership: assign

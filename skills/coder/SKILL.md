@@ -16,6 +16,7 @@ The dispatching brief is authoritative for ticket, scope, worktree, branch and b
 
 - **Who talks to whom:** report to your code-lead only.
 - **Send** done, blocked, needs coordination, or handoff. Nothing else (CODE-R14).
+- **Done is a handoff, not a progress report.** Send `done` only when the recipient must act on it (a PR ready for review, a lane released, a decision unblocked). A merge, review verdict, test result, red-test finding or finished ticket goes on the ticket or PR, where its reader finds it; do not message it, and never forward a verdict. Never answer a `done`, `handoff` or verdict with an ack or with new work: work is assigned in the tracker (assignee, project, milestone, ready queue), and a message may only say the queue has work. One message per recipient per work cycle.
 - **Decide your own work** and record it on the ticket: spec wording and gaps
   (upstream spec wins; write the change), design inside your ticket, the order
   of your own cross-repo changes (provider first), pins, tooling, and anything
