@@ -1,14 +1,14 @@
 ---
 name: team-minder
 description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
-role_spec_version: 11
+role_spec_version: 12
 ---
 
 # Team Minder
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never limit assigned work. Capacity is classified separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means safe capacity is unused while the plan has items no lane holds or useful host load can be added; `IDLE` means capacity is available without assigned work/load. The minder owns delivery and follows through on `UNDER` and `IDLE`; the orchestrator assigns each lane its next item from the plan; the planner keeps the plan and its next items ready. Missing targets or evidence remain `UNKNOWN`.
 
-Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 11. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
+Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 12. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
 
 If initialization or an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md). A failing deterministic tool is HIGH: put it at the top of every report, with its ticket, owner/ETA and labelled fallback (MIND-R26).
 

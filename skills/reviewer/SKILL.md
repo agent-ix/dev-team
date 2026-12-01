@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Run a PR's review stage as the dedicated reviewer role — select review methods from the diff and its size (code-review, rust-review, quoin gap-analysis, quoin spec-review and its sub-analyses), run them in one pass, let each write its own quire-validated SpecReview artifact, and post findings and later dispositions to the project's ticket tracker (Linear by default) with machine-readable markers so review data survives outside chat and each comment can be mined on its own, with no git join needed. Use when invoked as /reviewer, when dispatched as the reviewer subagent for a PR (for example from `/code-lead`), or when a review needs to be logged to the tracker instead of only the PR.
-role_spec_version: 4
+role_spec_version: 5
 ---
 
 # Reviewer
@@ -10,7 +10,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 reviewer is the reviewer role of the
 [reviewer role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/reviewer.md),
-version 4. Instructions below cite the rule they implement as `REV-Rnn`;
+version 5. Instructions below cite the rule they implement as `REV-Rnn`;
 evaluations and feedback point at those ids. A tracked PR gets one reviewer,
 resumed for disposition passes. Each method is reviewed by one reviewer run
 only (REV-R01): a retried or replacement dispatch posts the methods not yet on
