@@ -32,7 +32,7 @@ Reread check-in and escalation records, scheduler listing and actual run evidenc
 - Do the two ground-truth lane samples per host agree with the recorded check-in verdicts? Record both readings and route discrepancies as tool/process defects.
 - Which PRs merged versus the configured plan and dependencies? Count delivery against planned work, not commits/tests as substitutes. Name blocked chains and route sequencing decisions without merge/rebase instructions.
 - How many incoming escalations were avoidable? Cite the rule that answered each and the one-line coaching sent once. Count the minder's own messages and any scope/etiquette breaches, including repeated reminders within an hour.
-- Were all spare agents assigned useful work/review through the orchestrator, or explicitly justified? Check memory reserve, PSI/pressure, swap, queue waits, disk floor and policy capacity. Explain any resource that could not safely take build work; use review capacity where suitable.
+- Was every spare agent routed to the orchestrator and assigned its next item from the plan, or was plan exhausted sent to the planner? Check memory reserve, PSI/pressure, swap, queue waits, disk floor and policy capacity. Explain any resource that could not safely take build work; use review capacity where suitable.
 
 For each failure name cause, correction made, owner and verification evidence. Fix the configured process file when the procedure failed; propose a change to the owning repository skill if that is the cause, keeping site-specific values in config. Never report success merely because a correction was sent.
 

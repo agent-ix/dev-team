@@ -6,7 +6,7 @@ This table is the orchestrator's answer to the owner's "who owns X" questions (O
 |---|---|
 | Fleet plan: ticket-to-lane assignment and queue order | orchestrator |
 | Lane queues and queue depth | orchestrator |
-| Work selection from the ready queue | orchestrator |
+| Work selection from the configured plan, in its plan mode | orchestrator |
 | Lanes per host, and lane capacity discovery | orchestrator |
 | Build slots per host | build scheduler (ix-build, dev-team FR-009, FR-010) |
 | Fleet probes and source defects (`fix_source`) | orchestrator, until routed by ticket to the owning repository |
