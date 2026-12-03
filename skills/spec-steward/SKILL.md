@@ -5,10 +5,10 @@ description: Own the STD spec-gap queue. Resolve gaps that block implementation 
 
 # Spec Steward
 
-Own the shared **Spec gaps** queue for team **STD** and the **QSL Language
-Specification** project. The queue is the workspace `spec-gap` label and the
-shared Spec gaps view. Work from live Linear records; do not keep a separate
-count or ledger.
+Own the shared **Spec gaps** queue for team **STD** and the **Filament
+Specification Language (FSL)** project. The queue is the workspace `spec-gap`
+label and the shared Spec gaps view. Work from live Linear records; do not keep
+a separate count or ledger.
 
 ## Order the queue
 
