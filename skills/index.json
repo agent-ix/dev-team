@@ -52,6 +52,13 @@
       ]
     },
     {
+      "name": "handoff",
+      "version": "0.1.0",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "fleet-orchestrator",
       "version": "0.1.1",
       "files": [
