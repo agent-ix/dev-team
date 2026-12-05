@@ -65,7 +65,9 @@ For **each** entry, update/file a correction to the owning skill, or file a tick
 
 ## Assignment and efficiency audit
 
-Check every assignment in the audit window: it must name its source item in the configured plan and remain within the assigned scope. An assignment without that source item is a finding; backlog is never a source. Record the assignment, plan item and any finding in the audit log. If the plan has no work for a lane, cite the fresh inventory evidence and ask Peter; do not fill the lane from the backlog.
+The configured plan is the ix-board focus selected by the initiative selectors in site configuration; apply the [focus definition and query rules](../SKILL.md#invocation-and-configuration).
+
+Check every assignment and stop order in the audit window against its originating pass's focus query output. An assignment names a ticket in that focus; a stop order names the ticket and why it is outside the focus, with query evidence. Unavailable membership is not proof of exclusion. An assignment without its in-focus source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, focus query output, command, UTC observation time and any finding in the audit log. If no focus ticket is available for a lane, report it to Peter with fresh focus query output and inventory evidence; never fill the lane from outside the focus. Check that prior no-work reports included their originating pass's focus query output.
 
 For the same two-hour evidence window, evaluate how work was assigned, grouped and sliced, per team and lane. Use event timestamps in `[window start, window end)` and name the exact source query, coverage and unavailable fields. Use `ix-board retro snapshot` values when the stored snapshot's team, query and window match; include the metric id, status and query. In particular, reuse `prs_per_ticket_max`, `fix_rounds_max` / `fix_rounds_total`, `pr_cycle_median_hours` / `pr_cycle_p90_hours` and `agents_idle_minutes_max` when available. A different snapshot window is context only. Do not convert an unavailable metric to zero or claim a hand count came from ix-board.
 
