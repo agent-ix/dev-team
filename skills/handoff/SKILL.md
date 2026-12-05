@@ -116,6 +116,11 @@ same planned block as an unrelated owner.
 
 The cohort illustrates how to fill the assignment:
 
+This historical example is illustrative, not dispatch-ready: its source record
+does not identify an independent reviewer or map the named filters to runnable
+test targets. Resolve both facts before emitting a real handoff; never copy
+this sample as a sendable assignment.
+
 ```text
 BLOCK: QSL-4268 FSL consumer dependency cohort; align the FSL consumers to the reviewed provider cohort
 TICKETS: QSL-4297, QSL-4253 and QSL-4291 close with this FSL PR; QSL-4268 tracks the cohort and stays open until Codegen #980 merges
@@ -124,7 +129,7 @@ CAUSE: FSL consumes one reviewed provider cohort for funded incomplete projectio
 OVERLAPS: checked the five named FSL PR diffs; #5072 overlaps #5093, #5095 and #5087 as listed above; #5093/#5095 and #5093/#5087 share no paths; #5092 is merged and shares fsl-eval/src/simulation/model/input.rs. Resolve each overlap with the assigner before assignment.
 PR SHAPE: one PR for this block; fold review findings and newly found wrong answers in the same files into this PR
 DONE: once at frozen PR head via `ix-build run --owner peter@terra:tc7 --ticket QSL-4268 --class must-fix` with 12 GiB, `cargo -j 4` and `--test-threads=4`: `reward_snapshot_preserves_funded_fields`, `reward_snapshot_exhaustion_preserves_typed_meter_incomplete`, `observed_condition_snapshot_preserves_funded_fields`, `observed_condition_projection_exhaustion_is_meter_incomplete`, `aggregate_condition_snapshot_preserves_funded_fields`, `aggregate_condition_projection_exhaustion_stays_typed`, `observed_window_snapshot_preserves_funded_fields`, `observed_window_projection_exhaustion_stays_typed`, `clause_outcome_snapshot_preserves_funded_projection_fields`, `clause_outcome_snapshot_keeps_projection_exhaustion_typed`, `refinement_row_snapshot_preserves_funded_fields`, `refinement_row_projection_exhaustion_stays_typed`, `convert_outcome_preserves_funded_incomplete_fields`, `convert_outcome_returns_typed_projection_exhaustion`, `trace_subject_snapshot_preserves_funded_fields`, `trace_subject_projection_exhaustion_stays_typed`, `plan_source_snapshot_preserves_funded_fields`, `plan_source_projection_exhaustion_stays_typed`, `run_with_backends_projects_fields_and_propagates_same_meter_exhaustion`, `command_projection_override_reaches_the_call_meter`, `fsl-command --test it temporal_owner_types_share_one_dependency_cohort`, `runtime_vectors_bind_positional_values_and_retain_real_outcome_bytes`, `qualify_runs_fspec_formatter_fixture_and_reports_a_qualified_scope`
-REVIEW: name one independent reviewer before dispatch; no second full pass
+REVIEW: not recorded in the source; resolve one named independent reviewer before dispatch; no second full pass
 MERGE: gh pr merge <N> -R agent-ix/filament-spec-language --squash --admin --match-head-commit <full head sha>
 CLOSE: set QSL-4297, QSL-4253 and QSL-4291 Done with the PR link; keep QSL-4268 open until Codegen #980 merges
 NEXT: the next unblocked block in the plan
