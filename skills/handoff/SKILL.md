@@ -25,9 +25,11 @@ each PR title with `[block/<slug>]` and include `<slug>` in the branch name.
 Write the label, exact PR-title prefix and branch slug in the assignment before
 emitting it. Read the Linear label on tickets when checking whether existing
 work belongs to the same block; do not infer block identity from title text
-alone. If the label is missing, keep the assignment usable and call out the
-missing label for the minder audit. Do not create a label as part of the
-handoff.
+alone. Check whether `block/<slug>` already exists. If it does not, create
+only that label in the ticket's team, then add it to every ticket the block
+closes. If Linear prevents creating or applying the label, keep the assignment
+usable and call out the missing label for the minder audit. Do not create any
+other label.
 
 Do not create tickets to fill a gap in the brief. If a required fact is
 missing, resolve it from the plan, tracker, repository or owner first. If it
