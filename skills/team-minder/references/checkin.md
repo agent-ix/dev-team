@@ -24,7 +24,9 @@ Keep the deterministic class and minder check-in verdict as separate fields. For
 
 ## Action and capacity
 
-Check every assignment in this pass: it must name its source item in the configured plan and remain within the assigned scope. An assignment without that source item is a finding; backlog is never a source. Record the assignment, plan item and any finding in the check-in log. If the plan has no work for a lane, cite the fresh inventory evidence and ask Peter; do not fill the lane from the backlog.
+The configured plan is the scope set through relay and site configuration, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
+
+Check every assignment in this pass: it must name a ticket in that scope and cite fresh structured scope query evidence. A stop order names the ticket, its relation to the scope and the reason for stopping; an outside-scope claim explains why with query evidence. Unavailable membership is not proof of exclusion. An assignment without its in-scope source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, scope query output, command, UTC observation time and any finding in the check-in log. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the query output, any configuration/query failure and fresh inventory evidence; never fill the lane from outside the scope.
 
 Record capacity verdict separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means capacity remains below target and useful work/load can be added; `IDLE` means capacity is available with no assigned work/load. Read targets from site configuration. A recent artifact proves activity, not `FULL`. In this pass, route each `UNDER`/`IDLE` lane to the orchestrator for its next item from the plan and each under-used host for capacity correction. Missing target or evidence is `UNKNOWN`.
 

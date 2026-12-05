@@ -19,6 +19,8 @@ If initialization or an Agent IX command fails, read [setup](https://github.com/
 
 ## Invocation and configuration
 
+The **configured plan** is the scope set through relay and site configuration; when that scope is an ix-board focus, that configured focus is the plan. Use the supplied scope selectors and query, never hard-code focus or initiative names or infer scope from a lane's current `fleet status` focus field. Every assignment names a ticket in that scope and cites structured scope query evidence. Every stop order names the ticket, its relation to the scope and the reason for stopping; a claim that the ticket is outside the scope must explain why with query evidence. Unavailable membership is not proof of exclusion. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the fresh scope query output, command, UTC observation time and any configuration or query failure; never fill the lane from outside the scope or the backlog. Preserve complete query output and readiness/blocker evidence: absence from a bounded handoff chunk alone does not prove scope exhaustion. Missing or conflicting scope is a configuration blocker, never permission to choose or widen it.
+
 `/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Capacity configuration must provide per-lane coder slots and per-host CPU and memory targets; these define `FULL`. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
 
 ## Loop
