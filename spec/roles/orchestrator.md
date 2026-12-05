@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 11
+version: 12
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -83,12 +83,30 @@ each cycle. A view of open actions over this kind list is not in FR-039 today (t
 not by target role, and until it exists the backstop is the rung view and the
 relay messages.
 
+For a configured coordinator program, each wake first runs the shared
+`ix-board coordinator check --program <program> --json --timeout 30s`.
+Persisted suppression governs repeated coordinator reminders and unchanged
+source-defect or no-work re-notifications. Retain every unresolved condition,
+its evidence and owner in the cycle record. Execute each distinct committed
+fleet action once; the guard neither consumes its delivery nor confirms its
+execution. The Stop adapter never runs `fleet tick`.
+
+A complete scoped `NO_READY_WORK` result permits the coordinator to end its
+turn and retain the planning request without sending it again on every wake.
+Keep scheduled checks active and resume assignment when fresh scoped evidence
+supplies work. Preserve same-pass inventory, blocker and ownership evidence;
+an empty bounded chunk or unavailable query cannot establish exhaustion.
+`UNKNOWN` never establishes an idle lane, healthy fleet or exhausted plan.
+Sending an assignment does not clear its guard condition; fresh lane uptake
+or the named disposition evidence must verify recovery.
+
 ## Interim mode
 
 A rule whose producer is missing is `n.a.` until the producer ships. The
 orchestrator does not replace the producer with a hand-written order or its own
-probe (ORCH-R02). Each cycle it routes one `interim_mode` defect, with a ticket
-(ORCH-R08), naming every producer still missing:
+probe (ORCH-R02). It routes one `interim_mode` defect, with a ticket
+(ORCH-R08), when first observed, and records every unresolved missing producer
+each cycle. Re-notify only when shared coordinator suppression permits it:
 
 | Missing producer | Rules `n.a.` meanwhile |
 |---|---|
@@ -298,13 +316,13 @@ that reads it names its producer here:
 | ORCH-R05 | Every assignment SHALL reach `confirmed`, the lane's derived focus equal to the first assigned ticket, within the `fleet assign` acknowledgement deadline (default 5 minutes). | ORCH-O04 | queued-as-delivered | Plan W4: confirm every assignment |
 | ORCH-R06 | Every gap `fleet plan-coverage` reports (unowned ready ticket, short queue, stale assignment) SHALL be closed in the cycle it appears, an unowned ready ticket only by assigning it as ORCH-R33 selects it if it is a plan item, or by sending it to the planner as a plan defect (ORCH-R14) if it is not, except a gap no tool can close (an `unowned_ready` ticket noted `owner_unreachable`, which `fleet assign` refuses to move off a stale lane, SWM-287), which SHALL be routed as a defect (ORCH-R08) in that cycle. | ORCH-O01 | parked-unowned-work | Ready perf batch parked all night, 2026-11-23/24 |
 | ORCH-R07 | The orchestrator SHALL NOT state that hosts or lanes are in target, healthy or saturated without a `fleet status` run that exited zero with `complete: true`. | ORCH-O01 | failed-probe-as-healthy | 18 "all hosts in target" claims, 2026-11-23/24 |
-| ORCH-R08 | A failed probe or source defect SHALL be fixed, or routed to a named owner with a ticket, in the cycle it appears. | ORCH-O03 | failed-probe-as-healthy | Terra probe broken all night, 129 "unreachable" readings |
+| ORCH-R08 | A failed probe or source defect SHALL be fixed, or routed to a named owner with a ticket, in the cycle it first appears; unresolved defects SHALL remain in each cycle's record, and re-notifications SHALL honor shared coordinator suppression. | ORCH-O03 | failed-probe-as-healthy | Terra probe broken all night, 129 "unreachable" readings |
 | ORCH-R09 | No reachable lane SHALL stay idle while the plan has a next item for it. | ORCH-O01 | parked-unowned-work | Terra lanes idle 6 to 10 hours, titan lanes 2 hours, 2026-11-23/24 |
 | ORCH-R10 | Every action the orchestrator executes (`fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the drain cap, and `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved`) SHALL be acted on, or rejected only by citing newer fleet status evidence that contradicts it. | ORCH-O03 | minder-evidence-dismissed | Minder saw the idle lanes and was dismissed, 2026-11-23/24 |
 | ORCH-R11 | While a host's builds are paused or its sustainable build slots are zero, its lanes SHALL be kept on work that needs no build slot. | ORCH-O01 | thermal-excuse | Thermal guard used as a reason to leave lanes idle, 2026-11-23/24 |
 | ORCH-R12 | The orchestrator SHALL NOT lower a host's lane count for a thermal or memory reason without scheduler evidence (an active pause, an admission block, a build abort, or memory headroom below reserve) at that time. | ORCH-O06 | thermal-excuse | Thermal guard used as a reason to leave lanes idle, 2026-11-23/24 |
 | ORCH-R13 | A drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`) SHALL be corrected by re-assigning or re-ordering the lane in the cycle it appears. | ORCH-O05 | drift | Plan W2: focus and drift |
-| ORCH-R14 | A positive ready-buffer deficit, a lane for which the plan is exhausted, and a plan defect found before a send SHALL each be sent to the owning planner in the cycle they appear: the deficit as a request for the stated number of ready tickets, plan exhausted with the lane, and a plan defect with the ticket, its blocker and the plan location. | ORCH-O02 | parked-unowned-work | Plan W6: saturation drives planning upstream |
+| ORCH-R14 | A positive ready-buffer deficit, a lane for which a complete current scoped query proves plan exhaustion, and a plan defect found before a send SHALL each be sent to the owning planner in the cycle they first appear: the deficit as a request for the stated number of ready tickets, plan exhausted with the lane and evidence, and a plan defect with the ticket, its blocker and the plan location; repeated notifications SHALL honor shared coordinator suppression while scheduled checks continue. | ORCH-O02 | parked-unowned-work | Plan W6: saturation drives planning upstream |
 | ORCH-R15 | When the owner asks who owns a ticket, lane, host, defect or decision, the orchestrator SHALL answer with a named role and lane address, read from the ix-board `[fleet_tick]` settings `orchestrator`, `minder` and `leads` and from the relay lane registry. | ORCH-O03 | unowned-work | Owner's "who owns X" questions, plan W4 |
 | ORCH-R16 | Capacity discovery SHALL add one lane per step and hold each step for the measurement window. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
 | ORCH-R17 | A discovery step SHALL be judged only when every saturation sample in the window has complete ready-buffer, assignment, lane and registry evidence, at least one reachable lane, and supplied lanes plus ready share cover the step lane count, with covering sample intervals spanning at least 90% of the window; zero-lane bootstrap evidence never covers a step, missing evidence is `deficit_coverage`, short demand is `demand_short`, positive deficit is allowed, and an inconclusive window SHALL be repeated. | ORCH-O06 | capacity-unknown | False knees from missing demand, capacity review |
