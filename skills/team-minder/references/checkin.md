@@ -1,8 +1,12 @@
+Read and apply the [first rule in SKILL.md](../SKILL.md) before this check-in.
+
 # Verified check-in — every 30 minutes
 
 Run only this procedure from a scheduled check-in; never create schedules here (MIND-R28). Read site configuration for scope, recipients, host policy, plan and record locations.
 
 ## Evidence and verdict (MIND-R24)
+
+Before any claim that "no work is available", "nothing unheld" or a lane is "idle", take a fresh inventory in this same pass: open tickets by state, blocker relations, open PRs and lane panes. Cite each source query and its UTC observation time in the check-in log, and link the claim to that inventory. Stale or unavailable evidence cannot support the claim. Any claim without this same-pass inventory is a finding; record it and correct it with verified facts.
 
 1. Start with `ix-board fleet status --json` and `ix-board fleet tick --json`. Keep timestamp, command, exit status, `complete`, lane count, every lane class, `stale_order` flag, defect and notice. Execute and route every committed action from this run exactly once through [tick.md](tick.md) in this pass; record its run/action id and execution so another loop does not replay it. Never consume a tick merely to inspect it. An exit-0 run has determined lane classes; notices do not make it incomplete. For every `UNKNOWN` row, investigate the pane first and never push work. A missing command or incomplete run is a tool failure, not a healthy fleet.
 2. For every configured lane, read its own ticket and remote artifacts: pushed branch commit, PR activity, ticket comment or merge in the preceding 60 minutes. Record artifact id/URL, observed timestamp, ticket and what changed. A status echo, bot timestamp or unrelated comment does not establish progress. Verify claims such as “posted” by reading the destination. A local-only commit, build (queued, running or finished), WORKING timer or pane label is not an artifact. For a newly started lane record its start time; its check-in verdict remains SUSPECT until evidence exists, without sending a 60-minute stall message early.

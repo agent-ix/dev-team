@@ -1,3 +1,5 @@
+Read and apply the [first rule in SKILL.md](../SKILL.md) before this audit.
+
 # Process audit — every two hours
 
 Run this procedure from the audit schedule, never create schedules here (MIND-R28). Use configured record paths, recipients, tracker projects, plan and host policies. Append a timestamped audit record with the evidence window and next correction owner/ETA.
@@ -23,6 +25,8 @@ List **every** misreport, outage or unusable tool since the prior audit, includi
 After one audit interval without a named owner **and** ETA (either missing), escalate through the configured orchestrator/operator decision route with the ticket and elapsed time. Do not quietly rely on hand evidence or claim a queued tooling message was delivered. State which tools work, fail or remain untested, and the hand fallback actually used.
 
 ## Audit the minder (MIND-R25)
+
+Before any claim that "no work is available", "nothing unheld" or a lane is "idle", take a fresh inventory in this same pass: open tickets by state, blocker relations, open PRs and lane panes. Cite each source query and its UTC observation time in the audit log, and link the claim to that inventory. Stale or unavailable evidence cannot support the claim. Review every such claim in the audit window against the inventory taken in its originating pass; a claim without it is a finding, even if a later inventory agrees. Record and correct unsupported claims with verified facts.
 
 Reread check-in and escalation records, scheduler listing and actual run evidence for the full two-hour window:
 
