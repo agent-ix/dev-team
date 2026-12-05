@@ -44,7 +44,7 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 Messages go only to leads and the orchestrator, and to a lane only for S3 or S5, besides the MIND-R03/R15 orders that push an already assigned ticket.
 
-Completing the whole plan is the goal. An idle lane with no remaining assigned ticket is S6: route it to the orchestrator in the same tick, which assigns its next item from the configured plan in the plan's mode (MIND-R18; [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5). When one agent holds both roles, it runs orchestrator step 5 in the same pass.
+Completing the whole plan is the goal. An idle lane with no remaining assigned ticket is S6: route it to the orchestrator in the same tick, which assigns its next item from the configured plan in the plan's mode (MIND-R18; [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5). When one agent holds both roles, it runs orchestrator step 5 in the same pass and includes the `Cause / Overlaps / Resolution` line there: one cause per Block, with open or draft PRs, live branches, and In Progress tickets checked across plan repositories before `fleet assign`.
 
 | Code | Event | Say |
 |---|---|---|

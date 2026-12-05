@@ -106,6 +106,12 @@ Select each lane's next item from the configured plan, in the mode the plan decl
 
 `ix-board next` does not read a local plan: do not use it to choose or order work in the wave/Block or chunk modes.
 
+Before assigning a Block, print this line with one cause per Block:
+
+`Cause: <one cause>; Overlaps: <open or draft PRs, live branches, and In Progress tickets across plan repositories that touch the same files, crates, or symbols>; Resolution: <merge into the existing Block, or state why not>`
+
+Check every plan repository and compare the proposed Block's ticket files, crates, and symbols with the open work. Print each overlap. If any overlap exists, merge that work into the existing Block or state why it stays separate before assigning. Do not assign a Block with an empty cause or more than one cause (ORCH-R33).
+
 Before sending, check every chain ticket's blockers with `ix-board chain <ticket> --json`. A blocker must be done, earlier in the same chain, or in a Block the plan sequences earlier. Any other blocker is a plan defect: send it to the owning planner (step 8) with the ticket, the blocker and the plan location, and send the chain only up to the step before that ticket.
 
 Assign in two steps, in order (ORCH-R02):
