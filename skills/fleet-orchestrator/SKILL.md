@@ -106,7 +106,13 @@ Select each lane's next item from the configured plan, in the mode the plan decl
 
 `ix-board next` does not read a local plan: do not use it to choose or order work in the wave/Block or chunk modes.
 
-Before every `fleet assign`, print this line. In wave/Block mode, state one cause per Block:
+Before every `fleet assign`, read the `block/<slug>` Linear label on each
+ticket in the proposed chain and on candidate overlapping work. Use matching
+labels to identify work already in the same Block; ticket titles or cause text
+alone do not establish block identity. Report a missing label and continue the
+assignment check using the plan and ticket evidence; the minder audit flags
+the missing convention. In wave/Block mode, state one cause per Block and
+print this line before assignment:
 
 `Cause: <one cause>; Overlaps: <open or draft PRs, live branches, and In Progress tickets across plan repositories that touch the same files, crates, or symbols>; Resolution: <merge into the existing Block, or state why not>`
 

@@ -19,6 +19,16 @@ Block's steps together in one PR. State the required sentence exactly:
 
 > IF WORK IS ASSIGNED AS A BLOCK YOU WORK AS EXACTLY 1 BLOCK.
 
+Identify the block with one Linear label, `block/<slug>`, where `<slug>` is a
+short cause name. Apply that same label to every ticket the block closes. Start
+each PR title with `[block/<slug>]` and include `<slug>` in the branch name.
+Write the label, exact PR-title prefix and branch slug in the assignment before
+emitting it. Read the Linear label on tickets when checking whether existing
+work belongs to the same block; do not infer block identity from title text
+alone. If the label is missing, keep the assignment usable and call out the
+missing label for the minder audit. Do not create a label as part of the
+handoff.
+
 Do not create tickets to fill a gap in the brief. If a required fact is
 missing, resolve it from the plan, tracker, repository or owner first. If it
 cannot be resolved, write no assignment and name the missing fact and source.
@@ -50,10 +60,11 @@ Fill every field with a concrete value before emitting:
 ```text
 BLOCK: <name and the ONE outcome>
 TICKETS: <every existing ticket this block closes, or None with reason>
+BLOCK LABEL: block/<slug> on every listed ticket
 WHERE: <repo, one worktree, branch, base commit>
 CAUSE: <one cause for this block>
 OVERLAPS: <sources checked; each overlap or None with reason; for each overlap, merge into this block or the reason it stays separate>
-PR SHAPE: one PR for this block; fold review findings and newly found wrong answers in the same files into that PR
+PR SHAPE: one PR for this block; title starts with `[block/<slug>]`; fold review findings and newly found wrong answers in the same files into that PR
 DONE: <exact named test filters or targets, run once at the PR head; ix-build owner label, ticket, class and memory>
 REVIEW: <named person, address or configured reviewer role; one independent reviewer; no second full pass>
 MERGE: gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full head sha>
@@ -86,6 +97,12 @@ ticket, PR or lease records the wait. Do not leave a lane idle: name its next
 block or the owner who must assign it.
 
 ## Worked overlap example: QSL-4268 cohort
+
+Treat the QSL-4268 cohort across five repositories as one cause and use
+`block/exact-cohort` on every ticket each repository's PR closes. Each of the
+five repositories has one PR for that block; each PR title starts with
+`[block/exact-cohort]`, and each branch contains `exact-cohort`. The label is
+the shared identifier across repositories, not a new ticket or parent object.
 
 This example records a 2026-12-05 inspection of the FSL PRs named in the
 handoff request. The PR file lists showed these overlaps:
