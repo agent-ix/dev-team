@@ -65,6 +65,8 @@ For **each** entry, update/file a correction to the owning skill, or file a tick
 
 ## Assignment and efficiency audit
 
+Check every assignment in the audit window: it must name its source item in the configured plan and remain within the assigned scope. An assignment without that source item is a finding; backlog is never a source. Record the assignment, plan item and any finding in the audit log. If the plan has no work for a lane, cite the fresh inventory evidence and ask Peter; do not fill the lane from the backlog.
+
 For the same two-hour evidence window, evaluate how work was assigned, grouped and sliced, per team and lane. Use event timestamps in `[window start, window end)` and name the exact source query, coverage and unavailable fields. Use `ix-board retro snapshot` values when the stored snapshot's team, query and window match; include the metric id, status and query. In particular, reuse `prs_per_ticket_max`, `fix_rounds_max` / `fix_rounds_total`, `pr_cycle_median_hours` / `pr_cycle_p90_hours` and `agents_idle_minutes_max` when available. A different snapshot window is context only. Do not convert an unavailable metric to zero or claim a hand count came from ix-board.
 
 Use each block's Linear label, `block/<slug>`, as its shared identifier across
