@@ -1,5 +1,7 @@
 # Five-minute tick (MIND-R01–R23)
 
+Check every assignment in this pass before sending or routing it: it must name its source item in the configured plan and remain within the assigned scope. An assignment without that source item is a finding; backlog is never a source. Record the assignment, plan item and any finding in the tick log. If the plan has no work for a lane, cite a fresh same-pass inventory of open tickets by state, blocker relations, open PRs and lane panes, with source queries and UTC observation times, and ask Peter; do not fill the lane from the backlog. Capacity and queue targets apply within the assigned plan scope.
+
 Record capacity separately from activity. `FULL` means configured coder slots per lane are staffed and per-host CPU/memory targets are met; `UNDER` means safe capacity is unused while the plan has items no lane holds or useful host load can be added; `IDLE` means capacity is available without assigned work/load. In the same tick, ensure `UNDER` and `IDLE` lanes receive their next item from the plan through the orchestrator and route host under-use for correction. Preserve ORCH-R03's minimum of two queued tickets per lane. Missing targets/evidence remain `UNKNOWN`.
 
 ### 1. Read fleet status

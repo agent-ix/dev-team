@@ -24,6 +24,8 @@ Keep the deterministic class and minder check-in verdict as separate fields. For
 
 ## Action and capacity
 
+Check every assignment in this pass: it must name its source item in the configured plan and remain within the assigned scope. An assignment without that source item is a finding; backlog is never a source. Record the assignment, plan item and any finding in the check-in log. If the plan has no work for a lane, cite the fresh inventory evidence and ask Peter; do not fill the lane from the backlog.
+
 Record capacity verdict separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means capacity remains below target and useful work/load can be added; `IDLE` means capacity is available with no assigned work/load. Read targets from site configuration. A recent artifact proves activity, not `FULL`. In this pass, route each `UNDER`/`IDLE` lane to the orchestrator for its next item from the plan and each under-used host for capacity correction. Missing target or evidence is `UNKNOWN`.
 
 
