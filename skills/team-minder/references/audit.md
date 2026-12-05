@@ -63,6 +63,31 @@ For **each** entry, update/file a correction to the owning skill, or file a tick
 
 For the same two-hour evidence window, evaluate how work was assigned, grouped and sliced, per team and lane. Use event timestamps in `[window start, window end)` and name the exact source query, coverage and unavailable fields. Use `ix-board retro snapshot` values when the stored snapshot's team, query and window match; include the metric id, status and query. In particular, reuse `prs_per_ticket_max`, `fix_rounds_max` / `fix_rounds_total`, `pr_cycle_median_hours` / `pr_cycle_p90_hours` and `agents_idle_minutes_max` when available. A different snapshot window is context only. Do not convert an unavailable metric to zero or claim a hand count came from ix-board.
 
+Use each block's Linear label, `block/<slug>`, as its shared identifier across
+tickets and repositories. Read labels through Linear's `list_issues` label
+filter when collecting block issues; include the exact label filter in the
+source query. The block label must appear on every ticket the block closes,
+the PR title must start with `[block/<slug>]`, and the branch must contain the
+slug. The convention is plain ticket metadata, not a separate object. Do not
+create missing labels during the audit.
+
+Run the block-label checks over the tickets and linked PRs in the same audit
+window, and print the flagged IDs with the query and coverage:
+
+- flag a ticket carrying more than one distinct `block/<slug>` label;
+- flag a block label whose tickets map to more than one open or merged PR in a
+  repository (the block's slice ratio is PRs per repo; the expected value is
+  one);
+- flag any in-scope PR whose linked ticket has no `block/<slug>` label;
+- flag any `block/<slug>` label whose tickets have no linked PR.
+
+Check across all repositories named by the plan. Keep open and merged PR counts
+separate, show the ticket and PR IDs behind each flag, and say when the issue
+or PR attachment data is unavailable. If the installed ix-board metric does
+not expose the Linear label query or these flags, report that metric as
+unavailable and cite the exact command and version; do not substitute zero or
+claim a hand count is ix-board output.
+
 Report these deterministic counts and the underlying issue, block, PR or lane ids:
 
 - **PR and ticket shape:** count PRs per ticket and tickets per PR from Linear issue-to-PR attachments and GitHub PRs created or merged in the window. Give both distributions and flag any ticket with more than two PRs. Treat each configured/recorded block as its own unit; report the block's PR count and any fix PRs separately. For file overlap, include open intervals that intersect the window even if the PR predates it.
