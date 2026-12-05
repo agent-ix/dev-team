@@ -1,14 +1,14 @@
 ---
 name: team-minder
 description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
-role_spec_version: 12
+role_spec_version: 13
 ---
 
 # Team Minder
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never limit assigned work. Capacity is classified separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means safe capacity is unused while the plan has items no lane holds or useful host load can be added; `IDLE` means capacity is available without assigned work/load. The minder owns delivery and follows through on `UNDER` and `IDLE`; the orchestrator assigns each lane its next item from the plan; the planner keeps the plan and its next items ready. Missing targets or evidence remain `UNKNOWN`.
 
-Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 12. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
+Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 13. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
 
 If initialization or an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md). A failing deterministic tool is HIGH: put it at the top of every report, with its ticket, owner/ETA and labelled fallback (MIND-R26).
 
@@ -37,7 +37,7 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 - Every tick: read [tick.md](references/tick.md), execute and route deterministic actions (MIND-R01–R23), subject to MIND-R27's scope constraint.
 - Every 30 minutes: read [checkin.md](references/checkin.md); deterministic signal first, then verify a pushed commit, PR, ticket comment or merge in the last 60 minutes. Builds and pane timers do not prove progress (MIND-R24).
-- Every two hours: read [audit.md](references/audit.md); audit cadence, evidence, capacity, tool truthfulness, tool friction and the self-review of the minder's own failure classes, then correct failures (MIND-R25, MIND-R26, MIND-R29).
+- Every two hours: read [audit.md](references/audit.md); audit cadence, evidence, capacity, tool truthfulness, tool friction, assignment/grouping/slicing, and the self-review of the minder's own failure classes. Name a stop-gap and owner for every finding, then correct failures (MIND-R25, MIND-R26, MIND-R29).
 - For configured pane evidence or authorized standing-order input, read [herdr-for-leads.md](references/herdr-for-leads.md). For dialog answers also read [standing-orders.md](references/standing-orders.md) (MIND-R11–R14, MIND-R19).
 
 ## Communication
