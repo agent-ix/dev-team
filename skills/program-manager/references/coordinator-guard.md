@@ -73,33 +73,41 @@ the request; resume assignment when fresh scoped evidence supplies work.
 The shared adapter reads Claude hook input:
 
 ```bash
-ix-board coordinator hook --program <program>
+ix-board coordinator hook --program <program> --refresh --timeout 30s
 ```
 
 Use ix-board's documented hook configuration and preserve existing relay hooks.
 Begin in observation mode (`enforce = false`). Enable enforcement explicitly in
-the configured program after verifying the observations. The adapter checks
-verified session identity and a recent cached result, then atomically claims a
-reminder before it returns a continuation prompt. A follow-on Stop with
+the configured program after verifying the observations. Set Claude's hook
+timeout above the check deadline, such as 35 seconds for a 30-second check.
+The adapter checks the native session and pane hint before running one bounded
+refresh, then verifies the fresh binding and atomically claims a reminder.
+Observation mode, subagent events, mismatched callers and Stop continuations
+skip remote refreshes. Without `--refresh`, the adapter uses only a cached check
+at most two minutes old. A follow-on Stop with
 `stop_hook_active` ends normally. Failed state access, stale evidence and a
 depleted reminder budget allow the turn to end and remain observable faults or
 suppressed conditions. Do not replace these safeguards with markdown exemptions.
 
-The default policy checks every five minutes, requires ten minutes of continuous
-idle evidence, and uses a fifteen-minute condition cooldown plus a coordinator
-prompt budget. A gap exceeding two check intervals breaks continuous idle
-evidence. Use the guard's recorded condition age; `state_age_secs` is relay-event
-age and cannot establish continuous idle. Three unresolved reminders produce a
-persistent escalation and
-suppress further automatic reminders for that condition. Read its recorded
+Use the program's configured check cadence, including a standing thirty-minute
+schedule. The guard establishes ten minutes of idle evidence from verified
+native closed-turn identity and time across longer configured check intervals.
+A changed turn, missing closure evidence, a clock reversal or active owned work
+prevents inheriting the prior idle measurement. The fifteen-minute condition
+cooldown and coordinator prompt budget remain independent of that cadence.
+Use the guard's recorded condition age; `state_age_secs` is relay-event age.
+Three unresolved reminders produce a persistent escalation and suppress further
+automatic reminders for that condition. Read its recorded
 state; never reset it by renaming the condition or restarting the session.
 Use `ix-board coordinator retry --program <program> --condition <ID>` only for an
 explicit operator retry, after inspecting the unresolved evidence.
 
 The Stop hook cannot wake a session that already ended its turn. Reuse one
-supported five-minute coordinator wake for the configured program. Inspect the
-scheduler listing before creating it; reuse an existing minder tick that checks
-the same program. A scheduled prompt never creates another loop. Retain the
+supported coordinator wake at the configured program cadence. Inspect the
+scheduler listing and actual prompt behavior before creating it; reuse an
+existing minder or coordinator wake that checks the same program, regardless of
+its skill name. Preserve a standing thirty-minute schedule and add no faster or
+duplicate guard job. A scheduled prompt never creates another loop. Retain the
 separate check-in and audit schedules. Missing wakeups or stale checker evidence
 are monitoring faults for the shared monitor, not reasons to create a private
 background loop. Do not claim the guard is active without both a verified hook
