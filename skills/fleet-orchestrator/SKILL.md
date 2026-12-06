@@ -1,7 +1,7 @@
 ---
 name: fleet-orchestrator
 description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --json`, acts on the actions the minder sends it, assigns exact ticket chains to lanes with `ix-board fleet assign` and confirms each outcome, keeps every lane's queue at two or more, closes every plan-coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [scope] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
-role_spec_version: 11
+role_spec_version: 12
 ---
 
 # Fleet Orchestrator
@@ -10,7 +10,7 @@ Every lane and host should use all work and build capacity it can safely sustain
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 11. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
+fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 12. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
 Builds run through the PATH `cargo` shim or
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
@@ -19,7 +19,7 @@ active lease caps fit the configured memory budget.
 
 ## Tool availability
 
-State this table's gaps in each cycle's output. A rule whose producer is missing is `n.a.` and is routed as one `interim_mode` defect (step 2); the orchestrator does not replace the producer with a hand-written order or its own probe (ORCH-R02, Interim mode).
+State this table's gaps in each cycle's output. A rule whose producer is missing is `n.a.` and is routed as one `interim_mode` defect (step 2); retain it while unresolved and honor shared suppression before re-notifying. The orchestrator does not replace the producer with a hand-written order or its own probe (ORCH-R02, Interim mode).
 
 | Tool | State | Ticket | Rules `n.a.` while missing |
 |---|---|---|---|
@@ -43,26 +43,31 @@ The installed `ix-board` can lag main; read `ix-board fleet --help` to see which
 
 ## Each cycle
 
+First run the shared [coordinator check](../program-manager/references/coordinator-guard.md)
+for the configured program. Preserve suppressed conditions and verify recovery
+on subsequent wakes. Do not run `fleet tick` from this check or a Stop hook.
+
 Each cycle start and end is recorded in the ledger as a cycle event (SWM-255). "In the cycle it appears" below means by the end of the first cycle that ends after the condition was first recorded (Cycle).
 
 ### 1. Read fleet status
 
-Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. A run that exited zero is the only evidence for a host or lane health claim; defects make the result incomplete and non-zero. Notices do not make rows untrustworthy or prevent exit zero (ORCH-R07).
+Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. A health claim requires `complete: true`, no defects and trustworthy rows for the configured scope. Exit 0 can carry partial evidence and is insufficient alone. Notices do not make rows untrustworthy (ORCH-R07).
 
 | Result | Meaning | Action |
 |---|---|---|
-| Exit 0 | Every lane has a determined class; notices may be present | Act on every row. A health statement may cite this run, in this cycle. |
-| Exit 1 | Incomplete: `complete: false`, `defects` non-empty | Act on every row, route every defect (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
+| Exit 0, `complete: true`, no defects, with scoped rows | Complete scoped evidence; notices may be present | Act on every row. A health statement may cite this run, in this cycle. |
+| Any exit with `complete: false`, defects or unavailable scoped evidence | Partial evidence; exit 0 is possible | Act on supported evidence, route defects (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
+| No rows in the configured scope | Fleet coverage unavailable | Route an `empty_fleet` defect; never call the fleet healthy. |
 | Exit 3, 4, other, timeout, or command missing | No rows | Treat as a probe defect (step 2) and make no health statement (ORCH-R07). |
 
 The words "in target", "all hosts", "healthy" and "saturated" appear in output only next to the exit-0 run that supports them, from the same cycle. Otherwise the output says what was measured and that the run was incomplete (ORCH-R07).
 
 ### 2. Fix or route every defect
 
-A failed probe, a missing command or any `defects` row is fixed, or routed to a named owner with a ticket, in the cycle it appears (ORCH-R08). The orchestrator owns `fix_source` until it routes it by ticket to the owning repository (Ownership table). Name the defect's source and host in the ticket (ORCH-R08). These are defects to route under ORCH-R08:
+A failed probe, a missing command or a new `defects` condition is fixed, or routed to a named owner with a ticket, in the cycle it first appears (ORCH-R08). Retain unresolved defects in each cycle record and honor shared coordinator suppression before re-notifying. The orchestrator owns `fix_source` until it routes it by ticket to the owning repository (Ownership table). Name the defect's source and host in the ticket (ORCH-R08). These are defects to route under ORCH-R08:
 
 - Any `fleet status` defect kind, including `ledger_unwritable`, every fleet source-contract violation, and the `relay_read_errors` defect a `fleet assign` report carries (ORCH-R08). Notices are not defects and do not trigger defect routing.
-- One `interim_mode` defect per cycle naming every producer in the availability table that is missing (Interim mode).
+- One retained `interim_mode` defect naming every missing producer in the availability table; re-notify under shared suppression (Interim mode).
 - An `owner_unreachable` gap from plan-coverage: `fleet assign` refuses to move a ticket off a lane on a stale host, so the gap cannot be closed with the tools. Route it citing SWM-287 and do not try to re-assign it (ORCH-R06).
 - Every `fleet assign` refusal that no re-run can clear (step 6) (ORCH-R08).
 
@@ -166,9 +171,10 @@ Correct every drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`
 
 ### 8. Send plan gaps to the planner
 
-In the cycle each appears, send the owning planner (ORCH-R14):
+In the cycle each first appears, send the owning planner (ORCH-R14), retaining
+its disposition and honoring shared suppression before repeating the request:
 
-- **Plan exhausted:** a lane with no next item in the plan. Name the lane.
+- **Plan exhausted:** a complete current scoped query proves the lane has no next item. Name the lane and evidence. Preserve `NO_READY_WORK`, keep scheduled checks active, and resume assignment when fresh evidence supplies work.
 - **Plan defect:** a blocker the plan does not sequence (step 5). Name the ticket, its blocker and the plan location.
 - **Ready-buffer deficit:** a positive `ix_fleet_ready_buffer_deficit`, as a request for the stated number of ready tickets. The deficit comes from `fleet saturation` (SWM-217); until then this trigger alone is `n.a.`. The orchestrator does not create tickets and does not plan projects (Purpose).
 

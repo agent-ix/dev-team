@@ -1,0 +1,106 @@
+# Coordinator check
+
+Run the shared check at the start of every coordinator wake, including scheduled
+minder ticks, check-ins, audits and orchestrator cycles:
+
+```bash
+ix-board coordinator check --program <program> --json --timeout 30s
+```
+
+Run it once per wake; reuse that same-wake result when entering a linked
+procedure that also calls for the check.
+
+Use the program key from site configuration. Its coordinator address and scope
+file identify the responsible lead, projects and lanes. Missing or conflicting
+configuration is a blocker; never infer the program from a focused pane or widen
+it to the team backlog.
+
+Preserve JSON, exit status and stderr. Exit 0 covers `CLEAR`, `WAITING` and
+`NO_READY_WORK`; exit 1 covers `ACTION_REQUIRED` and `UNKNOWN`. Read the JSON
+result and evidence even when the process exits zero. Malformed output, a
+timeout or a source failure is unavailable evidence.
+
+- `CLEAR`: continue the named procedure; there is no overdue coordinator action.
+- `ACTION_REQUIRED`: handle each overdue condition through the existing minder,
+  orchestrator or code-lead assignment route. Keep its identity and evidence.
+- `WAITING`: retain the named build, worker, dependency or decision evidence.
+  Running or queued owned work does not justify an idle push.
+- `NO_READY_WORK`: preserve the complete scoped readiness evidence. Allow the
+  turn to end, keep scheduled checks active, and route a planning request once.
+  Honor persisted suppression for the unchanged condition on later wakes.
+- `UNKNOWN`: name the missing source or configuration and its owner. Investigate
+  the evidence gap; never claim a healthy fleet, idle lane or exhausted plan.
+
+The check updates its own observation history and cached result. It does not
+consume fleet actions or complete assignments. Only the minder runs the existing
+committing `fleet tick` procedure and delivers each distinct action or ladder
+rung once. A Stop reminder must never invoke `fleet tick` merely to inspect it.
+
+Read host load, pressure and build-health evidence through the shared metrics
+sources. Missing series remain unavailable; do not substitute ad hoc SSH load
+or process counts for the configured evidence contract.
+
+## Follow through
+
+Read each condition's suppression and escalation state before repeating a
+reminder. Persistent cooldown and prompt budgets belong to the shared tool.
+Keep observing and recording suppressed conditions. A changed timestamp,
+reworded reason, acknowledgement or session restart does not justify a repeat.
+Report a new source fault or no-work decision request once, retain its owner and
+disposition, and honor shared suppression before re-notifying. This governs the
+procedures' repeated instructions to report the same unresolved condition.
+For an open probe defect, retain the ledger's existing routing record:
+
+```bash
+ix-board fleet ledger route-defect <defect-id> <ticket> --json
+```
+
+Use the existing ticket and defect ID; do not create another ticket each wake.
+
+After an assignment, check fresh lane evidence on the next wake. Enqueue,
+delivery, acknowledgement and a coordinator's claim of completion do not show
+that the worker took up the expected ticket. Preserve the existing focus-match
+confirmation and artifact checks. Missing evidence never resolves a condition.
+
+`NO_READY_WORK` requires a complete query of the configured scope, with blockers
+and current ownership considered. A bounded plan chunk, empty partial response
+or recent “asked Peter” note cannot establish exhaustion. Retain the same-pass
+inventory required by the minder procedure. Continue checks without repeating
+the request; resume assignment when fresh scoped evidence supplies work.
+
+## Claude Stop integration
+
+The shared adapter reads Claude hook input:
+
+```bash
+ix-board coordinator hook --program <program>
+```
+
+Use ix-board's documented hook configuration and preserve existing relay hooks.
+Begin in observation mode (`enforce = false`). Enable enforcement explicitly in
+the configured program after verifying the observations. The adapter checks
+verified session identity and a recent cached result, then atomically claims a
+reminder before it returns a continuation prompt. A follow-on Stop with
+`stop_hook_active` ends normally. Failed state access, stale evidence and a
+depleted reminder budget allow the turn to end and remain observable faults or
+suppressed conditions. Do not replace these safeguards with markdown exemptions.
+
+The default policy checks every five minutes, requires ten minutes of continuous
+idle evidence, and uses a fifteen-minute condition cooldown plus a coordinator
+prompt budget. A gap exceeding two check intervals breaks continuous idle
+evidence. Use the guard's recorded condition age; `state_age_secs` is relay-event
+age and cannot establish continuous idle. Three unresolved reminders produce a
+persistent escalation and
+suppress further automatic reminders for that condition. Read its recorded
+state; never reset it by renaming the condition or restarting the session.
+Use `ix-board coordinator retry --program <program> --condition <ID>` only for an
+explicit operator retry, after inspecting the unresolved evidence.
+
+The Stop hook cannot wake a session that already ended its turn. Reuse one
+supported five-minute coordinator wake for the configured program. Inspect the
+scheduler listing before creating it; reuse an existing minder tick that checks
+the same program. A scheduled prompt never creates another loop. Retain the
+separate check-in and audit schedules. Missing wakeups or stale checker evidence
+are monitoring faults for the shared monitor, not reasons to create a private
+background loop. Do not claim the guard is active without both a verified hook
+and scheduled check evidence.

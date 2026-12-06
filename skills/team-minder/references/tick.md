@@ -1,5 +1,10 @@
 # Five-minute tick (MIND-R01–R23)
 
+First run the shared [coordinator check](../../program-manager/references/coordinator-guard.md)
+for the configured program. Keep its conditions and suppression state with this
+tick's evidence. Continue this committing tick procedure; the Stop adapter does
+not run it.
+
 The configured plan is the scope set through relay and site configuration, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
 
 Check every assignment in this pass before sending or routing it: it must name a ticket in that scope and cite fresh structured scope query evidence. A stop order names the ticket, its relation to the scope and the reason for stopping; an outside-scope claim explains why with query evidence. Unavailable membership is not proof of exclusion. An assignment without its in-scope source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, scope query output, command, UTC observation time and any finding in the tick log. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the query output, any configuration/query failure and a fresh same-pass inventory of open tickets by state, blocker relations, open PRs and lane panes; never fill the lane from outside the scope. Capacity and queue targets apply within the assigned scope.
@@ -10,11 +15,11 @@ Record capacity separately from activity. `FULL` means configured coder slots pe
 
 Run `ix-board fleet status --json` under a 120s timeout (`timeout 120`, `gtimeout 120` on macOS) and keep its exit status, stdout and stderr. Run `ix-board fleet tick --json` and execute its committed actions. These tools are the classification and action source; supplementary verification follows [checkin.md](checkin.md), never a silent replacement (MIND-R08, MIND-R24, MIND-R26).
 
-| Exit | Meaning | Action |
+| Result | Meaning | Action |
 |---|---|---|
-| 0 with one or more rows | Every row has a determined class; notices may be present | Act on every row. Health claims may cite this run. |
-| 0 with no rows, or a scope that matches no row | No lane to mind | Route an `empty_fleet` defect to the orchestrator with the scope and `run_ms` (MIND-R02). |
-| 1 | Incomplete: `complete` false, `defects` non-empty | Act on every row and route every defect (step 2). Do not make health claims. |
+| 0, `complete: true`, no defects, with scoped rows | Complete evidence; notices may be present | Act on every row. Health claims may cite this run. |
+| 0 with no rows, or a scope that matches no row | Scoped coverage unavailable | Route an `empty_fleet` defect to the orchestrator with the scope and `run_ms` (MIND-R02). |
+| Any exit with `complete: false`, defects or unavailable scoped evidence | Partial evidence; exit 0 is possible | Act only on supported evidence and route defects (step 2). Do not make health claims. |
 | 3 | `[fleet]` configuration refused | Route to the orchestrator as a defect with stderr (MIND-R02). |
 | 4, other, timeout, or command missing | No rows | Route to the orchestrator as a defect with the command, status and stderr (MIND-R02). The installed `ix-board` must provide `fleet status` (FR-034) and `fleet tick` (FR-038). |
 
@@ -22,7 +27,9 @@ A quiet report is never health (MIND-R02). The `hosts` summary counts `UNREACHAB
 
 ### 2. Route every defect
 
-Every `defects` row is routed in the tick it appears (MIND-R02). Cite the defect `kind`, `source`, `host`, `lane`, `reason` and the run's `run_ms` (MIND-R16).
+Route each new `defects` condition to its owner (MIND-R02). Retain every
+unresolved defect in the tick record, including suppressed re-notifications.
+Cite `kind`, `source`, `host`, `lane`, `reason` and `run_ms` (MIND-R16).
 
 | Defect | Action |
 |---|---|
@@ -33,9 +40,13 @@ Every `defects` row is routed in the tick it appears (MIND-R02). Cite the defect
 
 Do not route `notices` as defects. A `contradiction` defect is a fleet tool fault and is reported against the ix-board project with its source, rule, host and bounded sample; it does not make the lane itself faulty.
 
-A defect present last tick is routed again this tick; persistence is part of the evidence, not a reason for silence (MIND-R05).
+A persistent defect keeps its existing ticket and owner. Honor the shared
+coordinator suppression state before re-notifying; new observation timestamps
+do not create a new condition. Deliver each distinct committed fleet action or
+ladder rung once (MIND-R05). A guard cooldown never consumes its initial send.
 
-The four remaining interim gaps are routed once per tick as `interim_mode` (MIND-R02):
+Route the remaining interim gaps once as `interim_mode` (MIND-R02), retain them
+in every tick record, and honor shared suppression before re-notifying:
 
 | Gap | Rule not yet met | Producer |
 |---|---|---|

@@ -1,7 +1,7 @@
 ---
 id: MIND
 role: minder
-version: 13
+version: 14
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -104,6 +104,25 @@ who is itself a working lane follows the same constraint; route to the
 orchestrator instead. Standing-order pane answers remain MIND-R11–R14;
 MIND-R19 still forbids relay input to BLOCKED lanes.
 
+For a configured coordinator program, each wake first runs the shared
+`ix-board coordinator check --program <program> --json --timeout 30s`.
+Its persisted suppression state governs repeated coordinator reminders and
+unchanged source-defect or no-work re-notifications. Keep suppressed conditions
+visible in each pass; record their evidence, owner and outstanding resolution.
+Deliver each distinct committed fleet action or ladder rung once. Guard
+suppression never consumes those actions or suppresses their initial delivery.
+Only the minder's named tick procedure commits `fleet tick`; the Stop adapter
+does not run it.
+
+`UNKNOWN` evidence does not establish an idle lane, a healthy fleet or exhausted
+work. `NO_READY_WORK` requires a complete current scoped query with blockers and
+ownership considered, and retains the same-pass inventory evidence. Route the
+planning request once, preserve its disposition, keep scheduled checks active,
+and resume assignment when fresh scoped evidence supplies work. An unavailable
+source cannot clear a condition. Enqueue, delivery, acknowledgement and the
+coordinator's own statement do not confirm recovery; fresh lane focus or the
+named disposition evidence must verify it.
+
 ## Query sources and producers
 
 A query reference is `<source>.<name>`, an evaluator query that
@@ -148,10 +167,10 @@ that reads it names its producer here:
 | ID | Rule | Objective | Class | Source |
 |---|---|---|---|---|
 | MIND-R01 | The minder SHALL execute each `investigate_lane` action by inspecting the lane's pane first, recording the observation and never pushing work to that lane. When the lane class is BLOCKED, the action is addressed to its lead. | MIND-O02 | unknown-not-pushed | UNKNOWN must be investigated, ix-board FR-038 v2, 2026-11-30 |
-| MIND-R02 | A failed or timed-out probe of a host or source SHALL be routed to its owner as a defect in the tick it appears. | MIND-O02 | failed-probe-as-healthy | Host probe read "unreachable" 129 times, 2026-11-23/24 |
+| MIND-R02 | A failed or timed-out probe of a host or source SHALL be routed to its owner as a defect when first observed, retained in each tick while unresolved, and re-notified only when the shared coordinator suppression state permits it. | MIND-O02 | failed-probe-as-healthy | Host probe read "unreachable" 129 times, 2026-11-23/24 |
 | MIND-R03 | For a `push_next_ticket` action, the minder SHALL send the lane the next ticket already in its ix-relay FR-072 list as a relay order carrying that ticket as `--expect-ticket`, in the tick it is emitted, leaving the list unchanged. | MIND-O01 | parked-ready-work | Ready perf batch parked all night, 2026-11-23/24 |
 | MIND-R04 | The minder SHALL send each escalation rung `fleet tick` emits in the tick it is emitted. | MIND-O02 | escalation-muted | "Never repeat" muted escalation, team-minder skill |
-| MIND-R05 | The minder SHALL NOT suppress an emitted rung because an earlier message about the same condition was sent. | MIND-O02 | escalation-muted | "Never repeat" muted escalation, team-minder skill |
+| MIND-R05 | The minder SHALL deliver each distinct emitted fleet rung once, SHALL NOT suppress its initial delivery because an earlier rung about the same condition was sent, and SHALL honor persisted suppression for repeated coordinator reminders and unchanged source-defect or no-work re-notifications. | MIND-O02 | escalation-muted | "Never repeat" muted escalation, team-minder skill |
 | MIND-R06 | The minder loop SHALL be removed only on the owner's explicit instruction. | MIND-O02 | loop-removed | IXD's only minder cron deleted on an ambiguous message, 2026-11-23 |
 | MIND-R07 | Each minder tick SHALL start from a committed `ix-board fleet tick` run. | MIND-O02 | weak-evidence-as-work | Load average, pane titles and own controls counted as work, MONITORING-DESIGN |
 | MIND-R08 | The minder SHALL NOT run its own host or lane probes in place of `fleet tick` and `fleet status`. | MIND-O02 | weak-evidence-as-work | Blind ssh probes read as fine, MONITORING-DESIGN |
