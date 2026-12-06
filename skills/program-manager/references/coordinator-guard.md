@@ -31,6 +31,11 @@ timeout or a source failure is unavailable evidence.
 - `UNKNOWN`: name the missing source or configuration and its owner. Investigate
   the evidence gap; never claim a healthy fleet, idle lane or exhausted plan.
 
+Guard outcomes and scope or ownership conflicts take precedence over unconditional
+staffing or queue-fill instructions: `WAITING`, `UNKNOWN` and `NO_READY_WORK` do
+not justify an idle push or repeated task creation. Notification cooldown never
+consumes the initial delivery of a distinct committed fleet action or rung.
+
 The check updates its own observation history and cached result. It does not
 consume fleet actions or complete assignments. Only the minder runs the existing
 committing `fleet tick` procedure and delivers each distinct action or ladder
@@ -90,10 +95,11 @@ depleted reminder budget allow the turn to end and remain observable faults or
 suppressed conditions. Do not replace these safeguards with markdown exemptions.
 
 Use the program's configured check cadence, including a standing thirty-minute
-schedule. The guard establishes ten minutes of idle evidence from verified
-native closed-turn identity and time across longer configured check intervals.
-A changed turn, missing closure evidence, a clock reversal or active owned work
-prevents inheriting the prior idle measurement. The fifteen-minute condition
+schedule. Idle continuity requires verified native closed-turn evidence plus
+trustworthy current worker/build coverage and the latest known owned activity
+or completion. A parent turn's old closure alone cannot establish idle age.
+Recent owned completion, missing history, a changed turn, a clock reversal or
+active owned work prevents inheriting the prior idle measurement. The fifteen-minute condition
 cooldown and coordinator prompt budget remain independent of that cadence.
 Use the guard's recorded condition age; `state_age_secs` is relay-event age.
 Three unresolved reminders produce a persistent escalation and suppress further
