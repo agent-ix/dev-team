@@ -38,7 +38,7 @@ Detail is in [tick.md](references/tick.md).
 2. `ix-board fleet status --json` and `ix-board fleet tick --json` → incomplete run or defects: route each defect, make no health claim (tick.md §2; rule 1).
 3. Each row → run its class action before the next tick (tick.md §3; rule 1).
 4. `push_next_ticket` → send the lane the first ticket on its list; never wait for, confirm or re-send it (tick.md §4; rules 4, 5).
-5. Dialog or queued question → answer per a matching standing order, else escalate (tick.md §5; rule 7).
+5. BLOCKED(dialog) → answer per a matching standing order, else escalate; BLOCKED(question) → escalate to the lead (tick.md §5; rule 7).
 6. Open lane condition → send the ladder rung due this tick (tick.md §6; rule 6).
 7. Report, open tool failures first (rule 14).
 

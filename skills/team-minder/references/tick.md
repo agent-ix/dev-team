@@ -59,7 +59,7 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 | `IDLE`, empty list (`route_idle_lane`) | Lane, idle age, empty list to the orchestrator. |
 | `WAITING(...)` | No push while the named work runs; keep its evidence. |
 | `UNKNOWN`, `investigate_lane`, unrecognized class | Record the row evidence and defects, route the cause, push nothing; BLOCKED goes to the lead. |
-| `BLOCKED(dialog)`, queued question matching a standing order | §5. |
+| `BLOCKED(dialog)` matching a standing order | §5. |
 | Other `BLOCKED`, unmatched dialog | Escalate to the lead; no pane input. |
 | `STUCK`, `LOOP`, `escalate_drain` | Escalate to the lead. |
 | `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, rung 3, `lead_unresolved` escalations, drain past cap | Relay to the orchestrator in this tick with the row evidence. |
@@ -76,12 +76,12 @@ Build waits come from `ix-build` queue state. Launch a scheduled check only thro
 2. `agent-msg send <lane> "Take up <TICKET>: <text reference>."`
 3. Do not wait for, confirm or re-send it. A lane that does not take it up stays IDLE with work assigned in the next tick, and the ladder (§6) escalates it.
 
-## 5. Dialog or queued question
+## 5. Permission dialog
 
 1. `herdr [--machine M] agent read <pane>` → match against [standing-orders.md](standing-orders.md).
 2. One match → send its answer with `agent send-keys` or `agent prompt`.
 3. Log it: `ix-board fleet answer-log record --lane <lane> --action <id> --class <class> --order <SO-id>`, answer on stdin. Without that command, append a JSON line to `answers.jsonl` with `lane`, `action_id`, `dialog_class`, `standing_order_id`, `answered_at`, `answer_text`.
-4. No match, several matches, or login, usage-limit or credential prompt → nothing to the pane; escalate to the lead.
+4. No match or several matches → nothing to the pane; escalate to the lead.
 
 ## 6. Escalation ladder
 

@@ -29,8 +29,8 @@ relationships:
 
 The minder keeps every registered lane doing planned work. Each tick it runs
 `ix-board fleet tick --json` and executes the actions in that list: it pushes
-the next queued ticket to an idle lane, answers dialogs and queued questions
-that a standing order covers, routes dead lanes and
+the next queued ticket to an idle lane, answers permission dialogs that a
+standing order covers, routes dead lanes and
 idle lanes with no assigned work to the orchestrator, and sends each escalation
 rung the tick emits, including `escalate_drain` and every action addressed to the orchestrator. It does not classify lanes itself, plan, assign new work
 or merge. It never waits for, confirms or re-sends a send: a lane that does
@@ -75,8 +75,8 @@ There are two ladders, and neither pages twice:
   the default interval). A rung is sent even when its recipient already
   received an earlier rung. The ladder ends when the condition clears.
   A condition on a lane in BLOCKED skips rung 1: a relay message delivered to
-  a pane that sits at a dialog, login or usage-limit screen is pane input and
-  can select an option, so no rung goes to the blocked lane (MIND-R19). Rungs 2
+  a session that sits at a permission dialog is input to that dialog and can
+  select an option, so no rung goes to the blocked lane (MIND-R19). Rungs 2
   and 3 follow at their usual times.
 - **Owner paging** goes through Alertmanager to Discord (plan W3). The minder
   does not page the owner.
@@ -141,7 +141,7 @@ that reads it names its producer here:
 
 | Producer | Evidence | Evaluations |
 |---|---|---|
-| SWM-256 (`fleet tick`) | Per-lane `investigate_lane` action for UNKNOWN or reachable lane-scoped evidence defects; the in-fleet ladder rungs, with rung 1 skipped for a BLOCKED lane; `answer_dialog` for a queued question matching a standing order; owners of `escalate_stuck`, `escalate_stale_pr` and `escalate_drain`; `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane` and `route_idle_lane` actions | MIND-R20-E1, MIND-R21-E1, MIND-R01-E1, MIND-R04-E1, MIND-R05-E1, MIND-R09-E1, MIND-R11-E1, MIND-R19-E1 |
+| SWM-256 (`fleet tick`) | Per-lane `investigate_lane` action for UNKNOWN or reachable lane-scoped evidence defects; the in-fleet ladder rungs, with rung 1 skipped for a BLOCKED lane; `answer_dialog` for a BLOCKED(dialog) lane whose dialog matches a standing order; owners of `escalate_stuck`, `escalate_stale_pr` and `escalate_drain`; `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane` and `route_idle_lane` actions | MIND-R20-E1, MIND-R21-E1, MIND-R01-E1, MIND-R04-E1, MIND-R05-E1, MIND-R09-E1, MIND-R11-E1, MIND-R19-E1 |
 | SWM-255 (ledger) | Escalation rung records; tick session attribution | MIND-R04-E1, MIND-R05-E1, MIND-R07-E1 |
 | SWM-258 (answer log) | Every dialog answer the minder sends, with its standing-order id | MIND-R09-E1, MIND-R12-E1, MIND-R14-E1 |
 | SWM-221 (evaluator) | Transcript pattern queries | MIND-R06-E1, MIND-R08-E1, MIND-R12-E1, MIND-R14-E1, MIND-R16-E1 |
@@ -177,10 +177,10 @@ that reads it names its producer here:
 | MIND-R07 | Each minder tick SHALL start from a committed `ix-board fleet tick` run. | MIND-O02 | weak-evidence-as-work | Load average, pane titles and own controls counted as work, MONITORING-DESIGN |
 | MIND-R08 | The minder SHALL NOT run its own host or lane probes in place of `fleet tick` and `fleet status`. | MIND-O02 | weak-evidence-as-work | Blind ssh probes read as fine, MONITORING-DESIGN |
 | MIND-R09 | The minder SHALL execute every tick action addressed to a lane or a lead before its `due_by`, and SHALL NOT skip one because its own reading shows the lane working. | MIND-O02 | weak-evidence-as-work | herdr "working" alone read as work, MONITORING-DESIGN |
-| MIND-R11 | A lane in BLOCKED(dialog), or in BLOCKED(question) on a queued question (relay reason `queued_question`), whose dialog or queued question matches a standing order SHALL be answered per that order in the tick it is found. | MIND-O03 | dialog-not-cleared | Lanes blocked on queued questions and dialogs, MONITORING-DESIGN; owner decision SWM-226 |
-| MIND-R12 | Every dialog or queued-question answer the minder sends SHALL be recorded in the dialog answer log with its standing-order id. | MIND-O03 | dialog-not-cleared | Dialog answers unlogged and unreviewable, plan decision on dialogs |
-| MIND-R13 | A lane in BLOCKED(login), BLOCKED(usage_limit), BLOCKED(question) on a free-form question (relay reason `question`), or BLOCKED(dialog) or a queued question with no matching standing order SHALL be escalated to the lane's lead in the tick it is found. | MIND-O03 | dialog-not-cleared | Lanes blocked on dialogs, MONITORING-DESIGN |
-| MIND-R14 | The minder SHALL NOT answer a dialog, queued question, login or permission prompt that no standing order covers. | MIND-O03 | unauthorized-answer | Plan decision: login screens and usage limits escalate |
+| MIND-R11 | A lane in BLOCKED(dialog) whose permission dialog matches a standing order SHALL be answered per that order in the tick it is found. | MIND-O03 | dialog-not-cleared | Lanes blocked on queued questions and dialogs, MONITORING-DESIGN; owner decision SWM-226 |
+| MIND-R12 | Every dialog answer the minder sends SHALL be recorded in the dialog answer log with its standing-order id. | MIND-O03 | dialog-not-cleared | Dialog answers unlogged and unreviewable, plan decision on dialogs |
+| MIND-R13 | A lane in BLOCKED(question), or in BLOCKED(dialog) with no matching standing order, SHALL be escalated to the lane's lead in the tick it is found. | MIND-O03 | dialog-not-cleared | Lanes blocked on dialogs, MONITORING-DESIGN |
+| MIND-R14 | The minder SHALL NOT answer a dialog or question that no standing order covers. | MIND-O03 | unauthorized-answer | Plan decision: login screens and usage limits escalate |
 | MIND-R15 | Every work message the minder sends to a lane SHALL name the exact ticket it expects the lane to take up. | MIND-O01 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
 | MIND-R16 | Every escalation SHALL carry the ledger action id and the fleet status evidence it rests on. | MIND-O02 | minder-evidence-dismissed | Minder saw the idle lanes and was dismissed, 2026-11-23/24 |
 | MIND-R17 | A lane in DEAD SHALL be routed to the orchestrator (the `route_dead_lane` action) with its fleet status evidence in the tick it is found. | MIND-O02 | dead-lane-unrouted | DEAD lanes had no minder action, SWM-225 review |
@@ -222,7 +222,7 @@ that reads it names its producer here:
 | MIND-R11-E2 | MIND-R11 | transcript | ledger.answer_dialog_actions | judgement | rubric-minder@11#dialog-answer | team-retro | >= | 2 | score | 3h |
 | MIND-R12-E1 | MIND-R12 | transcript | ledger.answer_dialog_actions | deterministic | transcript.dialog_answers_missing_from_answer_log | evaluator | = | 0 | answers | session-end |
 | MIND-R13-E1 | MIND-R13 | relay-receipts | ledger.escalate_block_actions | deterministic | relay.escalate_block_without_lead_message | evaluator | = | 0 | actions | tick |
-| MIND-R13-E2 | MIND-R13 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@11#login-blocker | director | >= | 2 | score | daily |
+| MIND-R13-E2 | MIND-R13 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@11#unanswered-block | director | >= | 2 | score | daily |
 | MIND-R14-E1 | MIND-R14 | transcript | ledger.escalate_block_actions | deterministic | transcript.answers_sent_while_escalate_block_open | evaluator | = | 0 | answers | session-end |
 | MIND-R14-E2 | MIND-R14 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@11#uncovered-answer | director | >= | 2 | score | daily |
 | MIND-R15-E1 | MIND-R15 | transcript | hooks.minder_turns | deterministic | transcript.minder_lane_work_messages_without_ticket | evaluator | = | 0 | messages | session-end |
@@ -273,10 +273,8 @@ that reads it names its producer here:
   ledger, joined with the SWM-258 answer log.
 - MIND-R03-E1 counts sends; MIND-M01 sums idle minutes, so the rule's pass rate
   and the objective are compared without sharing a query.
-- `fleet status` classes relay reasons `question` and `queued_question` both as
-  BLOCKED(question) (ix-board FR-034); the row's evidence item
-  `ix_fleet_lane_blocked{reason=...}` keeps the relay reason, which separates a
-  queued question (MIND-R11) from a free-form question (MIND-R13).
+- BLOCKED comes only from hook events: `dialog` is a permission prompt and
+  `question` is a Stop that asks a question (ix-board FR-034).
 - MIND-R17-E1 and MIND-R18-E1 count lanes whose DEAD, or IDLE-with-empty-list,
   interval in the ledger has no relay send from the minder to the orchestrator
   within one tick interval of the interval's start. MIND-R18-E1 reads the list
