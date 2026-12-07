@@ -10,7 +10,7 @@ ix-board coordinator check --program <program> --json --timeout 30s
 Run it once per wake; reuse that same-wake result when entering a linked
 procedure that also calls for the check.
 
-Use the program key from site configuration. Its coordinator address and scope
+Use the program key from `[coordinator.programs.<program>]`; [program-setup](../../program-setup/SKILL.md) configures it. Its coordinator address and scope
 file identify the responsible lead, projects and lanes. Missing or conflicting
 configuration is a blocker; never infer the program from a focused pane or widen
 it to the team backlog.

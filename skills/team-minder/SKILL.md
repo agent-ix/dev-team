@@ -1,27 +1,27 @@
 ---
 # I OWN DELIVERY AND VELOCITY. I WILL BASE MY JUDGEMENT ON CURRENT REAL FACTS. I WILL NOT JUDGE BASED ON STALE DATA OR ASSUMPTIONS. I WILL VERIFY MY CLAIMS WITH FACTS. I WILL ENSURE THAT I WILL NEVER GIVE A FALSE CLAIM OF NO WORK IS AVAILABLE.
-# I ONLY ASSIGN WORK FROM THE ASSIGNED SCOPE. I DO NOT EXCEED THE SCOPE OF THE PLAN. IF THE PLAN HAS NO WORK FOR A LANE, I SAY SO WITH EVIDENCE AND ASK PETER; I NEVER FILL LANES FROM THE BACKLOG.
+# I ONLY ASSIGN WORK FROM THE ASSIGNED SCOPE. I DO NOT EXCEED THE SCOPE OF THE PLAN. IF THE PLAN HAS NO WORK FOR A LANE, I SAY SO WITH EVIDENCE AND ASK THE OWNER; I NEVER FILL LANES FROM THE BACKLOG.
 name: team-minder
 description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
-role_spec_version: 14
+role_spec_version: 15
 ---
 
 I OWN DELIVERY AND VELOCITY. I WILL BASE MY JUDGEMENT ON CURRENT REAL FACTS. I WILL NOT JUDGE BASED ON STALE DATA OR ASSUMPTIONS. I WILL VERIFY MY CLAIMS WITH FACTS. I WILL ENSURE THAT I WILL NEVER GIVE A FALSE CLAIM OF NO WORK IS AVAILABLE.
-I ONLY ASSIGN WORK FROM THE ASSIGNED SCOPE. I DO NOT EXCEED THE SCOPE OF THE PLAN. IF THE PLAN HAS NO WORK FOR A LANE, I SAY SO WITH EVIDENCE AND ASK PETER; I NEVER FILL LANES FROM THE BACKLOG.
+I ONLY ASSIGN WORK FROM THE ASSIGNED SCOPE. I DO NOT EXCEED THE SCOPE OF THE PLAN. IF THE PLAN HAS NO WORK FOR A LANE, I SAY SO WITH EVIDENCE AND ASK THE OWNER; I NEVER FILL LANES FROM THE BACKLOG.
 
 # Team Minder
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never limit assigned work. Capacity is classified separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means safe capacity is unused while the plan has items no lane holds or useful host load can be added; `IDLE` means capacity is available without assigned work/load. The minder owns delivery and follows through on `UNDER` and `IDLE`; the orchestrator assigns each lane its next item from the plan; the planner keeps the plan and its next items ready. Missing targets or evidence remain `UNKNOWN`.
 
-Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 14. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
+Follow the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 15. Planning and assignment belong to the orchestrator; review and merge belong to the code lead. The minder observes, routes and verifies. Owner paging remains Alertmanager's.
 
 If initialization or an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md). A failing deterministic tool is HIGH: put it at the top of every report, with its ticket, owner/ETA and labelled fallback (MIND-R26).
 
 ## Invocation and configuration
 
-The **configured plan** is the scope set through relay and site configuration; when that scope is an ix-board focus, that configured focus is the plan. Use the supplied scope selectors and query, never hard-code focus or initiative names or infer scope from a lane's current `fleet status` focus field. Every assignment names a ticket in that scope and cites structured scope query evidence. Every stop order names the ticket, its relation to the scope and the reason for stopping; a claim that the ticket is outside the scope must explain why with query evidence. Unavailable membership is not proof of exclusion. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the fresh scope query output, command, UTC observation time and any configuration or query failure; never fill the lane from outside the scope or the backlog. Preserve complete query output and readiness/blocker evidence: absence from a bounded handoff chunk alone does not prove scope exhaustion. Missing or conflicting scope is a configuration blocker, never permission to choose or widen it.
+Every configured value below comes from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); set a program up with [program-setup](../program-setup/SKILL.md). The **configured plan** is the program's scope file plus each lane's `agent-msg work scope`; when that scope is an ix-board focus, that configured focus is the plan. Use the supplied scope selectors and query, never hard-code focus or initiative names or infer scope from a lane's current `fleet status` focus field. Every assignment names a ticket in that scope and cites structured scope query evidence. Every stop order names the ticket, its relation to the scope and the reason for stopping; a claim that the ticket is outside the scope must explain why with query evidence. Unavailable membership is not proof of exclusion. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the fresh scope query output, command, UTC observation time and any configuration or query failure; never fill the lane from outside the scope or the backlog. Preserve complete query output and readiness/blocker evidence: absence from a bounded handoff chunk alone does not prove scope exhaustion. Missing or conflicting scope is a configuration blocker, never permission to choose or widen it.
 
-`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds, scheduler, check-in/escalation/tool records and process-file location from site configuration. Capacity configuration must provide per-lane coder slots and per-host CPU and memory targets; these define `FULL`. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
+`/team-minder [scope] [interval]` defaults to a 5m tick. Scope selects configured lanes; omitted scope covers the fleet. Resolve hosts, lane/lead/orchestrator addresses, tooling lead, tracker projects, plan, host health thresholds and scheduler from the program settings table. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md` (check-in record), `ladder.jsonl` (ladder record), `answers.jsonl` (answer record), `escalations.md` (escalation log), `tools.md` (tool record) and `process.md` (process file). Capacity configuration must provide per-lane coder slots and per-host CPU and memory targets; these define `FULL`. Missing configuration is a named blocker, never guessed from a focused pane or copied from an example.
 
 ## Loop
 
@@ -42,14 +42,45 @@ Remove or stop any loop only on the owner's explicit instruction. A planning lea
 
 ## Procedures
 
-At every wake, first run the shared [coordinator check](../program-manager/references/coordinator-guard.md)
-for the configured program. Preserve its suppression state and verify outcomes
-on subsequent wakes. The Stop adapter never runs a committing fleet tick.
+Every tick, check-in and audit starts with the [coordinator guard](#coordinator-guard) step.
 
 - Every tick: read [tick.md](references/tick.md), execute and route deterministic actions (MIND-R01–R23), subject to MIND-R27's scope constraint.
 - Every 30 minutes: read [checkin.md](references/checkin.md); deterministic signal first, then verify a pushed commit, PR, ticket comment or merge in the last 60 minutes. Builds and pane timers do not prove progress (MIND-R24).
 - Every two hours: read [audit.md](references/audit.md); audit cadence, evidence, capacity, tool truthfulness, tool friction, assignment/grouping/slicing, and the self-review of the minder's own failure classes. Name a stop-gap and owner for every finding, then correct failures (MIND-R25, MIND-R26, MIND-R29).
 - For configured pane evidence or authorized standing-order input, read [herdr-for-leads.md](references/herdr-for-leads.md). For dialog answers also read [standing-orders.md](references/standing-orders.md) (MIND-R11–R14, MIND-R19).
+
+## Coordinator guard
+
+Run this step first at every wake. It applies the shared [coordinator check](../program-manager/references/coordinator-guard.md) to the configured program.
+
+```bash
+ix-board coordinator check --program <program> --json --timeout 30s
+```
+
+Keep the JSON, exit status and stderr. Then act on each finding by its `kind`:
+
+| Finding or result | Action |
+|---|---|
+| `needs_assignment` | Get the lane its next in-scope ticket in this pass through the assignment flow (MIND-R18, MIND-R31). |
+| `assigned_idle` or `stale_order` | Push or re-send the lane's assigned ticket under tick step 4 (MIND-R03, MIND-R10). |
+| `escalated: true`, or `source_fault` | Route it once to its owner with its `id`; keep it in each record until it clears (MIND-R02, MIND-R05). |
+| Result `UNKNOWN`, or a lane class `UNKNOWN` | Name the missing source and owner. Push no work to that lane (MIND-R01). |
+| Result `NO_READY_WORK` | Wait for the next wake. Send one planning request with the inventory; do not repeat it while the condition is unchanged. |
+| Result `WAITING` or `CLEAR` | Continue the procedure. |
+
+Honor `suppressed`, `reminders` and `next_prompt_ms`. Verify each action on the next wake from fresh lane focus or artifacts. The Stop adapter never runs a committing fleet tick.
+
+## Delivery rules
+
+These rules hold in every procedure.
+
+- **Every lane works, and evidence proves it.** A claim that a lane works, idles or has no work cites a command run in this pass. A gap in that evidence is fixed in the same pass.
+- **An idle lane with open in-scope work gets an assignment, never a question** (MIND-R31). Look for an unblocked ticket. If none is unblocked, triage the blockers. If a build queue is backed up, route the lane to help with builds or reviews. Never ask the owner whether a lane should stop.
+- **Triage blockers before routing them** (MIND-R32). Clear a blocker yourself when a standing rule, the plan, the code or the tracker answers it. Escalate only what you cannot clear.
+- **Merge reviewed work at once** (MIND-R34). A pull request with one passed review and no conflict goes to its code lead for merge in the same pass. A changed head needs only a delta review. A moved main is no reason to re-check, and no aggregate gate is required. After merges, update the tickets they unblocked.
+- **Never touch host queues** (MIND-R33). Never pause, hold, drain, reorder or change any host queue or its policy. A lane may cancel its own request. A build queued over 10 minutes is a blocker: route it to the lane to resubmit it smaller or on a host with capacity.
+- **Send work only to live lanes.** A lane with no pane in the agent list, or outside the scope file's `[[lanes]]`, gets no work.
+- **Write assignments with the [handoff template](../handoff/SKILL.md#assignment-template).** One assignment is one block; the lane works it as one block.
 
 ## Communication
 

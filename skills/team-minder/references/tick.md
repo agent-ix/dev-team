@@ -1,11 +1,10 @@
 # Five-minute tick (MIND-R01–R23)
 
-First run the shared [coordinator check](../../program-manager/references/coordinator-guard.md)
-for the configured program. Keep its conditions and suppression state with this
-tick's evidence. Continue this committing tick procedure; the Stop adapter does
-not run it.
+First run the [coordinator guard](../SKILL.md#coordinator-guard) step. Keep its
+findings and suppression state with this tick's evidence. Continue this
+committing tick procedure; the Stop adapter does not run it.
 
-The configured plan is the scope set through relay and site configuration, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
+The configured plan is the scope file and the lanes' `agent-msg work scope` (see the [program settings table](../../program-setup/SKILL.md#where-each-setting-lives)), including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
 
 Check every assignment in this pass before sending or routing it: it must name a ticket in that scope and cite fresh structured scope query evidence. A stop order names the ticket, its relation to the scope and the reason for stopping; an outside-scope claim explains why with query evidence. Unavailable membership is not proof of exclusion. An assignment without its in-scope source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, scope query output, command, UTC observation time and any finding in the tick log. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the query output, any configuration/query failure and a fresh same-pass inventory of open tickets by state, blocker relations, open PRs and lane panes; never fill the lane from outside the scope. Capacity and queue targets apply within the assigned scope.
 
@@ -50,8 +49,8 @@ in every tick record, and honor shared suppression before re-notifying:
 
 | Gap | Rule not yet met | Producer |
 |---|---|---|
-| Ladder state in `<ladder-record>`, not the ledger | MIND-R04, MIND-R05 | SWM-255 |
-| Dialog answers in `<answer-record>`, not the answer log | MIND-R12 | SWM-258 |
+| Ladder state in `~/.local/state/dev-team/<program>/ladder.jsonl`, not the ledger | MIND-R04, MIND-R05 | SWM-255 |
+| Dialog answers in `~/.local/state/dev-team/<program>/answers.jsonl`, not the answer log | MIND-R12 | SWM-258 |
 | Escalations carry a condition key, not a ledger action id | MIND-R16 | SWM-255 |
 | Lead waits and PR tripwires are read from `fleet status` and `gh`, not emitted by `fleet tick` | MIND-R22, MIND-R23 | none yet (file a ticket with the first routed instance) |
 
@@ -67,7 +66,10 @@ use the PATH `cargo` shim or
 `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
 Admission charges each lease cap against the sum of active lease caps and the
 configured memory budget in `lease_accounted` mode. Do not launch a competing
-Cargo command through a project wrapper.
+Cargo command through a project wrapper. Never pause, hold, drain, reorder or
+change a host queue or its policy. A build queued over 10 minutes is a blocker.
+Route it in this tick to its lane (MIND-R33). The lane resubmits it smaller
+(fewer units, less memory or another class) or on a host with capacity.
 
 The status classes are `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE` and `UNKNOWN(reason|contradiction)`. `stale_order` and `unreported_branch` are separate flags; neither changes the class.
 
@@ -107,12 +109,12 @@ A row with an unrecognized class is undetermined: inspect the pane first and do 
 
 1. Read the lane's dialog or queued question with `herdr [--machine M] agent read <pane>` and match it against [standing-orders.md](standing-orders.md). Reading it to match an order is not a liveness probe (MIND-R08).
 2. Exactly one order matches: send its answer with `herdr [--machine M] agent send-keys` or `agent prompt` as the order states (MIND-R11).
-3. Record the answer in the same tick (MIND-R12): `ix-board fleet answer-log record --lane <lane> --action <id> --class <class> --order <SO-id>` with the answer on stdin. Until that command is installed (SWM-258), append one JSON line to `<answer-record>` with `lane`, `action_id`, `dialog_class`, `standing_order_id`, `answered_at` and `answer_text` (the order's configured answer only).
+3. Record the answer in the same tick (MIND-R12): `ix-board fleet answer-log record --lane <lane> --action <id> --class <class> --order <SO-id>` with the answer on stdin. Until that command is installed (SWM-258), append one JSON line to `~/.local/state/dev-team/<program>/answers.jsonl` with `lane`, `action_id`, `dialog_class`, `standing_order_id`, `answered_at` and `answer_text` (the order's configured answer only).
 4. No order matches, more than one matches, or the screen is a login, usage-limit or credential prompt: send nothing to the pane and escalate to the lead (MIND-R13, MIND-R14).
 
 ### 6. Escalation ladder
 
-Only a lane condition from steps 2 to 5 starts a ladder, in the tick it is first found. A condition with no lane (a source or host defect, `empty_fleet`, `interim_mode`) is routed by step 2 every tick it persists and climbs no ladder (MIND-R02). Key a lane condition by lane, class and ticket, and keep its start time in `<ladder-record>` until the SWM-255 ledger holds the action id and rungs (an `interim_mode` gap, step 2).
+Only a lane condition from steps 2 to 5 starts a ladder, in the tick it is first found. A condition with no lane (a source or host defect, `empty_fleet`, `interim_mode`) is routed by step 2 every tick it persists and climbs no ladder (MIND-R02). Key a lane condition by lane, class and ticket, and keep its start time in `~/.local/state/dev-team/<program>/ladder.jsonl` until the SWM-255 ledger holds the action id and rungs (an `interim_mode` gap, step 2).
 
 | Rung | When | Recipient |
 |---|---|---|

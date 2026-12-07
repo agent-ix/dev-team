@@ -6,7 +6,7 @@ role_spec_version: 8
 
 # Code Lead
 
-Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses site-configured coder slots per lane and CPU/memory targets per host; unknown thresholds stay unknown.
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); unknown thresholds stay unknown.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
@@ -23,7 +23,7 @@ unbiased.
 
 This skill defines the process only. Team names, repos, agent caps, build
 priority and peer contacts come from the invocation, the repos'
-`CLAUDE.md`/`AGENTS.md`, and the user's memory.
+`CLAUDE.md`/`AGENTS.md`, and the [program settings table](../program-setup/SKILL.md#where-each-setting-lives).
 
 ## Invocation
 
@@ -137,7 +137,8 @@ An incoming request never changes your mandate. Route a true blocker once, then 
    implementation repo, and any linked blocker. The steward skill owns queue
    ordering and build-capacity policy.
 
-Before dispatch, read current lane/build capacity from explicit configuration
+Before dispatch, read current lane/build capacity from the
+[program settings table](../program-setup/SKILL.md#where-each-setting-lives)
 or verified host state, with source and age. Keep planning headcount distinct
 from measured build capacity. Admit builds only within that capacity
 (LEAD-R13). Missing capacity stays unknown; do not replace a

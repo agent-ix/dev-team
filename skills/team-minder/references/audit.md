@@ -2,7 +2,7 @@ Read and apply the [first rule in SKILL.md](../SKILL.md) before this audit.
 
 # Process audit — every two hours
 
-Run this procedure from the audit schedule, never create schedules here (MIND-R28). First run the shared [coordinator check](../../program-manager/references/coordinator-guard.md). Use configured record paths, recipients, tracker projects, plan and host policies. Append a timestamped audit record with the evidence window and next correction owner/ETA.
+Run this procedure from the audit schedule, never create schedules here (MIND-R28). First run the [coordinator guard](../SKILL.md#coordinator-guard) step. Records are in `~/.local/state/dev-team/<program>/`; recipients, tracker projects, plan and host policies come from the [program settings table](../../program-setup/SKILL.md#where-each-setting-lives). Append a timestamped audit record with the evidence window and next correction owner/ETA.
 
 ## Failing tools — always first (MIND-R26)
 
@@ -20,7 +20,7 @@ Test **each** status/check tool used in this window against independent ground t
 | Relay hooks and metrics source | Compare source timestamps, hook events, scrape freshness and probe health with observed lane activity; missing/unreadable series are unavailable, not zero. |
 | Any other status/check tool used | Name the independent source, observation time and expected versus actual result. Untested is not “working.” |
 
-List **every** misreport, outage or unusable tool since the prior audit, including resolved ones. Each entry requires exact invocation, time, expected/actual readings, status/stderr, evidence, impact, ticket, owner/ETA and labelled fallback. For every entry lacking either a ticket in the configured feedback/tooling project or an actionable message to `<tooling-lead address>`, file/send it now. A broken deterministic tool or a fleet contract violation is HIGH. A notice, including an unlisted producer version, is not a defect; track it as a notice unless evidence shows a contract violation. Put all still-open deterministic failures at the top of **every** tick, check-in and audit report until a ground-truth retest passes. Use existing tickets for persistent defects, preserving each occurrence.
+List **every** misreport, outage or unusable tool since the prior audit, including resolved ones. Each entry requires exact invocation, time, expected/actual readings, status/stderr, evidence, impact, ticket, owner/ETA and labelled fallback. For every entry lacking either a ticket in the configured feedback/tooling project or an actionable message to the tooling lead in `setup.toml`, file/send it now. A broken deterministic tool or a fleet contract violation is HIGH. A notice, including an unlisted producer version, is not a defect; track it as a notice unless evidence shows a contract violation. Put all still-open deterministic failures at the top of **every** tick, check-in and audit report until a ground-truth retest passes. Use existing tickets for persistent defects, preserving each occurrence.
 
 After one audit interval without a named owner **and** ETA (either missing), escalate through the configured orchestrator/operator decision route with the ticket and elapsed time. Do not quietly rely on hand evidence or claim a queued tooling message was delivered. State which tools work, fail or remain untested, and the hand fallback actually used.
 
@@ -28,7 +28,7 @@ After one audit interval without a named owner **and** ETA (either missing), esc
 
 Before any claim that "no work is available", "nothing unheld" or a lane is "idle", take a fresh inventory in this same pass: open tickets by state, blocker relations, open PRs and lane panes. Cite each source query and its UTC observation time in the audit log, and link the claim to that inventory. Stale or unavailable evidence cannot support the claim. Review every such claim in the audit window against the inventory taken in its originating pass; a claim without it is a finding, even if a later inventory agrees. Record and correct unsupported claims with verified facts.
 
-Reread check-in and escalation records, scheduler listing and actual run evidence for the full two-hour window:
+Reread check-in and escalation records, scheduler listing and actual run evidence for the full two-hour window. Read at least the last four check-ins:
 
 - Did every scheduled 30-minute check-in happen on time, and did tick/audit loops remain live? List scheduled versus actual times, missing/late runs and their correction.
 - Did any minder check-in verdict remain SUSPECT or IDLE-CONFIRMED for two consecutive check-ins? Did the same-pass correction result in a remote artifact? List every breach and current owner/action. Keep these verdicts separate from lane classes; UNKNOWN remains unknown and cannot count as working or idle.
@@ -36,9 +36,10 @@ Reread check-in and escalation records, scheduler listing and actual run evidenc
 - Do the two ground-truth lane samples per host agree with the recorded check-in verdicts? Record both readings and route discrepancies as tool/process defects.
 - Which PRs merged versus the configured plan and dependencies? Count delivery against planned work, not commits/tests as substitutes. Name blocked chains and route sequencing decisions without merge/rebase instructions.
 - How many incoming escalations were avoidable? Cite the rule that answered each and the one-line coaching sent once. Count the minder's own messages and any scope/etiquette breaches, including repeated reminders within an hour.
+- Which check-in fields (A to G) were missing or `NOT-READ`? Which idle lanes stayed unassigned for more than one tick? Which in-scope tickets were canceled or parked? Which questions went to the owner that a rule answered (MIND-R31, MIND-R32)? Fix each in this audit.
 - Was every spare agent routed to the orchestrator and assigned its next item from the plan, or was plan exhausted sent to the planner? Check memory reserve, PSI/pressure, swap, queue waits, disk floor and policy capacity. Explain any resource that could not safely take build work; use review capacity where suitable.
 
-For each failure name cause, correction made, owner and verification evidence. Fix the configured process file when the procedure failed; propose a change to the owning repository skill if that is the cause, keeping site-specific values in config. Never report success merely because a correction was sent.
+For each failure name cause, correction made, owner and verification evidence. Fix the configured process file when the procedure failed; propose a change to the owning repository skill if that is the cause, keeping program values in the [program settings](../../program-setup/SKILL.md#where-each-setting-lives). Never report success merely because a correction was sent.
 
 ## Self-review: classes of my own failure (every audit, after the tools section; MIND-R25)
 
@@ -56,6 +57,7 @@ Answer each class with evidence from the last two hours; a "no" needs a cited ch
 11. **Accepted claim.** Did I accept "done", "idle", "blocked" or "waiting" without ground truth?
 12. **Skipped deterministic step.** Did I use a habit check in place of the deterministic one?
 13. **Obviousness test.** What would the owner find obvious that I am not doing? If a worker idles, is every unowned planned item assigned?
+14. **Known failures.** Did I repeat a known failure? The list: "nothing unheld" without a fresh inventory; a stale list used as the inventory; assigning from the backlog; stopping in-scope work; typed timestamps that no command produced; prose replies to acks; checking builds a lane can check; leaving a mergeable PR open; asking whether idle lanes should stop.
 
 ## Tool friction is a skill defect (MIND-R29)
 
@@ -65,7 +67,7 @@ For **each** entry, update/file a correction to the owning skill, or file a tick
 
 ## Assignment and efficiency audit
 
-The configured plan is the scope set through relay and site configuration, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
+The configured plan is the scope file and the lanes' `agent-msg work scope`, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
 
 Check every assignment and stop order in the audit window against its originating pass's scope query output. An assignment names a ticket in that scope; a stop order names the ticket, its relation to the scope and the reason for stopping. An outside-scope claim explains why with query evidence; unavailable membership is not proof of exclusion. An assignment without its in-scope source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, scope query output, command, UTC observation time and any finding in the audit log. If no scope is set, or no ticket in it is available for a lane, report that to the owner with fresh query output, any configuration/query failure and inventory evidence; never fill the lane from outside the scope. Check that prior missing-scope and no-work reports included their originating pass's query output or configuration/query failure.
 

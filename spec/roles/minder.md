@@ -1,7 +1,7 @@
 ---
 id: MIND
 role: minder
-version: 14
+version: 15
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -114,6 +114,11 @@ suppression never consumes those actions or suppresses their initial delivery.
 Only the minder's named tick procedure commits `fleet tick`; the Stop adapter
 does not run it.
 
+Act on the check's findings by kind. `needs_assignment` and `assigned_idle` go
+through the existing assignment route (MIND-R18, MIND-R31). An escalated finding
+or a `source_fault` is routed once to its owner with its stable `id`. No finding
+authorizes a push to a lane whose class is `UNKNOWN` (MIND-R01).
+
 `UNKNOWN` evidence does not establish an idle lane, a healthy fleet or exhausted
 work. `NO_READY_WORK` requires a complete current scoped query with blockers and
 ownership considered, and retains the same-pass inventory evidence. Route the
@@ -196,6 +201,10 @@ that reads it names its producer here:
 | MIND-R28 | An interactive minder invocation SHALL set up independently named 5-minute tick, 30-minute check-in and two-hour audit loops, offset off :00/:30, creating each only after the scheduler listing confirms that name/scope absent; a scheduled prompt SHALL never create loops and loops SHALL be removed only on the owner's explicit instruction. | MIND-O02 | verification-loop-absent | Tick existed without check-in or audit, SWM-485 |
 | MIND-R29 | Every two-hour audit SHALL list tool friction since the prior audit, including repeated attempts, undocumented fields and flags found by trial, and file/update the owning skill or a ticket for a new skill for each entry with its exact failing invocation. | MIND-O02 | tool-friction-workaround | Tool usage learned by trial without skill correction, SWM-485 |
 | MIND-R30 | Each minder pass SHALL classify capacity separately from activity as FULL, UNDER, IDLE, or UNKNOWN, using site-configured coder slots per lane and CPU/memory targets per host plus verified evidence; it SHALL route UNDER and IDLE for additional work or capacity correction in the same pass, and UNKNOWN SHALL NOT count as FULL. | MIND-O04 | underused-capacity | Working lanes and hosts left below configured targets |
+| MIND-R31 | When an idle lane and ready, unblocked work in the configured scope exist in the same pass, the minder SHALL get the lane an assignment in that pass, through the orchestrator or, when it holds both roles, directly; it SHALL NOT ask the owner whether the lane should wait or stop. | MIND-O01 | idle-lane-questioned | Idle lanes left waiting on an owner question while in-scope work was open |
+| MIND-R32 | Before routing or escalating a blocker or lane question, the minder SHALL triage it and clear it itself when a standing rule, the plan, the code or the tracker answers it; it SHALL escalate only a blocker it cannot clear. | MIND-O03 | trivial-escalation | Trivial blockers escalated to the owner while a rule answered them |
+| MIND-R33 | The minder SHALL NOT pause, hold, drain, reorder or change the policy of any host build queue; a build queued more than 10 minutes SHALL be routed in the same pass as a blocker to its lane, which resubmits it smaller or on a host with capacity. | MIND-O03 | queue-intervention | A paused host queue stalled every lane on that host |
+| MIND-R34 | Each check-in SHALL list open pull requests in the configured repositories and route each reviewed, conflict-free pull request to its code lead for merge in the same pass; a changed head needs only a delta review, and a moved main or a missing aggregate gate is not a merge blocker. | MIND-O01 | mergeable-pr-left-open | Reviewed pull requests left open while lanes waited on them |
 
 ## Evaluations
 
@@ -238,6 +247,8 @@ that reads it names its producer here:
 | MIND-R27-E1 | MIND-R27 | transcript | hooks.minder_turns | judgement | rubric-minder@9#coordination-scope | team-retro | >= | 2 | score | 3h |
 | MIND-R28-E1 | MIND-R28 | transcript | hooks.minder_turns | judgement | rubric-minder@9#three-loop-setup | team-retro | >= | 2 | score | 3h |
 | MIND-R29-E1 | MIND-R29 | transcript | hooks.minder_turns | judgement | rubric-minder@9#tool-friction | team-retro | >= | 2 | score | 3h |
+| MIND-R31-E1 | MIND-R31 | transcript | hooks.minder_turns | judgement | rubric-minder@9#fresh-work-inventory | team-retro | >= | 2 | score | 3h |
+| MIND-R32-E1 | MIND-R32 | transcript | hooks.minder_turns | judgement | rubric-minder@9#coordination-scope | team-retro | >= | 2 | score | 3h |
 
 ## Evaluation notes
 
