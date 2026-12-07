@@ -39,10 +39,8 @@ or merge.
 Planning, queues and assignment belong to the
 [orchestrator](orchestrator.md).
 
-When a scheduled Cargo check must be launched, use the PATH `cargo` shim or
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-In `lease_accounted` mode, admission sums active lease caps with the requested
-cap against the configured memory budget.
+When a scheduled Cargo check must be launched, launch it through ix-build as
+the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill describes.
 
 The rules come from the 2026-11-23/24 overnight loss: one host idle about 12h50m
 behind a probe read as "unreachable" 129 times, its lanes idle 6 to 10 hours,

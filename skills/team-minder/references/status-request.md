@@ -1,5 +1,7 @@
 # Answer a status-request
 
+This page is a relay procedure.
+
 Answering a `status-request` is an obligation of every relay lane, not a minder role rule. It answers a lead's request; the minder never starts one.
 
 1. Run `agent-msg status-replies <request-id>`. If this lane already has a reply, stop: the first reply wins and is never replaced.

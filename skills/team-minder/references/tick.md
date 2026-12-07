@@ -19,7 +19,7 @@ Honor `suppressed`, `reminders` and `next_prompt_ms`. Verify each action on the 
 
 ## 2. Fleet status and tick
 
-Run `timeout 120 ix-board fleet status --json` (`gtimeout` on macOS), then `ix-board fleet tick --json`. Keep exit status, stdout and stderr. Output fields are in the ix-board [CLI reference](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md).
+Run `timeout 120 ix-board fleet status --json` (`gtimeout` on macOS), then `ix-board fleet tick --json`. Keep exit status, stdout and stderr. Exit codes, defect kinds and fields are in the [`fleet status`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-status) and [`fleet tick`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-tick) references.
 
 | Result | Action |
 |---|---|
@@ -69,7 +69,7 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 | PR past a tripwire: over 2 review rounds, over 15 commits (not a Block), 3 hours still | PR, counts, last movement to its lead. |
 | `UNREACHABLE` | One message per host to the orchestrator, listing its lanes. |
 
-Build waits come from `ix-build` queue state. Launch a scheduled check only through the `cargo` shim or `ix-build run --class <class> -- cargo ...`. A build queued over 10 minutes: rule 10.
+Build waits come from `ix-build` queue state. Launch a scheduled check only through ix-build; the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill gives the commands. A build queued over 10 minutes: rule 10.
 
 ## 4. Push the next ticket
 

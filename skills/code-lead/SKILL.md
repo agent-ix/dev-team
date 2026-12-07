@@ -302,12 +302,10 @@ for example peak memory.
 On shared hosts run test binaries with `--test-threads=4` and cargo `-j 4`;
 heavy gates follow the host policy in the owner's instructions.
 
-Builds use the PATH `cargo` shim or `ix-build run --class
-<must-fix|point|block|periodic> -- cargo ...`. Choose the class from the work
-being admitted and the host policy. Memory admission charges each lease's cap
-against the sum of active lease caps and the configured memory budget.
-Do not route builds through project wrappers or pass numeric priorities when a
-named class is available.
+Builds run through ix-build; the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill gives the
+commands and classes. Choose the class from the work being admitted and the
+host policy. Do not route builds through project wrappers or pass numeric
+priorities when a named class is available.
 
 For a Block with a mechanical gap list, keep one branch, worktree and PR for
 the repo. Fan out disjoint file or row slices to coders in parallel, naming

@@ -1,6 +1,6 @@
 # Capacity discovery
 
-Each host's sustainable lane count is unknown until measured. Discovery ramps lanes only. Build slots are computed by the build scheduler from live headroom and read from `ix_build_slots_sustainable`; the orchestrator does not change them. Discovery state and the capacity history are produced by `ix-board fleet capacity` (SWM-216, SWM-252), which is not on main; until it is installed, state that no capacity record exists and start no run, because a run that cannot be recorded would breach ORCH-R19 (Interim mode). ORCH-R16 to ORCH-R24, ORCH-R28 and ORCH-R29 are `n.a.` meanwhile.
+Each host's sustainable lane count is unknown until measured. Discovery ramps lanes only. Build slots are computed by the build scheduler from live headroom and read from `ix_build_slots_sustainable`; the orchestrator does not change them. Discovery state and the capacity history are recorded with `ix-board fleet capacity`; its subcommands are in the [`fleet capacity` reference](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-capacity). While capacity history cannot record a run, state that no capacity record exists and start no run, because a run that cannot be recorded would breach ORCH-R19 (Interim mode). ORCH-R16 to ORCH-R24, ORCH-R28 and ORCH-R29 are `n.a.` meanwhile.
 
 ## Procedure, per host
 

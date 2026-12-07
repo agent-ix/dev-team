@@ -26,10 +26,7 @@ Read the program key, scope, lanes, addresses, capacity targets, host policy and
 | `team-minder:<scope>:checkin` | `8,38 * * * *` | Run /team-minder checkin for <scope>; read references/checkin.md; do not create loops. |
 | `team-minder:<scope>:audit` | `19 */2 * * *` | Run /team-minder audit for <scope>; read references/audit.md; do not create loops. |
 
-1. Scheduled prompt → run only its named procedure; create no loop, even when the listing is empty.
-2. List jobs (`CronList`) → for each name above that is missing, create it (`CronCreate`, name in the prompt). Keep existing ones. Keep phases off :00 and :30.
-3. List again → record ids, prompts and next runs. A wrong cadence → report it; do not delete the job (rule 13).
-4. No scheduler → run one tick, record the missing loops, ask once for a scheduler. No private background loop.
+Set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
 
 ### 2. Tick (every interval)
 

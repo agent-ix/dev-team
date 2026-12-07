@@ -121,7 +121,7 @@
     },
     {
       "name": "team-minder",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "files": [
         "SKILL.md",
         "references/tick.md",
@@ -129,7 +129,8 @@
         "references/audit.md",
         "references/herdr-for-leads.md",
         "references/standing-orders.md",
-        "references/status-request.md"
+        "references/status-request.md",
+        "references/loops.md"
       ]
     },
     {
@@ -143,7 +144,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "files": [
         "SKILL.md",
         "references/measures.md",
