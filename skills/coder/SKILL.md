@@ -59,12 +59,9 @@ An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most
 
 ## 2. Build
 
-Run Cargo through the PATH `cargo` shim. For an explicit class, invoke
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-Use the class selected for the work by the current host policy. In
-`lease_accounted` mode, admission charges the requested lease cap against the
-sum of active lease caps and the configured memory budget; do not use a
-project or per-ticket shell wrapper to admit a build.
+Run Cargo through ix-build as the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill describes, with the class the
+current host policy selects for the work. Do not use a project or per-ticket
+shell wrapper to admit a build.
 
 - Behaviour only, backed by tests for the ticket's acceptance criteria. No exhaustive suites beyond them.
 - Spec first, in the same branch: if no requirement owns the behavior, the first

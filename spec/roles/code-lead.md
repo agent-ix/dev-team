@@ -25,10 +25,7 @@ tickets in order, dispatches a [coder](coder.md) and one
 orchestrates and does not author code, specs or reviews. Planning and order
 belong to the [planner](planner.md).
 
-Builds use the PATH `cargo` shim or
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-In `lease_accounted` mode, each lease is charged against the memory budget
-alongside active lease caps and enforced at its own cap.
+Builds run through ix-build as the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill describes.
 
 Work comes in classes with default strategies: a Point (one defect or local
 change) and a Batch (like tickets on the same files) each get one pull request

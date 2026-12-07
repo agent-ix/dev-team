@@ -157,7 +157,7 @@ planner and host.
 | The plan: scope, order, priority, Blocks, lane map and chunks | that team's planner |
 | Lanes per host, and lane capacity discovery | orchestrator |
 | Build slots per host | build scheduler (ix-build, dev-team FR-009, FR-010) |
-| Build admission | PATH `cargo` shim or `ix-build run --class <must-fix|point|block|periodic> -- cargo ...`; default `lease_accounted` admission sums per-lease caps against the configured memory budget ([FR-005](../functional/FR-005-fair-build-scheduler.md)) |
+| Build admission | ix-build: the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill and the [fair build scheduler](../functional/FR-005-fair-build-scheduler.md) requirement |
 | Fleet probes and source defects (`fix_source`) | orchestrator, until routed by ticket to the owning repository |
 | Executing tick actions, dialog answers, in-fleet ladder sends | minder |
 | Paging the owner | Alertmanager (plan W3) |

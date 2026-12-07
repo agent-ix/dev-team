@@ -31,11 +31,7 @@ assigned ticket chain. The coder does not review its own work, run the aggregate
 gate or merge: the [reviewer](reviewer.md) reviews and the code lead verifies
 targeted checks and merges.
 
-Builds use the PATH `cargo` shim or
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-In `lease_accounted` mode, admission sums active lease caps with the requested
-cap against the configured memory budget, and enforces each running lease at
-its cap.
+Builds run through ix-build as the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill describes.
 
 Targets are initial values. The evaluator's role rows (dev-team FR-008) show
 whether a target is met and whether a rule moves its objective; the director

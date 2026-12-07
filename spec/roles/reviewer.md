@@ -24,11 +24,7 @@ outcome for every finding in later disposition passes. It reads the frozen diff
 and never changes the branch. It does not fix findings or merge: the
 [coder](coder.md) fixes and the [code lead](code-lead.md) dispatches and merges.
 
-Review checks use the PATH `cargo` shim or
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-In `lease_accounted` mode, admission sums active lease caps with the requested
-cap against the configured memory budget, and enforces each running lease at
-its cap.
+Review checks run through ix-build as the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill describes.
 
 Targets are initial values. The evaluator's role rows (dev-team FR-008) show
 whether a target is met and whether a rule moves its objective; the director
