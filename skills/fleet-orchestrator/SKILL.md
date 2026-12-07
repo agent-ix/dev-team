@@ -6,7 +6,7 @@ role_spec_version: 12
 
 # Fleet Orchestrator
 
-Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assignments. Classify `FULL`, `UNDER`, and `IDLE` from site-configured coder slots per lane and CPU/memory targets per host. In each cycle, supply `UNDER` and `IDLE` lanes with their next items from the plan (step 5), preserving ORCH-R03's minimum queue of two tickets per lane. The minder owns delivery; the orchestrator executes assignment actions and confirms outcomes.
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assignments. Classify `FULL`, `UNDER`, and `IDLE` from the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). In each cycle, supply `UNDER` and `IDLE` lanes with their next items from the plan (step 5), preserving ORCH-R03's minimum queue of two tickets per lane. The minder owns delivery; the orchestrator executes assignment actions and confirms outcomes.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 

@@ -6,7 +6,7 @@ role_spec_version: 6
 
 # Team Planner
 
-Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap work assigned. The minder owns delivery and follows through on `UNDER` and `IDLE` capacity; the planner publishes the plan and keeps each lane's next plan items ready, and resolves planning gaps. Determine `FULL` from site configuration (coder slots per lane, CPU and memory targets per host); missing values remain unknown.
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap work assigned. The minder owns delivery and follows through on `UNDER` and `IDLE` capacity; the planner publishes the plan and keeps each lane's next plan items ready, and resolves planning gaps. Determine `FULL` from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives) (coder slots per lane, CPU and memory targets per host); missing values remain unknown.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 

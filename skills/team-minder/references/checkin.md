@@ -1,61 +1,80 @@
-Read and apply the [first rule in SKILL.md](../SKILL.md) before this check-in.
+# Check-in
 
-# Verified check-in — every 30 minutes
+Steps match SKILL.md workflow step 3. Rules are numbered as in [SKILL.md](../SKILL.md#rules). A scheduled check-in creates no schedules.
 
-Run only this procedure from a scheduled check-in; never create schedules here (MIND-R28). Read site configuration for scope, recipients, host policy, plan and record locations. First run the shared [coordinator check](../../program-manager/references/coordinator-guard.md); preserve unresolved and suppressed conditions for outcome verification.
+## 1. Deterministic run
 
-## Evidence and verdict (MIND-R24)
+1. Run tick steps [1 and 2](tick.md#1-coordinator-check). Keep the time, command, exit, `complete`, lane count, classes, flags, defects and notices.
+2. Execute each committed tick action once through [tick.md](tick.md), and record its run and action id. Never run `fleet tick` only to look at it.
+3. A health claim needs `complete: true`, no defects and scoped rows. A missing command or partial run is a tool failure (rule 14).
 
-Before any claim that "no work is available", "nothing unheld" or a lane is "idle", take a fresh inventory in this same pass: open tickets by state, blocker relations, open PRs and lane panes. Cite each source query and its UTC observation time in the check-in log, and link the claim to that inventory. Stale or unavailable evidence cannot support the claim. Any claim without this same-pass inventory is a finding; record it and correct it with verified facts.
+## 2. Lane evidence and verdict
 
-1. Start with `ix-board fleet status --json` and `ix-board fleet tick --json`. Keep timestamp, command, exit status, `complete`, lane count, every lane class, `stale_order` flag, defect and notice. Execute and route every committed action from this run exactly once through [tick.md](tick.md) in this pass; record its run/action id and execution so another loop does not replay it. Never consume a tick merely to inspect it. Require `complete: true`, no defects and trustworthy scoped rows for health claims; exit 0 alone is insufficient. Notices do not make a run incomplete. For every `UNKNOWN` row, investigate the pane first and never push work. A missing command or incomplete run is a tool failure, not a healthy fleet.
-2. For every configured lane, read its own ticket and remote artifacts: pushed branch commit, PR activity, ticket comment or merge in the preceding 60 minutes. Record artifact id/URL, observed timestamp, ticket and what changed. A status echo, bot timestamp or unrelated comment does not establish progress. Verify claims such as “posted” by reading the destination. A local-only commit, build (queued, running or finished), WORKING timer or pane label is not an artifact. For a newly started lane record its start time; its check-in verdict remains SUSPECT until evidence exists, without sending a 60-minute stall message early.
-3. Use hand evidence only for incomplete/undetermined tools and the two-lane spot check per host: read pane tail and compare it to the last reading; inspect actual build requests and, when needed, the worktree/branch. A long unchanged tail or background-agent wait (over 45 minutes) needs investigation, not a WORKING verdict based on a timer. Keep hand evidence labelled as fallback. Report every disagreement with both readings under MIND-R26; a status contradiction is an ix-board project tool fault, not a lane fault. Do not silently replace the deterministic classification.
+1. Each lane → read its ticket and remote artifacts from the last 60 minutes: pushed commit, PR activity, ticket comment or merge. Record id or URL, time, ticket and change. Read the destination to verify "posted" claims.
+2. Not artifacts: a local commit, a build, a WORKING timer, a pane label, a status echo or a bot timestamp.
+3. Incomplete tool, or two lanes per host → read the pane tail against the last reading, the build requests, and the branch if needed. A tail unchanged for 45 minutes needs investigation. Label this fallback; report each disagreement as a tool fault (rule 14).
 
-The check-in verdicts below belong to this minder procedure. They are recorded separately from the lane class and never replace it. While a lane class is `UNKNOWN`, keep its check-in verdict `SUSPECT`; it can never be `VERIFIED-WORKING` or `IDLE-CONFIRMED`. Pane investigation does not by itself change the lane class.
-
-| Minder check-in verdict | Required evidence |
+| Verdict | Evidence |
 |---|---|
-| VERIFIED-WORKING | Deterministic signal supports current work (or explicitly labelled ground-truth fallback resolves an unavailable signal), and a relevant remote artifact exists within 60 minutes; no unresolved contradictory evidence. |
-| SUSPECT | Artifact absent/stale, incomplete or conflicting evidence, stuck tail or unexplained wait; builds alone never clear it. Keep unavailable evidence explicit. |
-| IDLE-CONFIRMED | Direct observation confirms an input-ready lane with no active/queued work and no recent relevant artifact. A tool's IDLE class alone is insufficient. |
+| VERIFIED-WORKING | Tool signal shows work, and a relevant artifact is under 60 minutes old. |
+| SUSPECT | Artifact missing or stale, evidence partial or conflicting, or class `UNKNOWN`. |
+| IDLE-CONFIRMED | Direct observation: input-ready, no work queued, no recent artifact. |
 
-Keep the deterministic class and minder check-in verdict as separate fields. For `UNKNOWN`, inspect the pane first and do not push work; while the class remains unknown, the check-in verdict remains SUSPECT. `UNREACHABLE` remains unreachable, never fabricated idle. A known `IDLE` class requires a closed session turn and known build and child-work facts. Notices are recorded but are not defects and do not by themselves make the status run incomplete.
+Record the verdict apart from the lane class. A new lane stays SUSPECT until its first artifact. `UNREACHABLE` is never idle; it stays unreachable.
 
-## Action and capacity
+## 3. Act
 
-The configured plan is the scope set through relay and site configuration, including the configured ix-board focus when that is the assigned scope; apply the [scope definition and query rules](../SKILL.md#invocation-and-configuration). Never hard-code focus or initiative names.
+| Finding | Action |
+|---|---|
+| SUSPECT or IDLE-CONFIRMED | Record the correction, recipient and expected evidence in this pass. |
+| No artifact for 60 minutes | One S5 line to the lane asking for the next push; BLOCKED → its lead. |
+| Evidence gap under 60 minutes | Route to the lead or orchestrator; do not nudge the lane. |
+| Same lane SUSPECT or IDLE-CONFIRMED in two check-ins | Escalate to the lead or orchestrator with both records and a named recovery owner. Follow it to a new artifact. |
+| Lane UNDER or IDLE, spare agent | Route to the orchestrator for its next plan item (rule 12). |
+| Host under-used | Route for capacity correction. |
 
-Check every assignment in this pass: it must name a ticket in that scope and cite fresh structured scope query evidence. A stop order names the ticket, its relation to the scope and the reason for stopping; an outside-scope claim explains why with query evidence. Unavailable membership is not proof of exclusion. An assignment without its in-scope source ticket, or an unsupported stop order, is a finding; backlog is never a source. Record the ticket, scope query output, command, UTC observation time and any finding in the check-in log. If no scope is set, or no ticket in it is available for a lane, report that to the owner with the query output, any configuration/query failure and fresh inventory evidence; never fill the lane from outside the scope.
+Pushes and new work follow rule 4.
 
-Record capacity verdict separately from activity: `FULL` means configured coder slots per lane are staffed and host CPU/memory targets are met; `UNDER` means capacity remains below target and useful work/load can be added; `IDLE` means capacity is available with no assigned work/load. Read targets from site configuration. A recent artifact proves activity, not `FULL`. In this pass, route each `UNDER`/`IDLE` lane to the orchestrator for its next item from the plan and each under-used host for capacity correction. Missing target or evidence is `UNKNOWN`.
+## 4. Hosts
 
+Read memory headroom against reserve, pressure, swap, queue wait and CPU load against policy. Read free disk against `disk_reserve_bytes` from `ix-build policy show`. Route overload or unreadable signals at once. Below the disk reserve, clean first under rule 11:
 
-In the same pass, investigate each SUSPECT/IDLE-CONFIRMED lane and record the concrete correction, recipient and expected evidence. A 60-minute no-artifact stall gets one line naming the stall and asking for the next push; if BLOCKED, route to its lead (MIND-R19, MIND-R27). Before 60 minutes, route the evidence gap to the lead/orchestrator; do not nudge the worker. Push only an already assigned ticket under the tick rules; new work and spare-agent assignments go through the orchestrator. Never design the fix or forward review findings.
+1. List `target/` directories untouched for more than 1 hour.
+2. Check each against live processes' cwd and command lines; skip any in use.
+3. Delete the rest. Never delete backups or source. Start no build.
+4. Log what was freed.
 
-Compare the prior check-in. A second consecutive SUSPECT/IDLE-CONFIRMED verdict (including switching between them) is a process failure: escalate to the configured lead/orchestrator in this pass with both records and a named recovery action/owner; do not leave it as another passive watch. Escalation is not proof that the lane recovered. Follow through to new artifact evidence.
+## 5. Gate and merges
 
-Read configured host-health signals: memory headroom against reserve, memory pressure/PSI where available, swap/compressor, queue wait, CPU load against policy and free disk against the configured floor. Route overload or unreadable health signals immediately. Use shared admission and cleanup tools only; never delete a live process's targets or source/backups, invent cleanup scripts or start competing builds. List spare agents: route each to the orchestrator for its next item from the plan. Respect program ownership and host build capacity (MIND-R25).
+List open PRs in the program repositories with last update and head change, the latest release tag and gate tickets. Read main's status from its CI or main-health record; never build main. Route each reviewed, conflict-free PR for merge (rule 9), and each ticket a merge unblocked for an update.
 
-## Records and report
+## 6. Record and report
 
-Append to the configured check-in record: scheduled/actual UTC time, deterministic run/result, lane/ticket/class/verdict, artifact reference/time, fallback or contradictory readings, prior verdict, action/recipient/outcome, host health, spare-agent disposition, merges versus plan, open tool tickets and outbound message count. Preserve unresolved corrections for the next check-in.
+Append to `checkins.md`. Fill every field from a command run now, or write `NOT-READ: <reason>`.
 
-For every incoming escalation append to the configured escalation log:
+- **F. First line:** `ON TASK CHECK: lanes working X of Y, idle lanes Z with assignment or evidence`.
+- **A. Lanes:** lane, class, idle age, ticket, artifact (URL and time, else NONE), verdict.
+- **B. Hosts:** cores, load, compiler processes, free disk, build queue, capacity verdict.
+- **C. Work:** open in-scope tickets with holder, PR, last artifact, real blocker.
+- **D. Gate:** §5 facts.
+- **E. Actions:** each action, recipient and outcome; outbound message count.
+- **G. Report:** at most six lines: gate; tool failures; lanes by host; host capacity; assignments sent; inventory evidence when no in-scope work remained.
+
+Also record scheduled and actual time, prior verdicts, spare-agent disposition, open tool tickets and unresolved corrections.
+
+Append each incoming escalation to `escalations.md`:
 
 `time | lane | ticket/question | could-solve-alone (Y/N + reason) | answering rule | coaching sent | outcome`
 
-Triage before routing a question (SKILL.md Communication). A question the sender can decide gets one line, `Yours to decide: <rule>. Record it on the ticket.`, and is not routed. A repeat from the same lane means a brief or skill invites it: route the text to the owning planner or code lead to fix. Do not acknowledge status messages (MIND-R27).
+Triage each question under rule 8 and N6. A repeat from one lane goes to its planner or code lead as a brief defect.
 
-Report in at most six lines: open deterministic-tool failures first (HIGH, ticket, owner/ETA, fallback), verdict counts and exceptions, corrections, merges versus plan, host-health/capacity issues and spare-agent disposition. A healthy summary must be backed by the record.
+## Latest Linear comment
 
-## Reading the latest Linear comment
-
-A real run of `linear issue comment list SWM-431 --json` with CLI 2.6.0 on 2026-11-28 returned 14 comments **newest first**: the first `createdAt` was `2026-11-28T04:40:36.771Z`, the last `2026-11-28T01:13:12.253Z`; `pageInfo.hasNextPage` was false. Do not use `tail` to infer the latest comment. Ordering is observed for that version/run, not a promise about every CLI version.
+`linear issue comment list` returned comments newest first in one observed run; do not rely on order or `tail`.
 
 ```bash
 linear issue comment list <ticket> --json > <comments-json>
 jq '{latest: (.nodes | max_by(.createdAt) | {id, createdAt, body}), pageInfo}' <comments-json>
 ```
 
-Read the body and its relation to the lane's ticket. Empty nodes means no evidence. If `hasNextPage` is true, resolve pagination using the installed CLI's documented facilities before claiming a comment absent; never treat the returned page as exhaustive. Keep the raw result for audit.
+Empty `nodes` is no evidence. If `hasNextPage` is true, page through before calling a comment absent. Keep the raw result.

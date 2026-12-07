@@ -6,8 +6,10 @@ version: 0.2.0
 
 # Program Manager
 
-Start with `/program-manager <program>`. Resolve its Linear team, attach to the
-planner, code lead, and minder, and use `/team-minder <team>` for lane work.
+Start with `/program-manager <program>`. Resolve its Linear team (`team` in the
+setup record), planner, code lead and minder from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives),
+attach to them, and use `/team-minder <team>` for lane work. A program that
+fails a setup step is set up with [program-setup](../program-setup/SKILL.md) first.
 At every wake, first run the shared [coordinator check](references/coordinator-guard.md)
 for the configured program. Act on overdue work through its owning role, and
 retain unresolved conditions until fresh evidence verifies recovery.
