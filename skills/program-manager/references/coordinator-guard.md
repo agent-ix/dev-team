@@ -10,10 +10,18 @@ ix-board coordinator check --program <program> --json --timeout 30s
 Run it once per wake; reuse that same-wake result when entering a linked
 procedure that also calls for the check.
 
-Use the program key from `[coordinator.programs.<program>]`; [program-setup](../../program-setup/SKILL.md) configures it. Its coordinator address and scope
-file identify the responsible lead, projects and lanes. Missing or conflicting
-configuration is a blocker; never infer the program from a focused pane or widen
-it to the team backlog.
+Use the program key from `[programs.<program>]` in the ix-board file;
+[program-setup](../../program-setup/SKILL.md) configures it. The program's scope
+file names the coordinator and lists the projects, repositories and lanes.
+Missing or conflicting configuration is a blocker; never infer the program from
+a focused pane or widen it to the team backlog.
+
+The scope file's `[[lanes]]` list is the program's only roster. The check, `fleet
+status` and `fleet tick` evaluate exactly those lanes. Add a lane when it
+starts and remove it when it is retired. A paused lane stays listed. There is
+no adoption step: an edit to `[[lanes]]` applies at the next check. Program
+setup [step 2](../../program-setup/SKILL.md#2-keep-lanes-as-the-roster) gives
+the procedure.
 
 Preserve JSON, exit status and stderr. Exit 0 covers `CLEAR`, `WAITING` and
 `NO_READY_WORK`; exit 1 covers `ACTION_REQUIRED` and `UNKNOWN`. Read the JSON
@@ -62,10 +70,11 @@ ix-board fleet ledger route-defect <defect-id> <ticket> --json
 
 Use the existing ticket and defect ID; do not create another ticket each wake.
 
-After an assignment, check fresh lane evidence on the next wake. Enqueue,
-delivery, acknowledgement and a coordinator's claim of completion do not show
-that the worker took up the expected ticket. Preserve the existing focus-match
-confirmation and artifact checks. Missing evidence never resolves a condition.
+After an assignment, do not wait for an acknowledgement, confirm uptake or
+re-send. The next wake's check and `fleet tick` show a lane that has not taken
+up its work as idle with work assigned; handle it from that finding. Delivery
+and a coordinator's claim of completion do not show that the worker took up
+the ticket. Missing evidence never resolves a condition.
 
 `NO_READY_WORK` requires a complete query of the configured scope, with blockers
 and current ownership considered. A bounded plan chunk, empty partial response
@@ -118,3 +127,7 @@ separate check-in and audit schedules. Missing wakeups or stale checker evidence
 are monitoring faults for the shared monitor, not reasons to create a private
 background loop. Do not claim the guard is active without both a verified hook
 and scheduled check evidence.
+
+The Stop hook and the minder's 30-minute check-in, which runs `fleet tick`, are
+the only attention path. Scheduled cadence jobs never message agents; a failed
+job appears in tick as a `fix_source` action.

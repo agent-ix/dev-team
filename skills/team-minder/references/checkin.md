@@ -12,13 +12,13 @@ Steps match SKILL.md workflow step 3. Rules are numbered as in [SKILL.md](../SKI
 
 1. Each lane → read its ticket and remote artifacts from the last 60 minutes: pushed commit, PR activity, ticket comment or merge. Record id or URL, time, ticket and change. Read the destination to verify "posted" claims.
 2. Not artifacts: a local commit, a build, a WORKING timer, a pane label, a status echo or a bot timestamp.
-3. Incomplete tool, or two lanes per host → read the pane tail against the last reading, the build requests, and the branch if needed. A tail unchanged for 45 minutes needs investigation. Label this fallback; report each disagreement as a tool fault (rule 14).
+3. Incomplete tool → the verdict is SUSPECT; name the missing source and report it as a tool fault (rule 14). A pane reading never replaces `fleet tick`.
 
 | Verdict | Evidence |
 |---|---|
 | VERIFIED-WORKING | Tool signal shows work, and a relevant artifact is under 60 minutes old. |
 | SUSPECT | Artifact missing or stale, evidence partial or conflicting, or class `UNKNOWN`. |
-| IDLE-CONFIRMED | Direct observation: input-ready, no work queued, no recent artifact. |
+| IDLE-CONFIRMED | `fleet tick` class IDLE, no work queued, no recent artifact. |
 
 Record the verdict apart from the lane class. A new lane stays SUSPECT until its first artifact. `UNREACHABLE` is never idle; it stays unreachable.
 

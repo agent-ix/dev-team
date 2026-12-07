@@ -1,20 +1,20 @@
 ---
 name: program-setup
-description: Set up or repair one program's coordination configuration. Covers the scope file, live lanes, lane scope and current ticket, assignment role, coordinator program, roster adoption, Stop hook, one 30-minute wakeup, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, or when asked where a program setting lives.
+description: Set up or repair one program's coordination configuration. Covers the scope file, the `[[lanes]]` roster, lane current ticket, assignment role, program registration, Stop hook, one 30-minute wakeup, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, or when asked where a program setting lives.
 version: 0.1.0
 ---
 
 # Program setup
 
 Run `/program-setup <program>` on the coordinator's host, in the coordinator's
-own pane. The program key is the name used in `[coordinator.programs.<program>]`.
+own pane. The program key is the name used in `[programs.<program>]`.
 Examples below use `P` for the program, `TEAM` for its Linear team and
 `<scope>` for the absolute path of its scope file.
 
 Each step is idempotent. Run its verification first. When the verification
 passes, keep the current value and go to the next step. When it fails, run the
 step and verify again. Append each verification output to the setup log,
-`setup-log.md` (step 11). A step that cannot pass is a blocker: name the missing value and its
+`setup-log.md` (step 10). A step that cannot pass is a blocker: name the missing value and its
 owner, and continue with the other steps.
 
 ## Where each setting lives
@@ -30,47 +30,49 @@ Each row names a setting, where it lives and how to check it.
 
 | Setting | Where it lives | Read or check with |
 |---|---|---|
-| The program's Linear team | Setup record `setup.toml`, `team` | Step 11 |
-| Ticket-id prefixes recognized on this host | ix-board file, `[fleet] team_keys` | `ix-board fleet status --json` |
-| Fleet lanes and hosts | ix-board file, `[fleet] lanes` and `hosts` | `ix-board fleet status --json` |
+| The program's Linear team and ticket-id prefix | Scope file, `linear_team` | Step 1 |
+| Program lanes: the roster | Scope file, `[[lanes]]` | Step 2 |
+| Program that fleet status and tick read | ix-board file, `[fleet] program` | Step 5 |
 | Build slots, lane limit, memory reserve per host | ix-board file, per-host capacity table (below) | `ix-board fleet saturation` |
 | Lane capacity per host | ix-board file, `[fleet_tick.lane_capacity]` | Read the file |
 | Busy-ratio target per host, and default | ix-board file, `[fleet_tick]` | Read the file |
-| Ready-buffer projects and repositories | ix-board file, `[fleet]` | `ix-board fleet saturation` |
-| Orchestrator, minder and lead addresses | ix-board file, `[fleet_tick]` | Read the file |
+| Ready-buffer projects and repositories | Scope file, `[[projects]]` and `[[repos]]` | `ix-board fleet saturation` |
+| Coordinator (minder and lead of every lane), orchestrator and planner addresses | Scope file, `coordinator`, `orchestrator` and `planner` | Step 1 |
 | Standing-order file for dialog answers | ix-board file, `[fleet_tick]` (below) | Read the file |
-| Planner per project | ix-board file, `[fleet_tick.planners]` | `ix-board fleet saturation` |
-| Coordinator address, scope file, enforcement | ix-board file, `[coordinator.programs.P]` | Step 5 |
+| Scope file path and enforcement | ix-board file, `[programs.P]` | Step 5 |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 5 |
-| Program projects, repositories, lanes, exclusions | Scope file named by the program's `scope` key | Step 1 |
+| Program projects, repositories, lanes, exclusions | Scope file named by `[programs.P] scope` | Step 1 |
 | Assignment-list write role | Relay file, `[assign] orchestrator` | Step 4 |
-| A lane's tracker scope | `agent-msg work scope`, in the lane's pane | Step 3 |
-| A lane's current ticket | `agent-msg work focus`, in the lane's pane | Step 3 |
+| A lane's current ticket | `agent-msg focus`, run by the lane | Step 3 |
 | Recurring program jobs | `cadence.json` beside the ix-board file | `ix-board cadence due --program P --team TEAM` |
-| Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 |
+| Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 9 |
 | Build admission and memory budget | ix-build host policy on each host | `ix-build policy show` |
 | Disk floor | ix-build host policy, `disk_reserve_bytes` | `ix-build policy show` |
-| Team, plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 |
+| Team, plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 10 |
 | Setup log and minder records | The program record directory | List the directory |
 
-`[fleet]` holds `saturation_projects` and `github_repositories`. `[fleet_tick]`
-holds `orchestrator`, `minder`, `leads`, `standing_orders_path`,
-`default_busy_target` and the per-host tables `busy_targets` and
-`lane_capacity`. `[fleet.capacity_limits.<host>]` holds `build_slots`,
-`lane_capacity` and `memory_reserve_bytes`.
+`[fleet]` names the program with `program`. `[fleet_tick]` holds
+`standing_orders_path`, `default_busy_target`, `stale_pr_after_secs`,
+`drain_build_window_secs`, `drain_cap_secs` and the per-host tables
+`busy_targets` and `lane_capacity`. `[fleet.capacity_limits.<host>]` holds
+`build_slots`, `lane_capacity` and `memory_reserve_bytes`. Roles, projects,
+repositories, the Linear team and lanes live only in the scope file.
 
-Only `agent-msg work focus` sets a lane's current ticket.
-`agent-msg focus` sets free text and `agent-msg focuses` manages named focus
-definitions; neither sets the current ticket.
+`agent-msg focus <TICKET>` sets a lane's current ticket. `agent-msg focuses`
+manages named focus definitions.
 
 ## 1. Write the scope file
 
-The scope file lists what the coordinator owns. It uses the ix-board program
-scope format. It has no team key; the program's Linear team goes in the setup
-record (step 11).
+The scope file lists what the coordinator owns and who holds each role. It
+uses the ix-board program scope format. Every tool that takes the program reads
+its projects, repositories, lanes, Linear team and roles from this file.
 
 ```toml
 program = "P"
+linear_team = "TEAM"
+coordinator = "host:workspace:coordinator-tab"
+orchestrator = "host:workspace:orchestrator-tab"
+planner = "host:workspace:planner-tab"
 out_of_scope = ["Work this program deliberately excludes"]
 
 [[initiatives]]
@@ -89,13 +91,9 @@ address = "host:workspace:tab"
 owns = "What this lane delivers"
 ```
 
-`[fleet] team_keys` in the ix-board file lists every ticket-id prefix this host
-recognizes in branch and directory names. Add `TEAM` to it when it is missing:
-
-```toml
-[fleet]
-team_keys = ["TEAM", "OTHER"]
-```
+`linear_team` is the program's ticket-id prefix. The coordinator,
+orchestrator and planner are roles, not worker lanes; leave them out of
+`[[lanes]]`.
 
 Verify:
 
@@ -107,53 +105,50 @@ The command exits 0 when every initiative and project exists in Linear and every
 repository exists on GitHub. Place each project it reports as unplaced, or list
 it in `out_of_scope`.
 
-## 2. List only live lanes
+## 2. Keep `[[lanes]]` as the roster
 
-`[[lanes]]` holds worker lanes only. Leave the coordinator out. Every address
-must be a live, registered lane.
+`[[lanes]]` is the program's only roster. The coordinator check, `fleet
+status` and `fleet tick` evaluate exactly these lanes. It holds worker lanes
+only. There is no adoption step: an edit applies at the next check.
 
-Verify:
+- Add a lane when it starts.
+- Remove a lane when it is retired.
+- A paused lane stays listed. A lane on a host that is down also stays: tick
+  shows it as `UNREACHABLE` or `DEAD`, and the minder routes it.
 
-```bash
-agent-msg who
-ix-board fleet status --json
-```
-
-Each `[[lanes]]` address appears in `agent-msg who` and as a `fleet status` row
-that is not `DEAD` or `UNREACHABLE`.
-
-A lane that cannot reply blocks roster adoption. Remove it from `[[lanes]]` and
-leave a comment with the reason and the date it is expected back:
-
-```toml
-# host:workspace:tab removed 2026-12-06: host down; expected back 2026-12-08.
-```
-
-When the lane returns, add it back and repeat steps 3 and 6.
-
-## 3. Set each lane's scope and current ticket
-
-Each lane runs these in its own pane:
+Verify, once step 5 has registered the program:
 
 ```bash
-agent-msg work scope --project "Project name"
-agent-msg work focus "Short plain action" --ticket TEAM-123
+ix-board scope lanes --program P
 ```
 
-Use `--project` for each project the lane owns in the scope file. A lane with no
-ticket yet sets its focus without `--ticket`.
+The command exits 0 when every `[[lanes]]` address is registered and no other
+session is registered in the program's Herdr workspace. A listed lane with no
+registration has not started, is paused or is on a down host; start it, or
+remove it only if it is retired. An unlisted session is a lane that has
+started: add it.
+
+## 3. Set each lane's current ticket
+
+Each lane sets its own current ticket:
+
+```bash
+agent-msg focus TEAM-123 --summary "Short plain action"
+```
+
+Program scope comes from the scope file; a lane sets no scope of its own.
 
 Verify from the coordinator, for each lane:
 
 ```bash
-agent-msg work --lead <lane> show
+agent-msg focus --show --lane <lane>
 ```
 
-The report shows the lane's projects and its current ticket.
+The output names the lane's current ticket.
 
 ## 4. Allow assignment writes on the coordinator host
 
-Roster adoption, `fleet assign` and `agent-msg assign` writes need the
+`fleet assign` and `agent-msg assign` writes need the
 orchestrator role. Add it to `~/.ix/relay/config.toml` on the coordinator host:
 
 ```toml
@@ -169,7 +164,7 @@ grep -A1 '^\[assign\]' ~/.ix/relay/config.toml
 
 The output contains `orchestrator = true`.
 
-## 5. Register the coordinator program
+## 5. Register the program
 
 Add the program to `~/.config/ix-board/config.toml` with enforcement off:
 
@@ -177,14 +172,16 @@ Add the program to `~/.config/ix-board/config.toml` with enforcement off:
 [coordinator]
 state_path = "/absolute/path/coordinator.sqlite3"
 
-[coordinator.programs.P]
-coordinator = "host:workspace:tab"
+[programs.P]
 scope = "/absolute/path/P.toml"
 enforce = false
+
+[fleet]
+program = "P"
 ```
 
-`coordinator` is the coordinator's own address. Use absolute paths. One
-`[coordinator]` table serves every program on the host.
+An entry under `[programs]` holds only `scope` and `enforce`. Use absolute
+paths. One `[coordinator]` table serves every program on the host.
 
 Verify:
 
@@ -193,57 +190,10 @@ agent-msg whoami
 ix-board coordinator check --program P --json
 ```
 
-`agent-msg whoami` prints the same address as `coordinator`. The check returns a
-`result` field. A configuration error names the key to fix.
+`agent-msg whoami` prints the same address as `coordinator` in the scope file.
+The check returns a `result` field. A configuration error names the key to fix.
 
-## 6. Adopt the current roster
-
-Run this in the coordinator's own pane. Adoption checks the caller with
-`agent-msg whoami`; another pane is refused.
-
-1. Ask every scope lane for status in one request. The lane list must equal
-   `[[lanes]]` exactly.
-
-   ```bash
-   agent-msg status-request "host-a:ws:code,host-b:ws:code"
-   ```
-
-   The command prints a request id, `REQUEST_ID` below.
-2. Read the replies:
-
-   ```bash
-   agent-msg status-replies REQUEST_ID
-   ```
-
-   It lists the replies and the lanes that have not replied. A reply is usable
-   for 45 minutes. A Codex pane may hold its reply until it gets an Enter key;
-   check the pane. A lane that does not reply goes back to step 2.
-3. Draft the roster from the replies:
-
-   ```bash
-   ix-board coordinator adopt --program P --draft --status-request REQUEST_ID --json > roster.json
-   ```
-
-4. Review `roster.json` against each lane's pane, branches, PRs and tickets.
-   Write every held and queued ticket, its evidence and each exact release. Set
-   `complete_held_and_queued` and `staffing_paused` to `true` only after that
-   review. A lane you cannot verify stays out of adoption; fix it first.
-5. Adopt the roster:
-
-   ```bash
-   ix-board coordinator adopt --program P --roster roster.json --timeout 30s --json
-   ```
-
-Verify:
-
-```bash
-ix-board coordinator check --program P --json
-```
-
-`inventory.ownership_baseline_epoch_ms` is set. No finding names missing
-ownership history.
-
-## 7. Add the Stop hook
+## 6. Add the Stop hook
 
 Merge this entry into the `Stop` list of the coordinator project's
 `.claude/settings.local.json`. Keep the hooks already there.
@@ -274,7 +224,7 @@ jq '.hooks.Stop' .claude/settings.local.json
 
 The output contains the command once, with timeout 35.
 
-## 8. Keep one 30-minute wakeup
+## 7. Keep one 30-minute wakeup
 
 The Stop hook runs only when a turn ends. A scheduled wakeup starts the next
 check.
@@ -291,7 +241,7 @@ check.
 Verify: list the jobs again. Exactly one job wakes the coordinator for this
 program every 30 minutes. A minder's separate check-in and audit jobs stay.
 
-## 9. Observe, then enforce
+## 8. Observe, then enforce
 
 With `enforce = false`, the hook records reminders without blocking the turn.
 Run the check at three or more wakeups:
@@ -306,11 +256,11 @@ Before enforcing, confirm in those results that:
 - every finding names a lane and ticket the coordinator can act on;
 - `UNKNOWN` results name a source that has been fixed.
 
-Then set `enforce = true` in `[coordinator.programs.P]`.
+Then set `enforce = true` in `[programs.P]`.
 
 Verify: the next check succeeds, and the setting reads `enforce = true`.
 
-## 10. Configure the retro
+## 9. Configure the retro
 
 Write `$TEAM_RETRO_HOME/TEAM/config.json` (default root
 `~/.local/state/team-retro`) for the same team. The fields are the
@@ -327,7 +277,7 @@ jq 'keys' "$TEAM_RETRO_HOME/TEAM/config.json"
 The help lists `--config`, and `jq` parses the file and lists its fields.
 Compare them with the fields team-retro names.
 
-## 11. Record the remaining values
+## 10. Record the remaining values
 
 Write values no tool stores to the setup record,
 `~/.local/state/dev-team/<program>/setup.toml`:
@@ -349,7 +299,7 @@ supply it.
 ## Finish
 
 Report one line per step: step, PASS or BLOCKED, and the evidence. A setup is
-complete when steps 1 to 11 pass. Hand the program to
+complete when steps 1 to 10 pass. Hand the program to
 [team-minder](../team-minder/SKILL.md),
 [fleet-orchestrator](../fleet-orchestrator/SKILL.md) or
 [program-manager](../program-manager/SKILL.md).

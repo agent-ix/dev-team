@@ -82,7 +82,7 @@ outcomes go in the comment itself. See
 | N4 | Forward another agent's message, finding or verdict. |
 | N5 | Give new work in reply to a message. Assign in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work. |
 | N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
-| N7 | Poll status. Read git, gh, Linear and the pane. |
+| N7 | Poll status. Read git, gh, Linear and `ix-board fleet status`. |
 | N8 | Broadcast, or send an FYI outside the recipient's scope. |
 | N9 | Repeat, re-nudge, send a second message to one recipient in a work cycle, or give steps, commands or fix hints. |
 

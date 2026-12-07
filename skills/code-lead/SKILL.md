@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 8
+role_spec_version: 9
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 8. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 9. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -57,7 +57,7 @@ One lead can run several teams. Treat the argument as a list.
 | N4 | Forward another agent's message, finding or verdict. |
 | N5 | Give new work in reply to a message. Assign in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work. |
 | N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
-| N7 | Poll status. Read git, gh, Linear and the pane. |
+| N7 | Poll status. Read git, gh, Linear and `ix-board fleet status`. |
 | N8 | Broadcast, or send an FYI outside the recipient's scope. |
 | N9 | Repeat, re-nudge, send a second message to one recipient in a work cycle, or give steps, commands or fix hints. |
 
@@ -156,37 +156,36 @@ installed syntax. Run them in the lead's own pane, or put
 
 | When | Report |
 |---|---|
-| Plan loaded, on every start or resume | `scope`, `focus`, and `agent` for each ticket in flight |
-| Plan scope changes | `scope` |
+| Plan loaded, on every start or resume | `focus`, and `agent` for each ticket in flight |
 | A subagent is dispatched or resumed | `agent` with `running`, then `focus` |
 | A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled`, then `focus` |
 | Focus changes | `focus` |
 | 30 minutes since the last `focus`, while work is in flight | `focus`, changed or not, then `agent-msg work show` |
 
 ```bash
-agent-msg work scope --project <project-id> --project <other-project-id>   # or --initiative, --ticket, --all-team
-agent-msg work focus "Reviewing the credential-store implementation" --ticket TEAM-12 --ticket TEAM-13
+agent-msg focus TEAM-12 --summary "Reviewing the credential-store implementation; TEAM-13 next"
 agent-msg work agent <subagent-id> --name <name> --ticket TEAM-12 --role coder --status running
 agent-msg work remove <subagent-id>
 ```
 
-- `focus` names every ticket in flight with `--ticket`. The Work tab lists a
-  lead's tickets from `agent` entries only, so each ticket in flight keeps at
+- Program scope comes from the program scope file; a lead sets no scope of its
+  own. `agent-msg focus` takes one target (a ticket, `project:<id>` or
+  `initiative:<id>`); name the other tickets in flight in `--summary`. The
+  Work tab lists a lead's tickets from `agent` entries only, so each ticket in
+  flight keeps at
   least one, with its latest status, until the ticket closes, even with no
   subagent running (use the last subagent's ID; if the ticket has had none, use
   the ticket ID with `--role lead --status waiting`, and `remove` that entry
   once a subagent has one for the ticket). A subagent covering several tickets
   gets one entry per ticket, with ID `<subagent-id>:<ticket>`.
-- `scope` replaces the previous scope. `agent` replaces that subagent's entry,
-  so repeat the ticket, name and role. `<subagent-id>` is the Claude agent ID
+- `agent` replaces that subagent's entry, so repeat the ticket, name and role. `<subagent-id>` is the Claude agent ID
   or the Codex session ID. For a herdr pane agent add
   `--worker <server:workspace:tab:pane>`. `done` does not complete the ticket;
   `remove` an entry when its ticket closes, and a `failed` or `canceled` one
   once its replacement has an entry.
 - Reports belong to one agent process: a restart starts empty, and a failed
-  report is not resent by itself. When `agent-msg work show` prints `null`,
-  lacks `scope`, or lacks or misstates a ticket's `agent` entry, publish what is
-  missing.
+  report is not resent by itself. When `agent-msg work show` prints `null`, or
+  lacks or misstates a ticket's `agent` entry, publish what is missing.
 - Make sure something wakes you for the 30-minute `focus`. Cap each blocking
   wait on a subagent or gate below the time left. Where the harness wakes you
   only when work finishes (a Claude Code background subagent), keep one
@@ -485,7 +484,7 @@ For each open PR that serves an active priority goal in the planner's plan:
 ## Reports
 
 - **To the planner:** per merged slice, and per blocker. Nothing between.
-- Report work as delivered only on confirmation by pane, PR or commit SHA, and
+- Report work as delivered only on confirmation by PR or commit SHA, and
   cite it (LEAD-R15). A queued or seen message is not delivery.
 - **To the owner:** answer a mid-run question in a standalone message. Report
   material changes only. Status is a table: landed, in flight, blocked,

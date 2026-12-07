@@ -1,6 +1,6 @@
 # Who owns X
 
-This table is the orchestrator's answer to the owner's "who owns X" questions (ORCH-R15). Name the role and its lane address `server:workspace:tab` as registered in the relay. Read the address at answer time from the ix-board `[fleet_tick]` settings `orchestrator`, `minder` and `leads` (lane to lead address), and from the relay lane registry for every other lane, planner and host (ORCH-R15). The [program settings table](../../program-setup/SKILL.md#where-each-setting-lives) names the file behind each setting. An answer with a role and no address is incomplete (ORCH-R15).
+This table is the orchestrator's answer to the owner's "who owns X" questions (ORCH-R15). Name the role and its lane address `server:workspace:tab` as registered in the relay. Read the address at answer time from the program scope file: `orchestrator`, `coordinator` (the minder, and the lead of every lane in `[[lanes]]`), `planner`, and `[[lanes]]` for worker lanes. Use the relay lane registry only for a host or a session the scope file does not name (ORCH-R15). The [program settings table](../../program-setup/SKILL.md#where-each-setting-lives) names the file behind each setting. An answer with a role and no address is incomplete (ORCH-R15).
 
 | Thing | Owner |
 |---|---|
@@ -16,4 +16,4 @@ This table is the orchestrator's answer to the owner's "who owns X" questions (O
 | Landing an assigned ticket (spec, code, review, merge) | the lane's code lead |
 | Evaluating orchestrator and minders | director |
 
-Source: the Ownership section of the orchestrator role spec, version 6.
+Source: the Ownership section of the orchestrator role spec, version 13.
