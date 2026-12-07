@@ -1,7 +1,7 @@
 ---
 id: CODE
 role: coder
-version: 7
+version: 8
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -70,8 +70,6 @@ query, or the stored rows or series it reads, and no code returns the query;
 | retro.prs_open | GitHub open pull requests | As ix-board FR-024 | computed (ix-board FR-024) |
 | retro.review_round_policy_excess | department report | As ix-board FR-029: pull requests above the configured review round limit | computed (ix-board FR-029) |
 | prom.ix_team_review_prs_with_findings_share_24h | exporter series | As ix-board FR-033: share of classifiable reviewed pull requests with at least one finding | computed (ix-board FR-033) |
-| ledger.lane_orders_due | `order_focus_at_deadline`: `order_id`, `lane`, `deadline_at`, `outcome`; relay order send time | Rows for the evaluated lane with `deadline_at` in the window, leaving out an order when a later order to the lane was sent before its `deadline_at` | specified (ix-board FR-039; rows are not yet written) |
-| ledger.lane_orders_not_taken_up | same rows | Rows of `ledger.lane_orders_due` with `outcome` `acted_not_focused` or `ack_expired`; `timed_out`, never delivered, is left out | specified (ix-board FR-039; rows are not yet written) |
 | github.authored_prs | GitHub pull requests; transcript `git push` and `gh pr create` calls | Pull requests the session opened or pushed to in the window | none |
 | github.ticket_start_to_pr_open_median_hours | tracker state history; GitHub `createdAt` | Over pull requests created in the window with a ticket: hours from the ticket's first entry into a started state to `createdAt`, median; a pull request created before that entry is left out | none |
 | github.second_prs_during_review | GitHub pull requests: repository, ticket, `createdAt`, close time; `reviewer` comments | Pull requests created in the window while another pull request of the same repository and ticket was open and already had a `reviewer` comment | none |
@@ -116,7 +114,6 @@ query, or the stored rows or series it reads, and no code returns the query;
 | CODE-R10 | The coder SHALL run the targeted tests, lint and compile checks for the change, and SHALL NOT run a per-pull-request aggregate gate. | CODE-O01 | repeated-gate | Merge without chasing main, owner 2026-11-29 |
 | CODE-R11 | The coder SHALL NOT merge a pull request. | CODE-O02 | unauthorized-merge | Coder skill role boundary: the code lead verifies and merges |
 | CODE-R12 | The coder SHALL NOT push to a reported pull request branch unless its dispatcher has since sent it work on that branch: a fix round or a real-conflict rebase. | CODE-O02 | frozen-diff-changed | A branch changed mid-review leaves the reviewed diff stale, code-lead freeze step |
-| CODE-R13 | A coder running as a fleet lane SHALL take up the exact ticket its latest order expects by the order's deadline. | CODE-O01 | order-not-taken-up | Queued relay orders treated as delivered, MONITORING-DESIGN |
 | CODE-R14 | The coder SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour, and SHALL decide anything within its own work and record it on the ticket instead of asking. | CODE-O01 | comms-noise | Status polls and progress messages between lanes, coder skill Communication |
 | CODE-R15 | The coder SHALL NOT open a new ticket for a finding on its open pull request. | CODE-O02 | finding-deferred | Findings filed as new tickets, code-lead never list |
 | CODE-R16 | The coder SHALL NOT commit reviewer SR files into the pull request. | CODE-O02 | review-file-churn | Review-file commits moved heads and reran checks, 2026-11-26 |
@@ -142,7 +139,6 @@ query, or the stored rows or series it reads, and no code returns the query;
 | CODE-R10-E1 | CODE-R10 | transcript | hooks.role_turns | deterministic | transcript.coder_aggregate_gate_runs | evaluator | = | 0 | runs | session-end |
 | CODE-R11-E1 | CODE-R11 | transcript | hooks.role_turns | deterministic | transcript.coder_merge_commands | evaluator | = | 0 | commands | session-end |
 | CODE-R12-E1 | CODE-R12 | transcript | transcript.coder_reports | deterministic | transcript.coder_unrequested_pushes | evaluator | = | 0 | pushes | session-end |
-| CODE-R13-E1 | CODE-R13 | ledger | ledger.lane_orders_due | deterministic | ledger.lane_orders_not_taken_up | evaluator | = | 0 | orders | 3h |
 | CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@7#comms | team-retro | >= | 2 | score | daily |
 | CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@7#finding-ticket | team-retro | >= | 2 | score | daily |
 | CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@7#review-files | team-retro | >= | 2 | score | daily |
@@ -185,6 +181,3 @@ coder skill's Communication section, which had no row.
   outcome, which is not counted.
 - CODE-R09 replaces the former Stalls anchor, which compared a report with the
   gate log. The coder's report is compared with the targeted checks it cites.
-- CODE-R13 is `n.a.` for a dispatched subagent, which receives a brief and no
-  relay order. An order that was never delivered is not counted against the
-  coder.

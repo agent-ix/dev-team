@@ -89,7 +89,7 @@ Every row inherits the evidence, time, assessment and unknown rules above.
 | Pin/version churn | `crate_revision_count`: count distinct resolved revisions per dependency crate across scoped repo heads at end; `pins_off_main`: resolved pins not ancestors of dependency default-branch head; `repin_only_prs`: merged/window or open PRs whose substantive diff changes dependency revisions/lock resolution only; `tag_repin_events`: repin event for same dependency within configured interval after tag event | Resolved lock/manifests, PR diffs, tag/main reachability; missing dependency repo or force-pushed-away commit unknown; generated formatting alone is ignored by versioned diff classifier | Pin owner: schedule pin window; fold necessary pins into consuming feature PR |
 | Capacity/resources | `host_slots_used`, `host_slots_free`: occupied units and max(0, capacity-used) per host at end; `host_overcommit_units`: max(0, used-capacity); `queue_wait_minutes`: request start-enqueue for starts in window plus current ages for queued requests, separately labeled; `lock_hold_minutes`: end-start for finishes in window plus current ages for running requests, separately labeled | Scheduler events/verified live/config capacity; no wrapper-count heuristic is presented as a lease count | Build-tool/host owner: fair queue, bound holds and recover suspect leases |
 | Capacity/resources | `host_load_per_slot`: host load1 / configured effective host build capacity; `disk_headroom_bytes`: available filesystem bytes minus configured reserve; `disk_available_bytes`: actual free bytes, separate from **existing** disk_bytes directory usage | Host telemetry with observation age, filesystem identity, reserve/capacity policy; unknown capacity or reserve unknown ratio/headroom | Host owner: stop new admission below reserve, clean owned leftovers and rebalance within scope |
-| Liveness | `lane_execution_state`: lifecycle-based pane report with evidence timestamps and uncertainty; `login_blocked_lanes`: verified login/auth-screen panes; `order_unacked_age_minutes`: age since delivery (or enqueue if delivery unknown, separately labeled) for orders lacking acknowledgement; `lane_no_movement_hours`: time since most recent verified token, PR-head, commit or worktree movement | Pane agent list/lifecycle, token telemetry, VCS, relay event chain; remote hosts included by explicit lane config, omitted host unavailable. Tokens indicate activity, not acceptance or progress | Minder: act/escalate this tick, with confirmed-by evidence; login may require owner authentication, never guessed recovery |
+| Liveness | `lane_execution_state`: `fleet tick` class per lane with evidence timestamps and uncertainty; `login_blocked_lanes`: lanes BLOCKED on login or authentication by hook evidence; `assigned_idle_minutes`: time a lane is IDLE while holding an assigned ticket; `lane_no_movement_hours`: time since most recent verified token, PR-head, commit or worktree movement | `fleet tick` rows, token telemetry, VCS; lanes from the program scope file's `[[lanes]]`, omitted host unavailable. Tokens indicate activity, not acceptance or progress | Minder: act on the tick row this tick; login may require owner authentication, never guessed recovery |
 | Authority/policy | `refusals_by_lane`: attributed denied order events in window; `frozen_denial_hours`: union of denial-to-resolution intervals intersected with window per lane; `repeated_orders`: order IDs resent without changed evidence/authority, count sends after first | Explicit order/denial/resolution IDs and actor/classifier attribution; transcript interpretation absent = unavailable. Unresolved denial extends to end; overlaps count once | Planner/owner: supply scoped standing authority or missing allow-rule; no permission bypass |
 | Signal integrity | `reconciliation_agreement_ratio`: matching tool/ground-truth entities / fully paired entities; `reconciliation_unpaired`: missing-side entity count, separate; `source_age_hours`; `instruction_version_mismatches`: active instruction release claims inconsistent with resolved executable/plugin versions | Time-aligned native identity observations and claimed/actual versions; no complete paired population = unknown; timestamp skew invalidates pair | Source/tool owner: verify discrepancy, file bug and report stale facts |
 | Signal integrity | `relay_queued`, `relay_delivered`, `relay_acknowledged`: distinct event counts in window; `prompt_timeout_unconfirmed`: timed-out delivery attempts lacking later receipt evidence | Read-only relay log and receipt/transcript evidence; missing delivery instrumentation unknown, not failed | Relay/Herdr owner: inspect evidence before retry; no duplicate send on queued success |
@@ -124,14 +124,14 @@ missing ordering evidence makes that detector unavailable.
 
 ## Role contract
 
-**Minder:** inspect configured lanes across all hosts, not only those a local
-ix-board query happens to list. Ground liveness in verified pane lifecycle,
-PR/worktree movement and token evidence; reconcile disagreement and report
-unknowns. `live_subagents` totals and relay `seen` never prove work. Detect
-login/auth screens from verified pane evidence. An order past its configured
-ack deadline escalates in the current tick; do not blindly resend. Record
-`confirmed by <pane|PR head|SHA>` for each action or `unconfirmed` plus the
-missing observation. Scope violations and authentication blockers go to owner.
+**Minder:** inspect every lane in the program scope file's `[[lanes]]`, across
+all hosts. Ground liveness in `ix-board fleet tick` lane classes, PR/worktree
+movement and token evidence; reconcile disagreement and report unknowns.
+`live_subagents` totals and relay `seen` never prove work, and a pane is never
+a state input. Sends are not acknowledged, confirmed or resent: a lane that
+does not take up its work shows in tick as idle with work assigned, and is
+handled from that row. Confirm delivered work by PR head or SHA. Scope
+violations and authentication blockers go to owner.
 
 **Planner:** before sending an order check evidence freshness/identity, authorized
 lane scope, published plan membership, prior orders and changed evidence, and

@@ -1,14 +1,14 @@
 ---
 name: team-minder
 description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
-role_spec_version: 15
+role_spec_version: 16
 ---
 
 # Team Minder
 
 The minder owns delivery: every configured lane does planned work and every host uses its safe capacity. Base every claim on evidence read in this pass, and never claim there is no work without a fresh inventory. Assign only from the program scope. When the scope has no work for a lane, tell the owner with that evidence; never fill a lane from the backlog.
 
-The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 15. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
+The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 16. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
 ## Inputs
 
@@ -28,6 +28,8 @@ Read the program key, scope, lanes, addresses, capacity targets, host policy and
 
 Set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
 
+The coordinator Stop hook and the 30-minute check-in, which runs `fleet tick`, are the only attention path. Scheduled cadence jobs never message agents; a failed job appears in tick as a `fix_source` action.
+
 ### 2. Tick (every interval)
 
 Detail is in [tick.md](references/tick.md).
@@ -35,7 +37,7 @@ Detail is in [tick.md](references/tick.md).
 1. `ix-board coordinator check --program <program> --json` → act on each finding by kind (tick.md §1).
 2. `ix-board fleet status --json` and `ix-board fleet tick --json` → incomplete run or defects: route each defect, make no health claim (tick.md §2; rule 1).
 3. Each row → run its class action before the next tick (tick.md §3; rule 1).
-4. `push_next_ticket` → send the first ticket on the lane's list as an order; confirm by focus (tick.md §4; rules 4, 5).
+4. `push_next_ticket` → send the lane the first ticket on its list; never wait for, confirm or re-send it (tick.md §4; rules 4, 5).
 5. Dialog or queued question → answer per a matching standing order, else escalate (tick.md §5; rule 7).
 6. Open lane condition → send the ladder rung due this tick (tick.md §6; rule 6).
 7. Report, open tool failures first (rule 14).
@@ -46,7 +48,7 @@ Detail is in [checkin.md](references/checkin.md).
 
 1. Coordinator check and fleet status and tick as in tick steps 1 and 2 → execute each committed action once.
 2. Each lane → read its remote artifacts of the last 60 minutes → set its check-in verdict (rule 3).
-3. Incomplete tool or two-lane host sample → read the pane tail, build requests and branch; label it fallback.
+3. Incomplete tool → the lane's verdict is SUSPECT; route the gap as a tool failure (rule 14). No pane read replaces `fleet tick`.
 4. SUSPECT or IDLE-CONFIRMED → correct it in this pass; second in a row → escalate with both records.
 5. Capacity and host health → route UNDER, IDLE and overload; clean below the disk reserve (rules 11, 12).
 6. Open PRs in the program repositories → route reviewed, conflict-free PRs for merge (rule 9).
@@ -64,11 +66,11 @@ Detail is in [audit.md](references/audit.md).
 
 ## Rules
 
-1. Lane state comes from `fleet tick` and `fleet status`; no own probes replace them. Execute every action addressed to a lane or lead by its `due_by`. `UNKNOWN` → inspect the pane, push nothing; `UNKNOWN` and `UNREACHABLE` are never idle or healthy (MIND-R01, MIND-R07, MIND-R08, MIND-R09).
-2. Scope is the scope file plus each lane's `agent-msg work scope`, never a lane's focus field or a hard-coded name. Every assignment names an in-scope ticket with fresh scope-query evidence. A stop order names the ticket, its scope relation and the reason. Missing membership is not exclusion.
-3. "No work", "nothing unheld" and "idle" claims cite a same-pass inventory: tickets by state, blockers, open PRs and lane panes. A bounded plan chunk is not an inventory. Builds and timers are not progress (MIND-R24, MIND-R25).
-4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with an assigned list gets its next ticket as an order naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, MIND-R15, MIND-R18, MIND-R31).
-5. An order is confirmed only when lane focus equals its ticket by the deadline; otherwise re-send, then escalate (MIND-R10).
+1. Lane state comes from `fleet tick` and `fleet status`; no own probes replace them. Execute every action addressed to a lane or lead by its `due_by`. `UNKNOWN` → record the row's reason, evidence and defects, route the cause, push nothing; `UNKNOWN` and `UNREACHABLE` are never idle or healthy (MIND-R01, MIND-R07, MIND-R08, MIND-R09).
+2. Scope is the program scope file, and its `[[lanes]]` list is the only roster; never a lane's focus field or a hard-coded name. Every assignment names an in-scope ticket with fresh scope-query evidence. A stop order names the ticket, its scope relation and the reason. Missing membership is not exclusion.
+3. "No work", "nothing unheld" and "idle" claims cite a same-pass inventory: tickets by state, blockers, open PRs and `fleet tick` lane rows. A bounded plan chunk is not an inventory. Builds and timers are not progress (MIND-R24, MIND-R25).
+4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with an assigned list gets its next ticket in a message naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, MIND-R15, MIND-R18, MIND-R31).
+5. A push or `fleet assign` is never acknowledged, confirmed or re-sent. A lane that does not take up its work shows in a later `fleet tick` as IDLE with work assigned; act on that row (MIND-R03).
 6. Deliver each action and ladder rung once, in its tick, with its evidence. Honor shared suppression for repeats; a persistent defect keeps its ticket (MIND-R02, MIND-R04, MIND-R05, MIND-R16).
 7. Send no relay message to a BLOCKED lane. Answer only dialogs a standing order covers, and log each answer; escalate the rest to the lead (MIND-R11, MIND-R12, MIND-R13, MIND-R14, MIND-R19).
 8. Triage a blocker or question before routing it; clear it when a rule, the plan, the code or the tracker answers it (MIND-R32).
@@ -81,7 +83,7 @@ Detail is in [audit.md](references/audit.md).
 
 ## Communication
 
-Send only for an S event, in one line (MIND-R27). A lane gets only S3, S5 and the rule 4 orders.
+Send only for an S event, in one line (MIND-R27). A lane gets only S3, S5 and the rule 4 pushes.
 
 | Code | Event | Say, to whom |
 |---|---|---|
@@ -93,4 +95,4 @@ Send only for an S event, in one line (MIND-R27). A lane gets only S3, S5 and th
 
 When one agent is both minder and orchestrator, S6 runs [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5 in the same pass, with the `Cause / Overlaps / Resolution` line before each `fleet assign`.
 
-**Never send:** N1 progress. N2 what the ticket shows. N3 acks. N4 forwarded findings or verdicts. N5 new work in reply to a message. N6 a rule answer (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.` and send only the missing fact). N7 status polls. N8 broadcasts. N9 repeats in one work cycle. Answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour. Never design fixes, relay review findings or give merge steps. Log each question and its rule; count outbound messages in each check-in. A status request follows [status-request.md](references/status-request.md). Pane evidence follows [herdr-for-leads.md](references/herdr-for-leads.md); dialog answers follow [standing-orders.md](references/standing-orders.md).
+**Never send:** N1 progress. N2 what the ticket shows. N3 acks. N4 forwarded findings or verdicts. N5 new work in reply to a message. N6 a rule answer (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.` and send only the missing fact). N7 status polls. N8 broadcasts. N9 repeats in one work cycle. Answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour. Never design fixes, relay review findings or give merge steps. Log each question and its rule; count outbound messages in each check-in. A status request follows [status-request.md](references/status-request.md). Opening a session to look at it, when a human-style look is truly needed, follows [herdr-for-leads.md](references/herdr-for-leads.md); dialog answers follow [standing-orders.md](references/standing-orders.md).

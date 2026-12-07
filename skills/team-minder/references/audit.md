@@ -9,11 +9,10 @@ Steps match SKILL.md workflow step 4. Rules are numbered as in [SKILL.md](../SKI
 
 | Tool | Ground truth |
 |---|---|
-| Fleet status and tick | Lane roster, direct lane evidence, committed actions and their execution |
+| Fleet status and tick | Scope file `[[lanes]]`, remote artifacts (commits, PRs, ticket comments), committed actions and their execution |
 | Fleet contracts | Producer versions, captures and violations against configured adapters |
-| Herdr state and labels | Pane tail and process; see [herdr-for-leads.md](herdr-for-leads.md) |
 | `ix-build` status | Request owner, state and actual process; no finished entry shown as live |
-| Relay doctor and delivery | Receipts of real handoffs against the destination; queued, delivered and acknowledged kept apart |
+| Relay doctor and delivery | Receipts of real handoffs against the destination; queued and delivered kept apart |
 | Relay hooks and metrics | Source timestamps and scrape freshness against lane activity; missing series are unavailable |
 | Any other tool | Independent source, time, expected and actual result |
 
@@ -85,7 +84,7 @@ Report these counts with the ids behind them:
 | Review rounds and fix PRs per block; PRs changed after review | Review events, `reviewer-dispositions` markers |
 | Open PR pairs sharing files, with paths | GitHub open PR files and intervals |
 | Blocks reassigned or paused, with times | Linear history, assignment record |
-| "What next?" messages from lanes holding no block; idle minutes | Relay log, Herdr activity |
+| "What next?" messages from lanes holding no block; idle minutes | Relay log, `fleet tick` lane rows |
 | Comments per ticket; status-update share; over 20 flagged | Linear comments |
 | Minder messages by recipient | Relay log |
 | Assignment to merge time | Assignment events, merge times |
