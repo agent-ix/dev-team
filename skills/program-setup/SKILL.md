@@ -8,13 +8,13 @@ version: 0.1.0
 
 Run `/program-setup <program>` on the coordinator's host, in the coordinator's
 own pane. The program key is the name used in `[coordinator.programs.<program>]`.
-Examples below use `P` for the program, `TEAM` for its Linear team key and
+Examples below use `P` for the program, `TEAM` for its Linear team and
 `<scope>` for the absolute path of its scope file.
 
 Each step is idempotent. Run its verification first. When the verification
 passes, keep the current value and go to the next step. When it fails, run the
-step and verify again. Record each verification output in the setup record
-(step 11). A step that cannot pass is a blocker: name the missing value and its
+step and verify again. Append each verification output to the setup log,
+`setup-log.md` (step 11). A step that cannot pass is a blocker: name the missing value and its
 owner, and continue with the other steps.
 
 ## Where each setting lives
@@ -30,11 +30,15 @@ Each row names a setting, where it lives and how to check it.
 
 | Setting | Where it lives | Read or check with |
 |---|---|---|
-| Linear team keys | ix-board file, `[fleet] team_keys` | `ix-board fleet status --json` |
+| The program's Linear team | Setup record `setup.toml`, `team` | Step 11 |
+| Ticket-id prefixes recognized on this host | ix-board file, `[fleet] team_keys` | `ix-board fleet status --json` |
 | Fleet lanes and hosts | ix-board file, `[fleet] lanes` and `hosts` | `ix-board fleet status --json` |
-| Per-host build slots and lane capacity | ix-board file, `[fleet.capacity_limits]` per host | `ix-board fleet saturation` |
+| Build slots, lane limit, memory reserve per host | ix-board file, per-host capacity table (below) | `ix-board fleet saturation` |
+| Lane capacity per host | ix-board file, `[fleet_tick.lane_capacity]` | Read the file |
+| Busy-ratio target per host, and default | ix-board file, `[fleet_tick]` | Read the file |
 | Ready-buffer projects and repositories | ix-board file, `[fleet]` | `ix-board fleet saturation` |
 | Orchestrator, minder and lead addresses | ix-board file, `[fleet_tick]` | Read the file |
+| Standing-order file for dialog answers | ix-board file, `[fleet_tick]` (below) | Read the file |
 | Planner per project | ix-board file, `[fleet_tick.planners]` | `ix-board fleet saturation` |
 | Coordinator address, scope file, enforcement | ix-board file, `[coordinator.programs.P]` | Step 5 |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 5 |
@@ -42,14 +46,18 @@ Each row names a setting, where it lives and how to check it.
 | Assignment-list write role | Relay file, `[assign] orchestrator` | Step 4 |
 | A lane's tracker scope | `agent-msg work scope`, in the lane's pane | Step 3 |
 | A lane's current ticket | `agent-msg work focus`, in the lane's pane | Step 3 |
-| Recurring program jobs | `cadence.json` beside the ix-board file | `ix-board cadence due` |
+| Recurring program jobs | `cadence.json` beside the ix-board file | `ix-board cadence due --program P --team TEAM` |
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 |
 | Build admission and memory budget | ix-build host policy on each host | `ix-build policy show` |
-| Plan file, disk floor, tooling lead, feedback project, owner | `setup.toml` in the program record directory | Step 11 |
-| Minder records | The program record directory | List the directory |
+| Disk floor | ix-build host policy, `disk_reserve_bytes` | `ix-build policy show` |
+| Team, plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 |
+| Setup log and minder records | The program record directory | List the directory |
 
 `[fleet]` holds `saturation_projects` and `github_repositories`. `[fleet_tick]`
-holds `orchestrator`, `minder` and `leads`.
+holds `orchestrator`, `minder`, `leads`, `standing_orders_path`,
+`default_busy_target` and the per-host tables `busy_targets` and
+`lane_capacity`. `[fleet.capacity_limits.<host>]` holds `build_slots`,
+`lane_capacity` and `memory_reserve_bytes`.
 
 Only `agent-msg work focus` sets a lane's current ticket.
 `agent-msg focus` sets free text and `agent-msg focuses` manages named focus
@@ -58,7 +66,8 @@ definitions; neither sets the current ticket.
 ## 1. Write the scope file
 
 The scope file lists what the coordinator owns. It uses the ix-board program
-scope format. It has no team key; the Linear team goes in `[fleet] team_keys`.
+scope format. It has no team key; the program's Linear team goes in the setup
+record (step 11).
 
 ```toml
 program = "P"
@@ -80,11 +89,12 @@ address = "host:workspace:tab"
 owns = "What this lane delivers"
 ```
 
-Add the team key to `~/.config/ix-board/config.toml`:
+`[fleet] team_keys` in the ix-board file lists every ticket-id prefix this host
+recognizes in branch and directory names. Add `TEAM` to it when it is missing:
 
 ```toml
 [fleet]
-team_keys = ["TEAM"]
+team_keys = ["TEAM", "OTHER"]
 ```
 
 Verify:
@@ -198,8 +208,16 @@ Run this in the coordinator's own pane. Adoption checks the caller with
    agent-msg status-request "host-a:ws:code,host-b:ws:code"
    ```
 
-2. Wait for every lane to reply. A reply is usable for 45 minutes. A lane that
-   does not reply goes back to step 2.
+   The command prints a request id, `REQUEST_ID` below.
+2. Read the replies:
+
+   ```bash
+   agent-msg status-replies REQUEST_ID
+   ```
+
+   It lists the replies and the lanes that have not replied. A reply is usable
+   for 45 minutes. A Codex pane may hold its reply until it gets an Enter key;
+   check the pane. A lane that does not reply goes back to step 2.
 3. Draft the roster from the replies:
 
    ```bash
@@ -299,30 +317,30 @@ Write `$TEAM_RETRO_HOME/TEAM/config.json` (default root
 `ix-board retro` configuration; [team-retro](../team-retro/SKILL.md) lists
 the fields that make metrics computable.
 
-Verify:
+Verify without writing a snapshot:
 
 ```bash
-ix-board retro snapshot --config "$TEAM_RETRO_HOME/TEAM/config.json" --json
+ix-board retro snapshot --help
+jq 'keys' "$TEAM_RETRO_HOME/TEAM/config.json"
 ```
 
-The snapshot lists metrics. A metric with reason `not configured` names a
-missing field.
+The help lists `--config`, and `jq` parses the file and lists its fields.
+Compare them with the fields team-retro names.
 
 ## 11. Record the remaining values
 
-Write values no tool stores to `~/.local/state/dev-team/<program>/setup.toml`:
+Write values no tool stores to the setup record,
+`~/.local/state/dev-team/<program>/setup.toml`:
 
 ```toml
+team = "TEAM"
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
 tooling_lead = "host:workspace:tab"
 feedback_project = "Linear project for tool defects"
-
-[disk_floor_gb]
-host-a = 100
 ```
 
-Append each step's verification result, with its UTC time, to
+Append each step's verification result, with its UTC time, to the setup log,
 `~/.local/state/dev-team/<program>/setup-log.md`.
 
 Verify: read both files. Every field has a value or a named owner who will
@@ -331,7 +349,7 @@ supply it.
 ## Finish
 
 Report one line per step: step, PASS or BLOCKED, and the evidence. A setup is
-complete when steps 1 to 10 pass. Hand the program to
+complete when steps 1 to 11 pass. Hand the program to
 [team-minder](../team-minder/SKILL.md),
 [fleet-orchestrator](../fleet-orchestrator/SKILL.md) or
 [program-manager](../program-manager/SKILL.md).

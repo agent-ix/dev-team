@@ -12,7 +12,7 @@ The orchestrator assigns, the code lead reviews and merges, the planner keeps th
 
 ## Inputs
 
-Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `ladder.jsonl`, `answers.jsonl`, `escalations.md`, `tools.md` and `process.md`.
+Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `ladder.jsonl`, `answers.jsonl`, `escalations.md`, `tools.md` (audit §1) and `process.md`.
 
 ## Workflow
 
@@ -28,7 +28,7 @@ Read the program key, scope, lanes, addresses, capacity targets, host policy and
 
 1. Scheduled prompt → run only its named procedure; create no loop, even when the listing is empty.
 2. List jobs (`CronList`) → for each name above that is missing, create it (`CronCreate`, name in the prompt). Keep existing ones. Keep phases off :00 and :30.
-3. List again → record ids, prompts and next runs. A wrong cadence → report it; do not delete the job (rule 12).
+3. List again → record ids, prompts and next runs. A wrong cadence → report it; do not delete the job (rule 13).
 4. No scheduler → run one tick, record the missing loops, ask once for a scheduler. No private background loop.
 
 ### 2. Tick (every interval)
@@ -41,7 +41,7 @@ Detail is in [tick.md](references/tick.md).
 4. `push_next_ticket` → send the first ticket on the lane's list as an order; confirm by focus (tick.md §4; rules 4, 5).
 5. Dialog or queued question → answer per a matching standing order, else escalate (tick.md §5; rule 7).
 6. Open lane condition → send the ladder rung due this tick (tick.md §6; rule 6).
-7. Report, open tool failures first (rule 13).
+7. Report, open tool failures first (rule 14).
 
 ### 3. Check-in (every 30 minutes)
 
@@ -51,7 +51,7 @@ Detail is in [checkin.md](references/checkin.md).
 2. Each lane → read its remote artifacts of the last 60 minutes → set its check-in verdict (rule 3).
 3. Incomplete tool or two-lane host sample → read the pane tail, build requests and branch; label it fallback.
 4. SUSPECT or IDLE-CONFIRMED → correct it in this pass; second in a row → escalate with both records.
-5. Capacity and host health → route UNDER, IDLE and overload (rules 10, 11).
+5. Capacity and host health → route UNDER, IDLE and overload; clean below the disk reserve (rules 11, 12).
 6. Open PRs in the program repositories → route reviewed, conflict-free PRs for merge (rule 9).
 7. Write record fields A to G, then report in at most six lines.
 
@@ -59,7 +59,7 @@ Detail is in [checkin.md](references/checkin.md).
 
 Detail is in [audit.md](references/audit.md).
 
-1. Coordinator check, fleet status, tick and `ix-board fleet contracts check --json` → list failing tools first (rule 13).
+1. Coordinator check, fleet status, tick and `ix-board fleet contracts check --json` → list failing tools first (rule 14).
 2. Test each tool used against ground truth on two lanes per host.
 3. Reread four check-ins and the escalation log → list cadence, record and assignment failures; fix each.
 4. Self-review the failure classes, list tool friction, and audit assignment and slicing.
@@ -67,19 +67,20 @@ Detail is in [audit.md](references/audit.md).
 
 ## Rules
 
-1. Lane state comes from `fleet tick` and `fleet status`; no own probes replace them. Execute every action addressed to a lane or lead by its `due_by`. `UNKNOWN` → inspect the pane, push nothing; it is never idle or healthy (MIND-R01, R07, R08, R09).
+1. Lane state comes from `fleet tick` and `fleet status`; no own probes replace them. Execute every action addressed to a lane or lead by its `due_by`. `UNKNOWN` → inspect the pane, push nothing; `UNKNOWN` and `UNREACHABLE` are never idle or healthy (MIND-R01, MIND-R07, MIND-R08, MIND-R09).
 2. Scope is the scope file plus each lane's `agent-msg work scope`, never a lane's focus field or a hard-coded name. Every assignment names an in-scope ticket with fresh scope-query evidence. A stop order names the ticket, its scope relation and the reason. Missing membership is not exclusion.
-3. "No work", "nothing unheld" and "idle" claims cite a same-pass inventory: tickets by state, blockers, open PRs and lane panes. A bounded plan chunk is not an inventory. Builds and timers are not progress (MIND-R24, R25).
-4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with an assigned list gets its next ticket as an order naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, R15, R18, R31).
+3. "No work", "nothing unheld" and "idle" claims cite a same-pass inventory: tickets by state, blockers, open PRs and lane panes. A bounded plan chunk is not an inventory. Builds and timers are not progress (MIND-R24, MIND-R25).
+4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with an assigned list gets its next ticket as an order naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, MIND-R15, MIND-R18, MIND-R31).
 5. An order is confirmed only when lane focus equals its ticket by the deadline; otherwise re-send, then escalate (MIND-R10).
-6. Deliver each action and ladder rung once, in its tick, with its evidence. Honor shared suppression for repeats; a persistent defect keeps its ticket (MIND-R02, R04, R05, R16).
-7. Send no relay message to a BLOCKED lane. Answer only dialogs a standing order covers, and log each answer; escalate the rest to the lead (MIND-R11 to R14, R19).
+6. Deliver each action and ladder rung once, in its tick, with its evidence. Honor shared suppression for repeats; a persistent defect keeps its ticket (MIND-R02, MIND-R04, MIND-R05, MIND-R16).
+7. Send no relay message to a BLOCKED lane. Answer only dialogs a standing order covers, and log each answer; escalate the rest to the lead (MIND-R11, MIND-R12, MIND-R13, MIND-R14, MIND-R19).
 8. Triage a blocker or question before routing it; clear it when a rule, the plan, the code or the tracker answers it (MIND-R32).
-9. Route a reviewed, conflict-free PR for merge at once; a changed head needs only a delta review; a moved main is no blocker. Route PR tripwires and leads waiting 20 minutes with no named wait (MIND-R22, R23, R34).
-10. Never pause, hold, drain, reorder or change a host queue. A build queued over 10 minutes is a blocker for its lane (MIND-R33).
-11. Classify capacity FULL, UNDER, IDLE or UNKNOWN apart from activity; route UNDER and IDLE in the same pass (MIND-R30).
-12. Remove a loop only on the owner's explicit instruction; a planning lead's relayed owner instruction counts (MIND-R06, R28).
-13. A failing deterministic tool is HIGH and tops every report with its ticket, owner, ETA and fallback (MIND-R26).
+9. Route a reviewed, conflict-free PR for merge at once. A changed head needs only a delta review; a moved main or a missing aggregate gate is not a merge blocker. Route PR tripwires and leads waiting 20 minutes with no named wait (MIND-R22, MIND-R23, MIND-R34).
+10. Never pause, hold, drain, reorder or change a host queue. A build queued over 10 minutes is sent as S1 to the lane's lead with the `ix-build` queue evidence (MIND-R33).
+11. Below the disk reserve, delete only `target/` directories idle over 1 hour that no live process uses (check process cwd and command lines). Never delete backups or source. Log what was freed (MIND-R35).
+12. Classify capacity apart from activity. FULL: configured coder slots per lane are staffed and host CPU and memory targets are met. UNDER: safe capacity is unused while the plan has unheld items or a host can take more load. IDLE: capacity is free with no assigned work or load. Missing targets or evidence are UNKNOWN, never FULL. A recent artifact proves activity, not FULL. Route UNDER and IDLE in the same pass, keeping each lane's queue at two or more tickets per ORCH-R03 (MIND-R30).
+13. Remove a loop only on the owner's explicit instruction. A planning lead's relayed owner instruction counts; an ambiguous request does not (MIND-R06, MIND-R28).
+14. A failing deterministic tool is HIGH and tops every report with its ticket, owner, ETA and fallback (MIND-R26).
 
 ## Communication
 

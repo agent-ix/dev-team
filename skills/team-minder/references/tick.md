@@ -43,14 +43,14 @@ Route these gaps once as `interim_mode` and keep them in each tick record:
 
 | Gap | Rules |
 |---|---|
-| Ladder state kept in `ladder.jsonl` until the ledger holds it | MIND-R04, R05 |
+| Ladder state kept in `ladder.jsonl` until the ledger holds it | MIND-R04, MIND-R05 |
 | Dialog answers kept in `answers.jsonl` until the answer log exists | MIND-R12 |
 | Escalations carry a condition key until ledger action ids exist | MIND-R16 |
-| Lead waits and PR tripwires read from `fleet status` and `gh` | MIND-R22, R23 |
+| Lead waits and PR tripwires read from `fleet status` and `gh` | MIND-R22, MIND-R23 |
 
 ## 3. Row actions
 
-Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE`, `UNKNOWN`. `stale_order` and `unreported_branch` are flags; record them, they do not change the class. A lane send outside S3, S5 and §4 orders goes to its lead or orchestrator with the original target and action id.
+Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE`, `UNKNOWN`. `stale_order` and `unreported_branch` are flags; record them, they do not change the class. Lane sends follow the SKILL [Communication](../SKILL.md#communication) section.
 
 | Class or action | Action |
 |---|---|
@@ -69,7 +69,7 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 | PR past a tripwire: over 2 review rounds, over 15 commits (not a Block), 3 hours still | PR, counts, last movement to its lead. |
 | `UNREACHABLE` | One message per host to the orchestrator, listing its lanes. |
 
-Build waits come from `ix-build` queue state. Launch a scheduled check only through the `cargo` shim or `ix-build run --class <class> -- cargo ...`. A build queued over 10 minutes goes to its lane to resubmit smaller or on a host with capacity (rule 10).
+Build waits come from `ix-build` queue state. Launch a scheduled check only through the `cargo` shim or `ix-build run --class <class> -- cargo ...`. A build queued over 10 minutes: rule 10.
 
 ## 4. Push the next ticket
 
@@ -96,7 +96,7 @@ A lane condition from §2 to §5 starts a ladder in the tick it is found. Key it
 | 2 | After 2 intervals | The lane's lead (none → orchestrator) |
 | 3 | After 3 intervals | The orchestrator |
 
-Send each rung even if the recipient had an earlier one. The ladder ends when the condition clears. Apart from scope reports, never message the owner. Each escalation carries its condition key and the row's `class`, `reason`, `state_age_secs`, `evidence`, `focus` and `run_ms`.
+Send each rung even if the recipient had an earlier one (rule 6). The ladder ends when the condition clears. Each escalation carries its condition key and the row's `class`, `reason`, `state_age_secs`, `evidence`, `focus` and `run_ms`.
 
 ## Output
 

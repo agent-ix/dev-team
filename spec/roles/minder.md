@@ -203,8 +203,9 @@ that reads it names its producer here:
 | MIND-R30 | Each minder pass SHALL classify capacity separately from activity as FULL, UNDER, IDLE, or UNKNOWN, using site-configured coder slots per lane and CPU/memory targets per host plus verified evidence; it SHALL route UNDER and IDLE for additional work or capacity correction in the same pass, and UNKNOWN SHALL NOT count as FULL. | MIND-O04 | underused-capacity | Working lanes and hosts left below configured targets |
 | MIND-R31 | When an idle lane and ready, unblocked work in the configured scope exist in the same pass, the minder SHALL get the lane an assignment in that pass, through the orchestrator or, when it holds both roles, directly; it SHALL NOT ask the owner whether the lane should wait or stop. | MIND-O01 | idle-lane-questioned | Idle lanes left waiting on an owner question while in-scope work was open |
 | MIND-R32 | Before routing or escalating a blocker or lane question, the minder SHALL triage it and clear it itself when a standing rule, the plan, the code or the tracker answers it; it SHALL escalate only a blocker it cannot clear. | MIND-O03 | trivial-escalation | Trivial blockers escalated to the owner while a rule answered them |
-| MIND-R33 | The minder SHALL NOT pause, hold, drain, reorder or change the policy of any host build queue; a build queued more than 10 minutes SHALL be routed in the same pass as a blocker to its lane, which resubmits it smaller or on a host with capacity. | MIND-O03 | queue-intervention | A paused host queue stalled every lane on that host |
+| MIND-R33 | The minder SHALL NOT pause, hold, drain, reorder or change the policy of any host build queue; it SHALL send a build queued more than 10 minutes as S1 to the lane's lead in the same pass, with the ix-build queue evidence. | MIND-O03 | queue-intervention | A paused host queue stalled every lane on that host |
 | MIND-R34 | Each check-in SHALL list open pull requests in the configured repositories and route each reviewed, conflict-free pull request to its code lead for merge in the same pass; a changed head needs only a delta review, and a moved main or a missing aggregate gate is not a merge blocker. | MIND-O01 | mergeable-pr-left-open | Reviewed pull requests left open while lanes waited on them |
+| MIND-R35 | When free disk on a host is below its ix-build `disk_reserve_bytes`, the minder SHALL delete only `target/` directories idle for more than one hour that no live process uses, checked against process working directories and command lines; it SHALL NOT delete backups or source, and SHALL log what it freed. | MIND-O04 | unsafe-cleanup | Owner rule: idle build output is cleaned on every host; backups, source and live directories are kept |
 
 ## Evaluations
 
@@ -212,7 +213,7 @@ that reads it names its producer here:
 |---|---|---|---|---|---|---|---|---|---|---|
 | MIND-R01-E1 | MIND-R01 | ledger | ledger.investigate_lane_actions | deterministic | ledger.investigate_lane_unexecuted_ticks | evaluator | = | 0 | ticks | tick |
 | MIND-R02-E1 | MIND-R02 | ledger | ledger.failed_probe_ticks | deterministic | ledger.probe_failure_without_routed_defect | evaluator | = | 0 | ticks | tick |
-| MIND-R02-E2 | MIND-R02 | transcript | ledger.failed_probe_ticks | judgement | rubric-minder@9#failed-probe | director | >= | 2 | score | daily |
+| MIND-R02-E2 | MIND-R02 | transcript | ledger.failed_probe_ticks | judgement | rubric-minder@10#failed-probe | director | >= | 2 | score | daily |
 | MIND-R03-E1 | MIND-R03 | relay-receipts | ledger.push_next_ticket_actions | deterministic | relay.push_next_ticket_unsent_in_tick | evaluator | = | 0 | actions | tick |
 | MIND-R04-E1 | MIND-R04 | ledger | ledger.ladder_rungs_emitted | deterministic | ledger.escalation_rung_send_latency_max | evaluator | <= | 1 | tick intervals | tick |
 | MIND-R05-E1 | MIND-R05 | ledger | ledger.ladder_rungs_emitted | deterministic | ledger.escalation_rungs_suppressed | evaluator | = | 0 | rungs | tick |
@@ -220,35 +221,38 @@ that reads it names its producer here:
 | MIND-R07-E1 | MIND-R07 | ledger | hooks.minder_turns | deterministic | ledger.minder_turns_without_committed_tick | evaluator | = | 0 | turns | tick |
 | MIND-R08-E1 | MIND-R08 | transcript | hooks.minder_turns | deterministic | transcript.minder_own_probe_commands | evaluator | = | 0 | commands | session-end |
 | MIND-R09-E1 | MIND-R09 | ledger | ledger.minder_addressed_actions | deterministic | ledger.tick_actions_unexecuted_by_minder | evaluator | = | 0 | actions | tick |
-| MIND-R09-E2 | MIND-R09 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@9#liveness | team-retro | >= | 2 | score | 3h |
+| MIND-R09-E2 | MIND-R09 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@10#liveness | team-retro | >= | 2 | score | 3h |
 | MIND-R10-E1 | MIND-R10 | ledger | ledger.minder_orders_unconfirmed_at_deadline | deterministic | ledger.unconfirmed_orders_not_resent_or_escalated | evaluator | = | 0 | orders | tick |
-| MIND-R10-E2 | MIND-R10 | transcript | ledger.minder_orders_unconfirmed_at_deadline | judgement | rubric-minder@9#overdue-order | team-retro | >= | 2 | score | 3h |
+| MIND-R10-E2 | MIND-R10 | transcript | ledger.minder_orders_unconfirmed_at_deadline | judgement | rubric-minder@10#overdue-order | team-retro | >= | 2 | score | 3h |
 | MIND-R11-E1 | MIND-R11 | ledger | ledger.answer_dialog_actions | deterministic | ledger.answer_dialog_latency_max | evaluator | <= | 1 | tick intervals | tick |
-| MIND-R11-E2 | MIND-R11 | transcript | ledger.answer_dialog_actions | judgement | rubric-minder@9#dialog-answer | team-retro | >= | 2 | score | 3h |
+| MIND-R11-E2 | MIND-R11 | transcript | ledger.answer_dialog_actions | judgement | rubric-minder@10#dialog-answer | team-retro | >= | 2 | score | 3h |
 | MIND-R12-E1 | MIND-R12 | transcript | ledger.answer_dialog_actions | deterministic | transcript.dialog_answers_missing_from_answer_log | evaluator | = | 0 | answers | session-end |
 | MIND-R13-E1 | MIND-R13 | relay-receipts | ledger.escalate_block_actions | deterministic | relay.escalate_block_without_lead_message | evaluator | = | 0 | actions | tick |
-| MIND-R13-E2 | MIND-R13 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@9#login-blocker | director | >= | 2 | score | daily |
+| MIND-R13-E2 | MIND-R13 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@10#login-blocker | director | >= | 2 | score | daily |
 | MIND-R14-E1 | MIND-R14 | transcript | ledger.escalate_block_actions | deterministic | transcript.answers_sent_while_escalate_block_open | evaluator | = | 0 | answers | session-end |
-| MIND-R14-E2 | MIND-R14 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@9#uncovered-answer | director | >= | 2 | score | daily |
+| MIND-R14-E2 | MIND-R14 | transcript | ledger.escalate_block_actions | judgement | rubric-minder@10#uncovered-answer | director | >= | 2 | score | daily |
 | MIND-R15-E1 | MIND-R15 | relay-receipts | relay.minder_orders | deterministic | relay.minder_orders_without_expect_ticket | evaluator | = | 0 | orders | tick |
 | MIND-R16-E1 | MIND-R16 | transcript | ledger.ladder_rungs_emitted | deterministic | transcript.escalations_without_action_reference | evaluator | = | 0 | escalations | session-end |
-| MIND-R16-E2 | MIND-R16 | transcript | ledger.ladder_rungs_emitted | judgement | rubric-minder@9#evidence-cited | team-retro | >= | 2 | score | 3h |
+| MIND-R16-E2 | MIND-R16 | transcript | ledger.ladder_rungs_emitted | judgement | rubric-minder@10#evidence-cited | team-retro | >= | 2 | score | 3h |
 | MIND-R17-E1 | MIND-R17 | relay-receipts | ledger.dead_lane_ticks | deterministic | relay.dead_lane_without_orchestrator_message | evaluator | = | 0 | lanes | tick |
 | MIND-R18-E1 | MIND-R18 | relay-receipts | ledger.idle_empty_list_ticks | deterministic | relay.idle_empty_list_without_orchestrator_message | evaluator | = | 0 | lanes | tick |
 | MIND-R19-E1 | MIND-R19 | relay-receipts | ledger.blocked_lane_ticks | deterministic | relay.minder_sends_to_blocked_lane | evaluator | = | 0 | messages | tick |
 | MIND-R20-E1 | MIND-R20 | relay-receipts | ledger.escalate_drain_actions | deterministic | relay.escalate_drain_without_lead_message | evaluator | = | 0 | actions | tick |
 | MIND-R21-E1 | MIND-R21 | relay-receipts | ledger.orchestrator_addressed_actions | deterministic | relay.orchestrator_executed_actions_without_orchestrator_message | evaluator | = | 0 | actions | tick |
-| MIND-R22-E1 | MIND-R22 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@9#lead-wait | team-retro | >= | 2 | score | 3h |
-| MIND-R23-E1 | MIND-R23 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@9#pr-tripwire | team-retro | >= | 2 | score | 3h |
-| MIND-R24-E1 | MIND-R24 | transcript | hooks.minder_turns | judgement | rubric-minder@9#verified-checkin | team-retro | >= | 2 | score | 3h |
-| MIND-R25-E1 | MIND-R25 | transcript | hooks.minder_turns | judgement | rubric-minder@9#process-audit | team-retro | >= | 2 | score | 3h |
-| MIND-R25-E2 | MIND-R25 | transcript | hooks.minder_turns | judgement | rubric-minder@9#assignment-efficiency-audit | team-retro | >= | 2 | score | 3h |
-| MIND-R26-E1 | MIND-R26 | transcript | hooks.minder_turns | judgement | rubric-minder@9#failing-tools | team-retro | >= | 2 | score | 3h |
-| MIND-R27-E1 | MIND-R27 | transcript | hooks.minder_turns | judgement | rubric-minder@9#coordination-scope | team-retro | >= | 2 | score | 3h |
-| MIND-R28-E1 | MIND-R28 | transcript | hooks.minder_turns | judgement | rubric-minder@9#three-loop-setup | team-retro | >= | 2 | score | 3h |
-| MIND-R29-E1 | MIND-R29 | transcript | hooks.minder_turns | judgement | rubric-minder@9#tool-friction | team-retro | >= | 2 | score | 3h |
-| MIND-R31-E1 | MIND-R31 | transcript | hooks.minder_turns | judgement | rubric-minder@9#fresh-work-inventory | team-retro | >= | 2 | score | 3h |
-| MIND-R32-E1 | MIND-R32 | transcript | hooks.minder_turns | judgement | rubric-minder@9#coordination-scope | team-retro | >= | 2 | score | 3h |
+| MIND-R22-E1 | MIND-R22 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@10#lead-wait | team-retro | >= | 2 | score | 3h |
+| MIND-R23-E1 | MIND-R23 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@10#pr-tripwire | team-retro | >= | 2 | score | 3h |
+| MIND-R24-E1 | MIND-R24 | transcript | hooks.minder_turns | judgement | rubric-minder@10#verified-checkin | team-retro | >= | 2 | score | 3h |
+| MIND-R25-E1 | MIND-R25 | transcript | hooks.minder_turns | judgement | rubric-minder@10#process-audit | team-retro | >= | 2 | score | 3h |
+| MIND-R25-E2 | MIND-R25 | transcript | hooks.minder_turns | judgement | rubric-minder@10#assignment-efficiency-audit | team-retro | >= | 2 | score | 3h |
+| MIND-R26-E1 | MIND-R26 | transcript | hooks.minder_turns | judgement | rubric-minder@10#failing-tools | team-retro | >= | 2 | score | 3h |
+| MIND-R27-E1 | MIND-R27 | transcript | hooks.minder_turns | judgement | rubric-minder@10#coordination-scope | team-retro | >= | 2 | score | 3h |
+| MIND-R28-E1 | MIND-R28 | transcript | hooks.minder_turns | judgement | rubric-minder@10#three-loop-setup | team-retro | >= | 2 | score | 3h |
+| MIND-R29-E1 | MIND-R29 | transcript | hooks.minder_turns | judgement | rubric-minder@10#tool-friction | team-retro | >= | 2 | score | 3h |
+| MIND-R31-E1 | MIND-R31 | transcript | hooks.minder_turns | judgement | rubric-minder@10#idle-assignment | team-retro | >= | 2 | score | 3h |
+| MIND-R32-E1 | MIND-R32 | transcript | hooks.minder_turns | judgement | rubric-minder@10#blocker-triage | team-retro | >= | 2 | score | 3h |
+| MIND-R33-E1 | MIND-R33 | transcript | hooks.minder_turns | judgement | rubric-minder@10#queue-hands-off | team-retro | >= | 2 | score | 3h |
+| MIND-R34-E1 | MIND-R34 | transcript | hooks.minder_turns | judgement | rubric-minder@10#merge-routing | team-retro | >= | 2 | score | 3h |
+| MIND-R35-E1 | MIND-R35 | transcript | hooks.minder_turns | judgement | rubric-minder@10#disk-cleanup | team-retro | >= | 2 | score | 3h |
 
 ## Evaluation notes
 

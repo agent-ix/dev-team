@@ -17,9 +17,9 @@ Steps match SKILL.md workflow step 4. Rules are numbered as in [SKILL.md](../SKI
 | Relay hooks and metrics | Source timestamps and scrape freshness against lane activity; missing series are unavailable |
 | Any other tool | Independent source, time, expected and actual result |
 
-3. List every misreport, outage or unusable tool since the last audit, resolved ones included: invocation, time, expected and actual, exit and stderr, impact, ticket, owner, ETA, fallback.
+3. Append every misreport, outage or unusable tool since the last audit to `tools.md`, resolved ones included: invocation, time, expected and actual, exit and stderr, impact, ticket, owner, ETA, fallback.
 4. An entry with no ticket in the feedback project and no message to the tooling lead → file or send it now. Reuse the ticket of a persistent defect.
-5. A broken deterministic tool or contract violation is HIGH (rule 13). A notice is not a defect.
+5. A broken deterministic tool or contract violation is HIGH (rule 14). A notice is not a defect.
 6. Owner or ETA still missing after one audit interval → escalate through the orchestrator with ticket and elapsed time.
 7. State which tools work, fail or are untested, and the fallback used.
 

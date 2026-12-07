@@ -30,7 +30,7 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 ## Loop setup (first thing, once)
 
-1. **Already in a loop:** if this prompt is a loop's scheduled prompt, or a loop for it is active (the harness's scheduler listing; `CronList` in Claude Code), skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@9#loop-alive` check scores `n/a`.
+1. **Already in a loop:** if this prompt is a loop's scheduled prompt, or a loop for it is active (the harness's scheduler listing; `CronList` in Claude Code), skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@10#loop-alive` check scores `n/a`.
 2. **Claude Code, not in a loop:** invoke the `loop` skill with `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
 3. **No loop support:** ask the user once for a scheduler and give them `/loop 3h /team-retro <team>`; run one tick now.
 
@@ -50,7 +50,7 @@ measurements unavailable. Do not substitute hand-computed metrics.
 
 For the QSL program, `/team-retro` is part of the program and runs in an
 independent session. It grades the minder's two-hour assignment and efficiency
-audit with `rubric-minder@9#assignment-efficiency-audit`; the minder does not
+audit with `rubric-minder@10#assignment-efficiency-audit`; the minder does not
 grade its own audit.
 
 1. Read the last retro in `$TEAM_RETRO_HOME/<team>/retros/` and `actions.jsonl`. Re-check every open action first; close it with evidence or carry it forward.
@@ -92,7 +92,7 @@ assigning by test row caused seven A2 PRs and overlapping work, and proposes a
 cause map before H2. The records through 17:25Z contain later check-ins but no
 later two-hour audit; they do not show all seven assignment-efficiency areas
 being evaluated or each finding having a named owner. Score
-`rubric-minder@9#assignment-efficiency-audit = 1`: the slicing problem and a
+`rubric-minder@10#assignment-efficiency-audit = 1`: the slicing problem and a
 corrective step are evidenced, but the audit coverage and ownership are
 incomplete.
 
