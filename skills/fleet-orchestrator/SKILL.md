@@ -12,10 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 12. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
-Builds run through the PATH `cargo` shim or
-`ix-build run --class <must-fix|point|block|periodic> -- cargo ...`.
-In `lease_accounted` mode, the scheduler admits a lease when its cap plus the
-active lease caps fit the configured memory budget.
+Builds run through ix-build, whose admission is described in the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill.
 
 ## Tool availability
 
@@ -51,14 +48,14 @@ Each cycle start and end is recorded in the ledger as a cycle event (SWM-255). "
 
 ### 1. Read fleet status
 
-Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. A health claim requires `complete: true`, no defects and trustworthy rows for the configured scope. Exit 0 can carry partial evidence and is insufficient alone. Notices do not make rows untrustworthy (ORCH-R07).
+Run `ix-board fleet status --json` under a 120 second timeout and keep its exit status, stdout and stderr. Exit codes and fields are in the [`fleet status` reference](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-status). A health claim requires `complete: true`, no defects and trustworthy rows for the configured scope. Exit 0 can carry partial evidence and is insufficient alone. Notices do not make rows untrustworthy (ORCH-R07).
 
-| Result | Meaning | Action |
-|---|---|---|
-| Exit 0, `complete: true`, no defects, with scoped rows | Complete scoped evidence; notices may be present | Act on every row. A health statement may cite this run, in this cycle. |
-| Any exit with `complete: false`, defects or unavailable scoped evidence | Partial evidence; exit 0 is possible | Act on supported evidence, route defects (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
-| No rows in the configured scope | Fleet coverage unavailable | Route an `empty_fleet` defect; never call the fleet healthy. |
-| Exit 3, 4, other, timeout, or command missing | No rows | Treat as a probe defect (step 2) and make no health statement (ORCH-R07). |
+| Result | Action |
+|---|---|
+| Exit 0, `complete: true`, no defects, scoped rows | Act on every row. A health statement may cite this run, in this cycle. |
+| `complete: false`, defects or unavailable scoped evidence, at any exit | Act on supported evidence, route defects (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
+| No rows in the configured scope | Route an `empty_fleet` defect; never call the fleet healthy. |
+| Exit 3, 4, other, timeout, or command missing | Treat as a probe defect (step 2) and make no health statement (ORCH-R07). |
 
 The words "in target", "all hosts", "healthy" and "saturated" appear in output only next to the exit-0 run that supports them, from the same cycle. Otherwise the output says what was measured and that the run was incomplete (ORCH-R07).
 
@@ -141,19 +138,15 @@ A failed tracker write leaves the assignment unconfirmed; route it as a defect (
 
 ### 6. Confirm the outcome
 
-`fleet assign` waits for the acknowledgement deadline (default 5 minutes) and prints one result. Only `confirmed`, meaning the lane's derived focus equals the first assigned ticket, counts as delivered, and the command exits zero only for `confirmed` (ORCH-R05). `Queued`, `Delivered` and `Acted` receipts are not confirmation (ORCH-R04).
+`fleet assign` waits for the acknowledgement deadline and prints one result. Results, refusals and exit codes are in the [`fleet assign` reference](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-assign); `ix-board fleet assign --help` gives the installed spellings. Only `confirmed` counts as delivered (ORCH-R05). `Queued`, `Delivered` and `Acted` receipts are not confirmation (ORCH-R04).
 
-| Result | Meaning | Action in the cycle it is recorded |
-|---|---|---|
-| `confirmed` | Focus equals the first ticket | None. |
-| `acted_not_focused` | The session acted on another ticket | Re-assign, or escalate to the lane's code lead (ORCH-R04). |
-| `ack_expired` | Delivered, no acknowledgement in time | Re-assign, or escalate to the lane's code lead (ORCH-R04). |
-| `timed_out` | `AckExpired` with no `Delivered` receipt | Re-assign, or escalate to the lane's code lead (ORCH-R04). |
-| Refused before any send: ticket unreadable, Done, Canceled or merged; ticket in another lane's list; `host_registry_stale`; `own_lane`; `no_recipient`; ticket text with an unsafe character; caller without `[assign] orchestrator = true` in the ix-relay configuration | Nothing was sent and no list was written | Clear a cause the orchestrator can clear and assign again in the cycle (ORCH-R05). Route every other cause as a defect (ORCH-R08). |
-| Refused for an order body over 4096 bytes | One order carries the full text of every ticket and is never split | Route the refusal as a defect (ORCH-R03, ORCH-R08). Assign a shorter chain only if two or more tickets still fit. |
-| Non-zero exit after an accepted send (list write failed, or `ledger_unwritable`) | The command names the sent order | Treat as unconfirmed and re-assign (ORCH-R04). Route `ledger_unwritable` as a defect (ORCH-R08). |
-
-The result strings and refusals are those of ix-board FR-035; run `ix-board fleet assign --help` for the installed spellings and exit codes.
+| Result | Action in the cycle it is recorded |
+|---|---|
+| `confirmed` | None. |
+| `acted_not_focused`, `ack_expired`, `timed_out` | Re-assign, or escalate to the lane's code lead (ORCH-R04). |
+| Refused for an order body over 4096 bytes | Route the refusal as a defect; never split one order (ORCH-R03, ORCH-R08). Assign a shorter chain only if two or more tickets still fit. |
+| Any other refusal before a send (exit 3) | Clear a cause the orchestrator can clear and assign again in the cycle (ORCH-R05). Route every other cause as a defect (ORCH-R08). |
+| Exit 4 after an accepted send | Treat as unconfirmed and re-assign (ORCH-R04). Route `ledger_unwritable` as a defect (ORCH-R08). |
 
 ### 7. Reach zero plan-coverage gaps
 
@@ -183,7 +176,7 @@ its disposition and honoring shared suppression before repeating the request:
 Capacity discovery and the step-down rules are in [references/capacity-discovery.md](references/capacity-discovery.md). Each cycle, for every host:
 
 - No host runs above its recorded level, except in a discovery run of at most 8 steps (ORCH-R21).
-- A host with no recorded level enters discovery when its latest saturation sample is no older than 10 minutes and shows a current registry lease and covered demand, no run is open, fewer than two runs started that UTC day, no step-down cool-off is active, and capacity history can record the run. For a positive lane count, demand uses supplied lanes plus the host's ready share. For a zero-lane host with a current registry lease, the discovery-start demand gate is met when the ready buffer minus all hosts' unsupplied lanes, taken as zero when negative, plus the tickets queued behind the first ticket of any reachable lane's assignment list, is at least one. Zero-lane bootstrap does not cover a capacity-step window. A positive target-buffer deficit does not prevent discovery (ORCH-R20). While `fleet capacity` is not installed or capacity history is unavailable no run starts (Interim mode).
+- A host with no recorded level enters discovery when the start conditions in [capacity-discovery.md](references/capacity-discovery.md#procedure-per-host) step 1 hold (ORCH-R20). While `fleet capacity` is not installed or capacity history is unavailable no run starts (Interim mode).
 - Lower a host's lane count for a thermal or memory reason only with scheduler evidence at that time: an active pause, an admission block, a build abort, or memory headroom below reserve (ORCH-R12).
 
 ### 10. Answer "who owns X"

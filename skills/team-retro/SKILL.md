@@ -30,11 +30,11 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 ## Loop setup (first thing, once)
 
-1. **Already in a loop:** if this prompt is a loop's scheduled prompt, or a loop for it is active (the harness's scheduler listing; `CronList` in Claude Code), skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@10#loop-alive` check scores `n/a`.
-2. **Claude Code, not in a loop:** invoke the `loop` skill with `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
-3. **No loop support:** ask the user once for a scheduler and give them `/loop 3h /team-retro <team>`; run one tick now.
+Follow the shared [loop procedure](../team-minder/references/loops.md) for one loop per team, with these choices:
 
-A session's crons expire. At every start, if the scheduler listing shows no loop for this team, create it again.
+- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@10#loop-alive` check scores `n/a`.
+- Create it with the `loop` skill as `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
+- With no loop support, give the user `/loop 3h /team-retro <team>` and run one tick now.
 
 ## Prerequisites
 

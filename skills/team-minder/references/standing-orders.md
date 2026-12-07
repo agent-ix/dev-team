@@ -2,7 +2,7 @@
 
 This file is the allow-rule for dialog and queued-question answers (SWM-226). The minder answers a lane only when exactly one order below matches what is on screen (MIND-R11), and logs every answer with the order id (MIND-R12). Everything else goes to the lane's lead, and the minder sends nothing to the pane (MIND-R13, MIND-R14). When the `fleet tick` standing-order file lands (SWM-256), its orders replace this table and `answer_dialog` actions carry the order id.
 
-The orders restate the owner's standing authorizations in the user `CLAUDE.md`. A dialog or queued question matches an order only when every condition in its row holds. Conditions marked *tracker* are checked in Linear or GitHub, not on the screen; if the check cannot be made, the order does not match.
+The owner's user `CLAUDE.md` is the source of these authorizations; this table holds only the narrow answers the minder gives under them. A dialog or queued question matches an order only when every condition in its row holds. Conditions marked *tracker* are checked in Linear or GitHub, not on the screen; if the check cannot be made, the order does not match.
 
 | Order | Applies to | Prompt | Conditions | Answer |
 |---|---|---|---|---|
