@@ -1,6 +1,6 @@
 # Answer a status-request
 
-This page is a relay procedure; it moves to the ix-relay `msg` skill.
+This page is a relay procedure.
 
 Answering a `status-request` is an obligation of every relay lane, not a minder role rule. It answers a lead's request; the minder never starts one.
 

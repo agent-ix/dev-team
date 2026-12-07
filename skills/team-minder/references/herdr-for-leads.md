@@ -1,6 +1,6 @@
 # Herdr for leads
 
-This page is a relay procedure; it moves to the ix-relay tool skills.
+This page is a relay procedure.
 
 Use for configured ground-truth reads and authorized standing-order input, not status polling or bypassing MIND-R27. Before pane control, verify `HERDR_ENV=1`; otherwise report missing verified context and stop pane control. Read `herdr --skill` if its instructions are not already loaded. The installed binary's `--help` is authoritative.
 

@@ -121,7 +121,7 @@
     },
     {
       "name": "team-minder",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "files": [
         "SKILL.md",
         "references/tick.md",
@@ -144,7 +144,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "files": [
         "SKILL.md",
         "references/measures.md",
