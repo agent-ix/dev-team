@@ -1,35 +1,35 @@
 # Tick
 
-Steps match SKILL.md workflow step 2. Rules are numbered as in [SKILL.md](../SKILL.md#rules). Record the scope query, command, UTC time, actions and findings in the tick log.
+Steps match SKILL.md workflow step 2. Rules are numbered as in [SKILL.md](../SKILL.md#rules). Record the scope query, command, UTC time, actions and findings in the tick log. Only the minder runs `fleet tick` ([scheduling rule](coordinator-check.md#scheduling)).
 
 ## 1. Coordinator check
 
-Run `ix-board coordinator check --program <program> --json --timeout 30s`. Results and exit codes are in the [coordinator check](../../program-manager/references/coordinator-guard.md) reference.
+Run the [coordinator check](coordinator-check.md). Results and exit codes are there.
 
 | Finding `kind` or result | Action |
 |---|---|
 | `needs_assignment` | Get the lane its next in-scope ticket in this pass (rule 4). |
-| `assigned_idle` | Push the assigned ticket (§4). |
+| `assigned_idle` | Push the lane's current ticket (§4). |
 | `escalated: true`, `source_fault` | Route once to its owner with its `id`; keep it in each record. |
 | `UNKNOWN` result or lane | Name the missing source and owner; push nothing (rule 1). |
 | `NO_READY_WORK` | Wait for the next wake; send one planning request with the inventory. |
 | `WAITING`, `CLEAR` | Continue. |
 
-Honor `suppressed`, `reminders` and `next_prompt_ms`. The next wake's check and tick show whether each condition cleared. The Stop hook never runs `fleet tick`.
+Honor `suppressed`, `reminders` and `next_prompt_ms`. The next wake's check and tick show whether each condition cleared.
 
 ## 2. Fleet status and tick
 
-Run `timeout 120 ix-board fleet status --json` (`gtimeout` on macOS), then `ix-board fleet tick --json`. Keep exit status, stdout and stderr. Exit codes, defect kinds and fields are in the [`fleet status`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-status) and [`fleet tick`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-tick) references.
+Run `timeout 120 ix-board fleet status --program <program> --json` (`gtimeout` on macOS), then `ix-board fleet tick --program <program> --json`. Keep exit status, stdout and stderr. Exit codes, defect kinds and fields are in the [`fleet status`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-status) and [`fleet tick`](https://github.com/agent-ix/ix-board/blob/main/docs/cli-reference.md#ix-board-fleet-tick) references.
 
 | Result | Action |
 |---|---|
 | Exit 0, `complete: true`, no defects, scoped rows | Act on every row. Health claims may cite this run. |
-| No rows, or scope matches none | Route `empty_fleet` to the orchestrator with scope and `run_ms`. |
+| No rows, or the program matches none | Route `empty_fleet` to the orchestrator with the program and `run_ms`. |
 | `complete: false` or defects | Act on supported rows; route defects; no health claim. |
-| Exit 3 | Route `[fleet]` config refusal with stderr to the orchestrator. |
+| Exit 3 | Route the configuration refusal with stderr to the orchestrator. |
 | Exit 4, other, timeout, missing command | Route command, status and stderr to the orchestrator. |
 
-Route each new defect, citing `kind`, `source`, `host`, `lane`, `reason` and `run_ms`. Do not route `notices`.
+Route each new defect, citing `kind`, `source`, `host`, `lane`, `reason` and `run_ms`. Do not route `notices`; `out_of_scope` and `scope_overlap` notices go to the orchestrator only when they persist across two ticks.
 
 | Defect | Route |
 |---|---|
@@ -43,58 +43,56 @@ Route these gaps once as `interim_mode` and keep them in each tick record:
 
 | Gap | Rules |
 |---|---|
-| Ladder state kept in `ladder.jsonl` until the ledger holds it | MIND-R04, MIND-R05 |
-| Dialog answers kept in `answers.jsonl` until the answer log exists | MIND-R12 |
-| Escalations carry a condition key until ledger action ids exist | MIND-R16 |
+| Dialog answers kept in `answers.jsonl` until the ledger records them | MIND-R12 |
 | Lead waits and PR tripwires read from `fleet status` and `gh` | MIND-R22, MIND-R23 |
 
 ## 3. Row actions
 
-Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE`, `UNKNOWN`. `unreported_branch` is a flag; record it, it does not change the class. Lane sends follow the SKILL [Communication](../SKILL.md#communication) section.
+Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LOOP`, `IDLE`, `DEAD`, `UNREACHABLE`, `PAUSED`, `UNKNOWN`. `unreported_branch` is a flag; record it, it does not change the class. Lane sends follow the SKILL [Communication](../SKILL.md#communication) section.
 
 | Class or action | Action |
 |---|---|
-| `WORKING` | None. |
-| `IDLE`, list not empty (`push_next_ticket`) | §4. |
-| `IDLE`, empty list (`route_idle_lane`) | Lane, idle age, empty list to the orchestrator. |
+| `WORKING`, `PAUSED` | None. |
+| `IDLE`, scope holds a ticket (`push_next_ticket`) | §4. |
+| `IDLE`, no ticket in scope (`route_idle_lane`) | Lane, idle age, empty scope to the orchestrator. |
 | `WAITING(...)` | No push while the named work runs; keep its evidence. |
 | `UNKNOWN`, `investigate_lane`, unrecognized class | Record the row evidence and defects, route the cause, push nothing; BLOCKED goes to the lead. |
-| `BLOCKED(dialog)` matching a standing order | §5. |
-| Other `BLOCKED`, unmatched dialog | Escalate to the lead; no pane input. |
+| `BLOCKED(dialog)` with `answer_dialog` | §5. |
+| Other `BLOCKED`, `escalate_block` | Escalate to the lead; no pane input. |
 | `STUCK`, `LOOP`, `escalate_drain` | Escalate to the lead. |
 | `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, rung 3, `lead_unresolved` escalations, drain past cap | Relay to the orchestrator in this tick with the row evidence. |
 | `DEAD` | Lane, last event, evidence to the orchestrator. |
-| Lead idle or waiting over 20 minutes, no named wait | Defect to the lead with `state_age_secs` and focus. |
+| Lead idle or waiting over 20 minutes, no named wait | Defect to the lead with `state_age_secs` and its scope. |
 | PR past a tripwire: over 2 review rounds, over 15 commits (not a Block), 3 hours still | PR, counts, last movement to its lead. |
 | `UNREACHABLE` | One message per host to the orchestrator, listing its lanes. |
 
 Build waits come from `ix-build` queue state. Launch a scheduled check only through ix-build; the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill gives the commands. A build queued over 10 minutes: rule 10.
 
-## 4. Push the next ticket
+## 4. Push the current ticket
 
-1. Take the first ticket on the lane's assignment list; do not reorder it. No list reader → source defect naming the lane.
+1. Take the lane's current ticket from the action (the first ticket of its scope); do not reorder the scope.
 2. `agent-msg send <lane> "Take up <TICKET>: <text reference>."`
-3. Do not wait for, confirm or re-send it. A lane that does not take it up stays IDLE with work assigned in the next tick, and the ladder (§6) escalates it.
+3. Send it once. [Fleet-orchestrator step 6](../../fleet-orchestrator/SKILL.md#6-after-fleet-assign) governs what follows: a lane that does not take it up stays IDLE, and the tick's ladder (§6) escalates it.
 
 ## 5. Permission dialog
 
-1. `herdr [--machine M] agent read <pane>` → match against [standing-orders.md](standing-orders.md).
-2. One match → send its answer with `agent send-keys` or `agent prompt`.
-3. Log it: `ix-board fleet answer-log record --lane <lane> --action <id> --class <class> --order <SO-id>`, answer on stdin. Without that command, append a JSON line to `answers.jsonl` with `lane`, `action_id`, `dialog_class`, `standing_order_id`, `answered_at`, `answer_text`.
-4. No match or several matches → nothing to the pane; escalate to the lead.
+1. Match the `answer_dialog` action's block reason against [standing-orders.md](standing-orders.md). Never read the pane.
+2. One match → send its answer with `herdr agent send-keys` or `herdr agent prompt` ([herdr-for-leads.md](herdr-for-leads.md)).
+3. Append a JSON line to `answers.jsonl` with `lane`, `action_id`, `dialog_class`, `standing_order_id`, `answered_at`, `answer_text`.
+4. No match, several matches or no block reason → nothing to the pane; escalate to the lead.
 
 ## 6. Escalation ladder
 
-A lane condition from §2 to §5 starts a ladder in the tick it is found. Key it by lane, class and ticket in `ladder.jsonl`. Conditions with no lane are routed each tick and climb no ladder.
+`fleet tick` keeps the ladder: it emits `ladder_rung` actions with their rung, target and condition id, once each, and stops when the condition clears. Keep no ladder state of your own.
 
-| Rung | When | Recipient |
+| Rung | Target | Minder action |
 |---|---|---|
-| 0 | First tick | The action's target (§3) |
-| 1 | After 1 interval | The lane; skipped while BLOCKED |
-| 2 | After 2 intervals | The lane's lead (none → orchestrator) |
-| 3 | After 3 intervals | The orchestrator |
+| 0 | The condition's own action (§3) | Execute it. |
+| 1 | The lane | Record it. Send nothing: the lane already has its push or assignment. |
+| 2 | The lane's lead (none → orchestrator) | Send it with the row evidence. |
+| 3 | The orchestrator | Send it with the row evidence. |
 
-Send each rung even if the recipient had an earlier one (rule 6). The ladder ends when the condition clears. Each escalation carries its condition key and the row's `class`, `reason`, `state_age_secs`, `evidence`, `focus` and `run_ms`.
+Each sent rung carries its action id and the row's `class`, `reason`, `state_age_secs`, `evidence`, `scope` and `run_ms` (rule 6).
 
 ## Output
 

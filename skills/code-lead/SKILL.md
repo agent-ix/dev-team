@@ -146,38 +146,39 @@ stale slot constant with a new constant. Audit local `coder-rules.md` against
 current repo instructions, toolchain/config and focused-check policy; remove
 stale notices and route corrections through its owner without disrupting builds.
 
-## Dashboard work reports
+## Lane scope and dashboard work reports
 
-Every code lead, Claude or Codex, always publishes these reports; no monitor
-assignment or request is needed. Check `agent-msg work --help` for the
-installed syntax. Run them in the lead's own pane, or put
-`--lead <server:workspace:tab>` and `--session <native-session-id>` between
-`work` and the subcommand.
+Every code lead, Claude or Codex, keeps its lane scope and work reports
+current; no monitor assignment or request is needed. Run them in the lead's own
+pane. Check `ix-board scope set --help` and `agent-msg work --help` for the
+installed syntax; [program-setup](../program-setup/SKILL.md#scope) defines a
+scope.
 
 | When | Report |
 |---|---|
-| Plan loaded, on every start or resume | `focus`, and `agent` for each ticket in flight |
-| A subagent is dispatched or resumed | `agent` with `running`, then `focus` |
-| A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled`, then `focus` |
-| Focus changes | `focus` |
-| 30 minutes since the last `focus`, while work is in flight | `focus`, changed or not, then `agent-msg work show` |
+| A block is assigned to you, or its ticket set or order changes | `ix-board scope set <refs>... --description "<block>"` for your own lane |
+| Plan loaded, on every start or resume | `ix-board scope show`; set it if it does not match the block; `agent` for each ticket in flight |
+| A subagent is dispatched or resumed | `agent` with `running` |
+| A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled` |
+| 30 minutes since the last check, while work is in flight | `agent-msg work show`; publish what is missing |
 
 ```bash
-agent-msg focus TEAM-12 --summary "Reviewing the credential-store implementation; TEAM-13 next"
+ix-board scope set TEAM-12 TEAM-13 --description "Credential-store block: TEAM-12 in review, TEAM-13 next"
 agent-msg work agent <subagent-id> --name <name> --ticket TEAM-12 --role coder --status running
 agent-msg work remove <subagent-id>
 ```
 
-- Program scope comes from the program scope file; a lead sets no scope of its
-  own. `agent-msg focus` takes one target (a ticket, `project:<id>` or
-  `initiative:<id>`); name the other tickets in flight in `--summary`. The
-  Work tab lists a lead's tickets from `agent` entries only, so each ticket in
-  flight keeps at
-  least one, with its latest status, until the ticket closes, even with no
-  subagent running (use the last subagent's ID; if the ticket has had none, use
-  the ticket ID with `--role lead --status waiting`, and `remove` that entry
-  once a subagent has one for the ticket). A subagent covering several tickets
-  gets one entry per ticket, with ID `<subagent-id>:<ticket>`.
+- With no `--lane`, `scope set` writes your own lane. Name the block's tickets
+  in order: the first is your current ticket in `fleet status`. A `fleet
+  assign` from the orchestrator already set it; set it yourself only when the
+  block changes. The program scope belongs to the program; never edit it.
+- The Work tab lists a lead's tickets from `agent` entries only, so each ticket
+  in flight keeps at least one, with its latest status, until the ticket
+  closes, even with no subagent running (use the last subagent's ID; if the
+  ticket has had none, use the ticket ID with `--role lead --status waiting`,
+  and `remove` that entry once a subagent has one for the ticket). A subagent
+  covering several tickets gets one entry per ticket, with ID
+  `<subagent-id>:<ticket>`.
 - `agent` replaces that subagent's entry, so repeat the ticket, name and role. `<subagent-id>` is the Claude agent ID
   or the Codex session ID. For a herdr pane agent add
   `--worker <server:workspace:tab:pane>`. `done` does not complete the ticket;
@@ -185,12 +186,13 @@ agent-msg work remove <subagent-id>
   once its replacement has an entry.
 - Reports belong to one agent process: a restart starts empty, and a failed
   report is not resent by itself. When `agent-msg work show` prints `null`, or
-  lacks or misstates a ticket's `agent` entry, publish what is missing.
-- Make sure something wakes you for the 30-minute `focus`. Cap each blocking
+  lacks or misstates a ticket's `agent` entry or the lane `scope`, publish what
+  is missing.
+- Make sure something wakes you for the 30-minute check. Cap each blocking
   wait on a subagent or gate below the time left. Where the harness wakes you
   only when work finishes (a Claude Code background subagent), keep one
-  `sleep 1500` running as a background command while work is in flight, and make
-  the 30-minute report each time it ends.
+  `sleep 1500` running as a background command while work is in flight, and
+  make the check each time it ends.
 - Only the lead writes these reports. Give each call a 150-second time limit.
   A failed report never blocks the work: surface the error, continue and send it
   again with the next report. Never report a success you did not observe.

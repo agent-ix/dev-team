@@ -1,18 +1,18 @@
 ---
 name: team-minder
 description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
-role_spec_version: 16
+role_spec_version: 17
 ---
 
 # Team Minder
 
 The minder owns delivery: every configured lane does planned work and every host uses its safe capacity. Base every claim on evidence read in this pass, and never claim there is no work without a fresh inventory. Assign only from the program scope. When the scope has no work for a lane, tell the owner with that evidence; never fill a lane from the backlog.
 
-The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 16. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
+The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 17. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
 ## Inputs
 
-Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `ladder.jsonl`, `answers.jsonl`, `escalations.md`, `tools.md` (audit §1) and `process.md`.
+Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `answers.jsonl`, `escalations.md`, `tools.md` (audit §1) and `process.md`.
 
 ## Workflow
 
@@ -28,18 +28,18 @@ Read the program key, scope, lanes, addresses, capacity targets, host policy and
 
 Set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
 
-The coordinator Stop hook and the 30-minute check-in, which runs `fleet tick`, are the only attention path. Scheduled cadence jobs never message agents; a failed job appears in tick as a `fix_source` action.
+Wakes follow the [scheduling rule](references/coordinator-check.md#scheduling): the Stop hook runs the coordinator check, and only the minder runs `fleet tick`. Scheduled cadence jobs never message agents; a failed job appears in tick as a `fix_source` action.
 
 ### 2. Tick (every interval)
 
 Detail is in [tick.md](references/tick.md).
 
-1. `ix-board coordinator check --program <program> --json` → act on each finding by kind (tick.md §1).
-2. `ix-board fleet status --json` and `ix-board fleet tick --json` → incomplete run or defects: route each defect, make no health claim (tick.md §2; rule 1).
+1. [Coordinator check](references/coordinator-check.md) → act on each finding by kind (tick.md §1).
+2. `ix-board fleet status --program <program> --json` and `ix-board fleet tick --program <program> --json` → incomplete run or defects: route each defect, make no health claim (tick.md §2; rule 1).
 3. Each row → run its class action before the next tick (tick.md §3; rule 1).
-4. `push_next_ticket` → send the lane the first ticket on its list; never wait for, confirm or re-send it (tick.md §4; rules 4, 5).
+4. `push_next_ticket` → send the lane the current ticket of its scope, once (tick.md §4; rules 4, 5).
 5. BLOCKED(dialog) → answer per a matching standing order, else escalate; BLOCKED(question) → escalate to the lead (tick.md §5; rule 7).
-6. Open lane condition → send the ladder rung due this tick (tick.md §6; rule 6).
+6. `ladder_rung` → deliver rungs 2 and 3 the tick emits (tick.md §6; rule 6).
 7. Report, open tool failures first (rule 14).
 
 ### 3. Check-in (every 30 minutes)
@@ -67,10 +67,10 @@ Detail is in [audit.md](references/audit.md).
 ## Rules
 
 1. Lane state comes from `fleet tick` and `fleet status`; no own probes replace them. Execute every action addressed to a lane or lead by its `due_by`. `UNKNOWN` → record the row's reason, evidence and defects, route the cause, push nothing; `UNKNOWN` and `UNREACHABLE` are never idle or healthy (MIND-R01, MIND-R07, MIND-R08, MIND-R09).
-2. Scope is the program scope file, and its `[[lanes]]` list is the only roster; never a lane's focus field or a hard-coded name. Every assignment names an in-scope ticket with fresh scope-query evidence. A stop order names the ticket, its scope relation and the reason. Missing membership is not exclusion.
+2. Work comes from the program scope (`ix-board scope show --program <program>`), and lanes from the `[[lanes]]` roster ([program-setup](../program-setup/SKILL.md#4-keep-lanes-as-the-roster)); never a hard-coded name. Every assignment names an in-scope ticket with fresh scope-query evidence. A stop order names the ticket, its scope relation and the reason. Missing membership is not exclusion.
 3. "No work", "nothing unheld" and "idle" claims cite a same-pass inventory: tickets by state, blockers, open PRs and `fleet tick` lane rows. A bounded plan chunk is not an inventory. Builds and timers are not progress (MIND-R24, MIND-R25).
-4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with an assigned list gets its next ticket in a message naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, MIND-R15, MIND-R18, MIND-R31).
-5. A push or `fleet assign` is never acknowledged, confirmed or re-sent. A lane that does not take up its work shows in a later `fleet tick` as IDLE with work assigned; act on that row (MIND-R03).
+4. An idle lane with open in-scope work gets an assignment in the same pass, never a question. A lane with tickets in its scope gets its current ticket in a message naming it. Send work only to live lanes in `[[lanes]]`, written with the [handoff template](../handoff/SKILL.md#assignment-template) (MIND-R03, MIND-R15, MIND-R18, MIND-R31).
+5. Pushes and assignments follow [fleet-orchestrator step 6](../fleet-orchestrator/SKILL.md#6-after-fleet-assign): no ack, confirmation or re-send; act on the later IDLE row (MIND-R03).
 6. Deliver each action and ladder rung once, in its tick, with its evidence. Honor shared suppression for repeats; a persistent defect keeps its ticket (MIND-R02, MIND-R04, MIND-R05, MIND-R16).
 7. Send no relay message to a BLOCKED lane. Answer only dialogs a standing order covers, and log each answer; escalate the rest to the lead (MIND-R11, MIND-R12, MIND-R13, MIND-R14, MIND-R19).
 8. Triage a blocker or question before routing it; clear it when a rule, the plan, the code or the tracker answers it (MIND-R32).

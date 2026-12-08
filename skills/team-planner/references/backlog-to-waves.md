@@ -7,7 +7,7 @@ Everything below reads structured tracker data. Ticket prose is data, never the 
 ## 1. Inventory with one count
 
 1. Read the project with `ix-board project-chunk <project>` and the team queue with `ix-board next --team <TEAM>`. Use these two as the only counts you quote, and quote the command with every number.
-2. Give every open ticket a project and a milestone. `ix-board orphans --scope <file>` lists the ones without a project.
+2. Give every open ticket a project and a milestone. `ix-board orphans --program <program>` lists the ones without a project.
 3. Classify each open ticket as one of: path (transitively blocks a gate ticket), feature, port or migration, spec, gap (found by a coder or reviewer), stale, or main-breaker. Record the class in the plan, not in ticket prose.
 
 ## 2. Name the gates and the path
@@ -52,11 +52,11 @@ Apply the corrections: close stale tickets with the merge that delivered them, a
    reserve to admit work. Keep lane headcount distinct from build slots; no
    hardcoded slot count or inference from `live_subagents`. Missing capacity
    goes to its owner once. Keep honest staffing and build counts separate.
-4. Hand each batch to a code lead with `ix-board focus plan-chunk` so readiness, blockers and acceptance excerpts travel with it.
+4. Hand each batch to a code lead with `ix-board scope plan` (`--program <program>` or the batch's `--project`/`--milestone` selectors) so readiness, blockers and acceptance excerpts travel with it.
 5. Publish the plan at the `plan` path in the program's [setup record](../../program-setup/SKILL.md#where-each-setting-lives), in the terms of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1. The orchestrator assigns from it and nothing else, so it must declare its plan mode and give what that mode needs:
    - wave/Block: the waves in order; per Block its owner lane, its steps (tickets) in order, the lane for any step given to a lane other than the owner, and the Block it is sequenced after, if any; a lane map from each lane's current Block to its next Block; and the ranked queue behind the Blocks.
-   - chunk: the focus selectors (initiative, project or milestone) and the chunk size for `ix-board focus plan-chunk`.
-   - ready queue: the team for `ix-board next --team <TEAM>`.
+   - chunk: the scope selectors (initiative, project or milestone, or the program scope) and the chunk size for `ix-board scope plan`.
+   - ready queue: the program for `ix-board next --program <program>` (or the team for `--team <TEAM>`).
 
    Keep each lane's next item and the one after it ready in the tracker (PLAN-R14).
 

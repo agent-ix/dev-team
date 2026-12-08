@@ -276,7 +276,7 @@ def render(doc: dict[str, Any]) -> str:
         "{{roadmap_html}}": roadmap_html(doc),
         "{{program_status_html}}": table(["Program", "Assessment"], status_rows),
         "{{blockers_html}}": blocker_html(doc),
-        "{{allocation_html}}": sources_html(commands, "allocation", "Unavailable: lane focus or server capacity command output was not captured."),
+        "{{allocation_html}}": sources_html(commands, "allocation", "Unavailable: lane scope or server capacity command output was not captured."),
         "{{lead_reports_html}}": sources_html(commands, "leads", "Unavailable: no structured lead response command output was captured."),
         "{{linear_changes_html}}": sources_html(commands, "linear_changes", "No confirmed Linear changes were recorded from command output."),
         "{{owner_decisions_html}}": table(["Decision", "Evidence", "Options"], decision_rows),
