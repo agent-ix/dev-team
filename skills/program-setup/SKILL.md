@@ -41,8 +41,8 @@ scope file (path in `[programs.P] scope`), and the program record directory
 
 | Setting | Where it lives | Set with | Read or check with |
 |---|---|---|---|
-| Program, Linear team, Herdr workspace, coordinator | Scope file; registry entry `[programs.P]` | Step 1 | `ix-board program show P` |
-| Orchestrator and planner addresses | Scope file, `orchestrator` and `planner` | Step 2 | `ix-board program show P` |
+| Program, Linear team, Herdr workspace, coordinator | Scope file; registry entry `[programs.P]` | Steps 1, 2 | `ix-board program show P` |
+| Orchestrator and planner addresses | Scope file, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
 | Program scope | Scope file, `[scope]` | Step 3 | `ix-board scope show --program P` |
 | Repositories | Scope file, `[[repos]]` | Step 3 | `ix-board program check P` |
 | Lane roster | Scope file, `[[lanes]]` | Step 4 | `ix-board program lane list P` |
@@ -59,10 +59,9 @@ scope file (path in `[programs.P] scope`), and the program record directory
 | Setup log and minder records | The program record directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
-`memory_reserve_bytes`; it is the lane limit skills cite. The installed
-`fleet tick` still reads `add_lane` capacity from `[fleet_tick.lane_capacity]`;
-keep that table equal to the `lane_capacity` values until ix-board drops it.
-`[fleet_tick]` also holds `standing_orders_path`, `default_busy_target`,
+`memory_reserve_bytes`; `lane_capacity` there is the only per-host lane limit,
+read by `fleet saturation` and `fleet tick`; `[fleet_tick] lane_capacity` is
+refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 `busy_targets`, `stale_pr_after_secs`, `drain_build_window_secs` and
 `drain_cap_secs`. Roles, repositories, the Linear team, the scope and the lanes
 live only in the scope file. There is no `[fleet] program` key and no relay
@@ -86,14 +85,14 @@ ix-board program show P --json
 
 It prints the program, Linear team, Herdr workspace and coordinator.
 
-## 2. Set the orchestrator and planner
+## 2. Set the roles
 
-No command sets these. Add them to the scope file:
-
-```toml
-orchestrator = "host:workspace:orchestrator-tab"
-planner = "host:workspace:planner-tab"
+```bash
+ix-board program set P --orchestrator host:workspace:orchestrator-tab --planner host:workspace:planner-tab
 ```
+
+`program set` also changes `--coordinator`, `--workspace` and `--linear-team`
+later; never edit these keys in the scope file by hand.
 
 Roles are not worker lanes; never list them under `[[lanes]]`. Only the
 orchestrator may run `ix-board fleet assign` for the program's lanes.
