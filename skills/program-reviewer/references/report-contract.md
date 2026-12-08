@@ -51,13 +51,13 @@ and continue with independent evidence.
 
 The program convention is one primary initiative per scoped project, every
 project in an initiative, and every in-scope ticket in a project. Linear has no
-primary-initiative flag, so the scope file identifies exactly one primary
+primary-initiative flag, so the program scope (`ix-board scope show --program P`) identifies exactly one primary
 initiative for each scoped project and records any additional initiative
 memberships. That primary determines the project's single roadmap row. Do not
 infer a primary from Linear membership order.
 
 Inspect the current `ix-board roadmap` output for placement gaps between the
-scope file and Linear, and the current `ix-board orphans` output for open and
+program scope and Linear, and the current `ix-board orphans` output for open and
 completed unprojected tickets in scope teams. Follow installed help and output
 for current JSON fields; do not maintain a second copy of either schema. These
 outputs are evidence to review, not a promise that every diagnostic is printed

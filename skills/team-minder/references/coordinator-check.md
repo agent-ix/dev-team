@@ -13,8 +13,8 @@ ix-board coordinator check --program <program> --json --timeout 30s
 ```
 
 Run it once per wake and reuse the result when a linked procedure also calls
-for it. The program, its coordinator, scope, repositories and `[[lanes]]`
-roster come from the scope file ([program-setup](../../program-setup/SKILL.md#where-each-setting-lives)).
+for it. The program, its coordinator, scope, repositories and `lanes`
+roster come from the program record ([program-setup](../../program-setup/SKILL.md#where-each-setting-lives)).
 Missing or conflicting configuration is a blocker; never guess the program or
 widen it to the team backlog.
 
@@ -68,8 +68,9 @@ ix-board coordinator hook --program <program> --refresh --timeout 30s
 ```
 
 [Program-setup step 7](../../program-setup/SKILL.md#7-add-the-stop-hook)
-installs it with a 35-second Claude hook timeout. Start with `enforce = false`
-and enforce only after step 9's observations. The hook checks the native
+installs it with a 35-second Claude hook timeout. Start with enforcement off
+(`ix-board program set P --enforce false`) and enforce only after step 9's
+observations. The hook checks the native
 session before one bounded refresh; without `--refresh` it uses a cached check
 at most two minutes old. Failed state access, stale evidence or a spent reminder
 budget let the turn end and stay observable.
