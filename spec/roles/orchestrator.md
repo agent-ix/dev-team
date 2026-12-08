@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 14
+version: 15
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -142,9 +142,9 @@ planner in the cycle.
 
 The orchestrator answers the owner's "who owns X" questions from this table,
 naming the role and its lane address (`server:workspace:tab`). Addresses come
-from the program scope file: `orchestrator`, `coordinator` (the minder, and the
-lead of every lane in `[[lanes]]`), `planner` and `[[lanes]]`. The relay lane
-registry supplies only a host or session the scope file does not name.
+from the program record in the relay: `orchestrator`, `coordinator` (the minder,
+and the lead of every lane in `lanes`), `planner` and `lanes`. The relay lane
+registry supplies only a host or session the program record does not name.
 
 | Thing | Owner |
 |---|---|
@@ -318,7 +318,7 @@ that reads it names its producer here:
 | ORCH-R12 | The orchestrator SHALL NOT lower a host's lane count for a thermal or memory reason without scheduler evidence (an active pause, an admission block, a build abort, or memory headroom below reserve) at that time. | ORCH-O06 | thermal-excuse | Thermal guard used as a reason to leave lanes idle, 2026-11-23/24 |
 | ORCH-R13 | A drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`) SHALL be corrected by re-assigning or re-ordering the lane in the cycle it appears. | ORCH-O05 | drift | Plan W2: scope and drift |
 | ORCH-R14 | A positive ready-buffer deficit, a lane for which a complete current scoped query proves plan exhaustion, and a plan defect found before a send SHALL each be sent to the owning planner in the cycle they first appear: the deficit as a request for the stated number of ready tickets, plan exhausted with the lane and evidence, and a plan defect with the ticket, its blocker and the plan location; repeated notifications SHALL honor shared coordinator suppression while scheduled checks continue. | ORCH-O02 | parked-unowned-work | Plan W6: saturation drives planning upstream |
-| ORCH-R15 | When the owner asks who owns a ticket, lane, host, defect or decision, the orchestrator SHALL answer with a named role and lane address, read from the program scope file's `orchestrator`, `coordinator`, `planner` and `[[lanes]]`, and from the relay lane registry for a host or session the scope file does not name. | ORCH-O03 | unowned-work | Owner's "who owns X" questions, plan W4 |
+| ORCH-R15 | When the owner asks who owns a ticket, lane, host, defect or decision, the orchestrator SHALL answer with a named role and lane address, read from the program record's `orchestrator`, `coordinator`, `planner` and `lanes`, and from the relay lane registry for a host or session the program record does not name. | ORCH-O03 | unowned-work | Owner's "who owns X" questions, plan W4 |
 | ORCH-R16 | Capacity discovery SHALL add one lane per step and hold each step for the measurement window. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
 | ORCH-R17 | A discovery step SHALL be judged only when every saturation sample in the window has complete ready-buffer, assignment, lane and registry evidence, at least one reachable lane, and supplied lanes plus ready share cover the step lane count, with covering sample intervals spanning at least 90% of the window; zero-lane bootstrap evidence never covers a step, missing evidence is `deficit_coverage`, short demand is `demand_short`, positive deficit is allowed, and an inconclusive window SHALL be repeated. | ORCH-O06 | capacity-unknown | False knees from missing demand, capacity review |
 | ORCH-R18 | Capacity discovery SHALL stop at the first knee signal and step the host back one lane. | ORCH-O06 | capacity-unknown | Titan thermal limits found by hand, plan W6 |

@@ -1,6 +1,6 @@
 ---
 name: program-setup
-description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `[[lanes]]` roster, the program scope and lane scopes, registration, Stop hook, the 30-minute wakeup, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
+description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, the 30-minute wakeup, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
 version: 0.2.0
 ---
 
@@ -21,7 +21,7 @@ with the other steps.
 A **scope** is an ordered list of references (initiatives, projects and
 tickets) plus an optional description. It has one owner:
 
-- a **program scope** lives in the program's scope file and is set with
+- a **program scope** lives in the program record and is set with
   `ix-board scope set --program P`;
 - a **lane scope** lives in the relay and has three setters (step 5):
   `ix-board fleet assign` (the orchestrator; also sends the lane a message),
@@ -37,43 +37,49 @@ other skill links here for these rules.
 
 ## Where each setting lives
 
-Skills that say "configured" read their value from this table. Three files
-recur in it: the ix-board file `~/.config/ix-board/config.toml`, the program's
-scope file (path in `[programs.P] scope`), and the program record directory
-`~/.local/state/dev-team/<program>/`.
+Skills that say "configured" read their value from this table. Three homes
+recur in it: the **program record**, one versioned document per program that
+ix-relay stores and every host shares; the ix-board file
+`~/.config/ix-board/config.toml`; and the dev-team state directory
+`~/.local/state/dev-team/<program>/`. Only `ix-board program` and
+`ix-board scope set|clear --program P` change the program record; nobody edits
+it by hand, and the ix-board file registers no program (a `[programs.P]` table
+there is refused).
 
 | Setting | Where it lives | Set with | Read or check with |
 |---|---|---|---|
-| Program, Linear team, Herdr workspace, coordinator | Scope file; registry entry `[programs.P]` | Steps 1, 2 | `ix-board program show P` |
-| Orchestrator and planner addresses | Scope file, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
-| Program scope | Scope file, `[scope]` | Step 3 | `ix-board scope show --program P` |
-| Repositories | Scope file, `[[repos]]` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
-| Lane roster | Scope file, `[[lanes]]` | Step 4 | `ix-board program lane list P` |
+| Program, Linear team, Herdr workspace, coordinator | Program record | Steps 1, 2 | `ix-board program show P` |
+| Orchestrator and planner addresses | Program record, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
+| Program scope | Program record, `scope` | Step 3 | `ix-board scope show --program P` |
+| Repositories | Program record, `repos` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
+| Lane roster | Program record, `lanes` | Step 4 | `ix-board program lane list P` |
 | A lane's scope and current ticket | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
 | Program a command reads | `--program P`, else the default resolution (step 1) | none | `ix-board program list --mine --json` |
-| Scope file path and enforcement | ix-board file, `[programs.P]` | Steps 1, 9 | Step 6 |
+| Enforcement | Program record, `enforce` | Step 9 (`ix-board program set P --enforce`) | `ix-board program show P --json` |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 6 | Step 6 |
 | Build slots, lane limit, memory reserve per host | ix-board file, `[fleet.capacity_limits.<host>]` | Edit the file | `ix-board fleet saturation --program P` |
 | Busy-ratio targets, standing-order file, tick timers | ix-board file, `[fleet_tick]` | Edit the file | Read the file |
 | Recurring program jobs | `cadence.json` beside the ix-board file | Edit the file | `ix-board cadence due --program P` |
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 | Step 10 |
 | Build admission, memory budget, disk floor | ix-build host policy on each host | ix-build | `ix-build policy show` |
-| Team, plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 | Read the file |
-| Setup log and minder records | The program record directory | Step 11 | List the directory |
+| Plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 | Read the file |
+| Setup log and minder records | The dev-team state directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
 `memory_reserve_bytes`; `lane_capacity` there is the only per-host lane limit,
 read by `fleet saturation` and `fleet tick`; `[fleet_tick] lane_capacity` is
 refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 `busy_targets`, `stale_pr_after_secs`, `drain_build_window_secs` and
-`drain_cap_secs`. Roles, repositories, the Linear team, the scope and the lanes
-live only in the scope file.
+`drain_cap_secs`. Roles, repositories, the Linear team, the scope, the lanes
+and enforcement live only in the program record.
 
 A command that takes `--program` and gets none resolves the program as step 1
 says. When no program matches it exits 2 (with `--json`:
 `{"error":"no_program"}`): pass `--program P`, or fix the roles or workspace
-with `ix-board program set`. More than one match, or a scope file or registry
-that fails to load, exits 3.
+with `ix-board program set`. More than one match, an invalid program record
+for the chosen program, or a relay or configuration that cannot be read,
+exits 3. `ix-board program list` names every program record the relay holds
+and lists the invalid ones under `unreadable`.
 
 ## 1. Create the program
 
@@ -81,8 +87,10 @@ that fails to load, exits 3.
 ix-board program create P --coordinator host:workspace:coordinator-tab --workspace <herdr-workspace> --linear-team TEAM
 ```
 
-This writes a new scope file and registers `[programs.P]` with `enforce =
-false`.
+This creates the program record in the relay with `enforce` false. It never
+replaces a program that exists under any letter case. A program record of
+another version is refused; recreate the program with these steps (no
+converter exists).
 
 A second workstream for one coordinator is a second program with the same
 coordinator and the same or a new workspace:
@@ -92,7 +100,7 @@ ix-board program create P2 --coordinator host:workspace:coordinator-tab --worksp
 ```
 
 A command run without `--program` picks the program that lists the caller in
-`[[lanes]]` or a role, then the program whose `herdr_workspace` is the
+its `lanes` or a role, then the program whose `herdr_workspace` is the
 caller's. More than one match exits 3 and says to pass `--program`. So a
 session that belongs to two programs passes `--program` on every
 program-scoped command (`fleet status`, `fleet tick`, `coordinator check`,
@@ -119,9 +127,9 @@ ix-board program set P --orchestrator host:workspace:orchestrator-tab --planner 
 ```
 
 `program set` also changes `--coordinator`, `--workspace` and `--linear-team`
-later; never edit these keys in the scope file by hand.
+and `--enforce` later, and rewrites only the keys it is given.
 
-Roles are not worker lanes; never list them under `[[lanes]]`. Only the
+Roles are not worker lanes; never add them to `lanes`. Only the
 orchestrator may run `ix-board fleet assign` for the program's lanes.
 
 Verify: `ix-board program show P` lists both addresses.
@@ -136,8 +144,7 @@ Each argument is a name, a `kind:id` reference or a ticket identifier, in
 order. `ix-board scope resolve <refs>...` shows what they resolve to without
 writing. A later `scope set --program P` replaces the scope.
 
-Add or remove each repository with `program repo`; never edit `[[repos]]` by
-hand:
+Add or remove each repository with `program repo`:
 
 ```bash
 ix-board program repo add P owner/repository --purpose "What this program changes there"
@@ -155,9 +162,9 @@ ix-board program check P
 repository on GitHub. It lists projects of the scoped initiatives that the
 scope does not hold: add them or leave them out on purpose.
 
-## 4. Keep `[[lanes]]` as the roster
+## 4. Keep `lanes` as the roster
 
-`[[lanes]]` is the program's only roster. The coordinator check, `fleet
+The program record's `lanes` is the program's only roster. The coordinator check, `fleet
 status` and `fleet tick` evaluate exactly these lanes. It holds worker lanes
 only. Edit it only with `program lane`; there is no adoption step, and an edit
 applies at the next check.
@@ -210,7 +217,7 @@ ticket. `fleet status` shows the same as `scope` and `current`, with
 
 ## 6. Register the coordinator state
 
-`program create` registered `[programs.P]`. Add the coordinator state once per
+The program lives in the relay (step 1). Add the coordinator state once per
 host to `~/.config/ix-board/config.toml`:
 
 ```toml
@@ -218,7 +225,8 @@ host to `~/.config/ix-board/config.toml`:
 state_path = "/absolute/path/coordinator.sqlite3"
 ```
 
-An entry under `[programs]` holds only `scope` and `enforce`. The relay
+`[coordinator]` holds only `state_path`; ix-board refuses a `[programs.P]`
+or `[coordinator.programs.P]` table, so delete one if it is there. The relay
 refuses an `[assign]` table in `~/.ix/relay/config.toml`; remove it.
 
 Verify:
@@ -228,7 +236,7 @@ agent-msg whoami
 ix-board coordinator check --program P --json
 ```
 
-`agent-msg whoami` prints the same address as `coordinator` in the scope file.
+`agent-msg whoami` prints the same address as `coordinator` in `ix-board program show P`.
 The check returns a `result` field. A configuration error names the key to fix.
 
 ## 7. Add the Stop hook
@@ -282,17 +290,22 @@ program every 30 minutes.
 
 ## 9. Observe, then enforce
 
-With `enforce = false`, the hook records reminders without blocking the turn.
+With `enforce` false, the hook records reminders without blocking the turn.
 Run `ix-board coordinator check --program P --json` at three or more wakeups.
 Before enforcing, confirm in those results that:
 
-- the coordinator and lanes match the scope file;
+- the coordinator and lanes match `ix-board program show P`;
 - every finding names a lane and ticket the coordinator can act on;
 - `UNKNOWN` results name a source that has been fixed.
 
-Then set `enforce = true` in `[programs.P]`.
+Then turn enforcement on:
 
-Verify: the next check succeeds, and the setting reads `enforce = true`.
+```bash
+ix-board program set P --enforce true
+```
+
+Verify: the next check succeeds, and `ix-board program show P --json` reads
+`"enforce": true`.
 
 ## 10. Configure the retro
 
@@ -318,7 +331,6 @@ Write values no tool stores to the setup record,
 `~/.local/state/dev-team/<program>/setup.toml`:
 
 ```toml
-team = "TEAM"
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
 tooling_lead = "host:workspace:tab"

@@ -1,4 +1,4 @@
-# Audit
+| The program record's `lanes` (`ix-board program show <program>`),# Audit
 
 Steps match SKILL.md workflow step 4. Rules are numbered as in [SKILL.md](../SKILL.md#rules). A scheduled audit creates no schedules. Append a timestamped record with the evidence window and each correction's owner and ETA.
 
@@ -9,7 +9,7 @@ Steps match SKILL.md workflow step 4. Rules are numbered as in [SKILL.md](../SKI
 
 | Tool | Ground truth |
 |---|---|
-| Fleet status and tick | Scope file `[[lanes]]`, remote artifacts (commits, PRs, ticket comments), committed actions and their execution |
+| Fleet status and tick | The program record's `lanes` (`ix-board program show <program>`), remote artifacts (commits, PRs, ticket comments), committed actions and their execution |
 | Fleet contracts | Producer versions, captures and violations against configured adapters |
 | `ix-build` status | Request owner, state and actual process; no finished entry shown as live |
 | Relay doctor and delivery | Receipts of real handoffs against the destination; queued and delivered kept apart |
