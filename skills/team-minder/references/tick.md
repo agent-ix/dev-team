@@ -26,6 +26,7 @@ Run `timeout 120 ix-board fleet status --program <program> --json` (`gtimeout` o
 | Exit 0, `complete: true`, no defects, scoped rows | Act on every row. Health claims may cite this run. |
 | No rows, or the program matches none | Route `empty_fleet` to the orchestrator with the program and `run_ms`. |
 | `complete: false` or defects | Act on supported rows; route defects; no health claim. |
+| Exit 2, `no_program` | Configuration blocker: pass `--program`, or fix the program with [program-setup](../../program-setup/SKILL.md). |
 | Exit 3 | Route the configuration refusal with stderr to the orchestrator. |
 | Exit 4, other, timeout, missing command | Route command, status and stderr to the orchestrator. |
 

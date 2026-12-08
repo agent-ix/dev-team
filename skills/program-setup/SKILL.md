@@ -67,6 +67,11 @@ refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 live only in the scope file. There is no `[fleet] program` key and no relay
 `[assign]` table; both are refused.
 
+A command that takes `--program` and gets none uses the program whose
+`herdr_workspace` is the caller's. When no program matches it exits 2 (with
+`--json`: `{"error":"no_program"}`): pass `--program P` or fix the workspace with
+`ix-board program set`. A scope file or registry that fails to load exits 3.
+
 ## 1. Create the program
 
 ```bash
