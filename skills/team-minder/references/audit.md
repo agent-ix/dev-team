@@ -1,4 +1,4 @@
-| The program record's `lanes` (`ix-board program show <program>`),# Audit
+# Audit
 
 Steps match SKILL.md workflow step 4. Rules are numbered as in [SKILL.md](../SKILL.md#rules). A scheduled audit creates no schedules. Append a timestamped record with the evidence window and each correction's owner and ETA.
 

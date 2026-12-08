@@ -83,7 +83,13 @@ and lists the invalid ones under `unreadable`.
 
 ## 1. Create the program
 
+First delete any `[programs.P]` or `[coordinator.programs.P]` table from
+`~/.config/ix-board/config.toml`: ix-board refuses a configuration that
+registers programs. Then list the programs the relay holds, and create the
+program only if it is not listed:
+
 ```bash
+ix-board program list
 ix-board program create P --coordinator host:workspace:coordinator-tab --workspace <herdr-workspace> --linear-team TEAM
 ```
 
@@ -225,8 +231,7 @@ host to `~/.config/ix-board/config.toml`:
 state_path = "/absolute/path/coordinator.sqlite3"
 ```
 
-`[coordinator]` holds only `state_path`; ix-board refuses a `[programs.P]`
-or `[coordinator.programs.P]` table, so delete one if it is there. The relay
+`[coordinator]` holds only `state_path`. The relay
 refuses an `[assign]` table in `~/.ix/relay/config.toml`; remove it.
 
 Verify:
