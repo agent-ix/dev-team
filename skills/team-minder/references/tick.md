@@ -84,12 +84,11 @@ Build waits come from `ix-build` queue state. Launch a scheduled check only thro
 
 ## 6. Escalation ladder
 
-`fleet tick` keeps the ladder: it emits `ladder_rung` actions with their rung, target and condition id, once each, and stops when the condition clears. Keep no ladder state of your own.
+`fleet tick` keeps the ladder: it starts at the condition's own action and emits `ladder_rung` actions to the lead and the orchestrator, with their rung, target and condition id, once each, and stops when the condition clears. There is no rung to the worker. Keep no ladder state of your own.
 
 | Rung | Target | Minder action |
 |---|---|---|
 | 0 | The condition's own action (§3) | Execute it. |
-| 1 | The lane | Record it. Send nothing: the lane already has its push or assignment. |
 | 2 | The lane's lead (none → orchestrator) | Send it with the row evidence. |
 | 3 | The orchestrator | Send it with the row evidence. |
 

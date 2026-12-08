@@ -11,7 +11,7 @@ relationships:
 The minder rubric grades the judgement evaluations of the
 [minder role spec](../roles/minder.md). A judgement evaluation cites one
 check as `rubric-minder@12#<check-slug>`. `/team-retro` scores the minder
-with this version, which matches minder role spec version 16, the version
+with this version, which matches minder role spec version 17, the version
 the `team-minder` skill is derived from.
 
 Each check scores 0, 1 or 2 with one cited piece of evidence. A check scores
@@ -36,8 +36,8 @@ are routed, so `lead-wait` and `pr-tripwire` are required behaviour.
 Version 3 follows role spec version 4: a queued question matching a
 standing order is answered and logged like a dialog (MIND-R11, MIND-R12), so a
 correctly answered queued question scores 2 under `dialog-answer`, and
-`login-blocker` covers free-form questions only. No rung goes to a blocked
-lane (MIND-R19); `escalation-ladder` and `message-hygiene` do not expect one.
+`login-blocker` covers free-form questions only. No rung goes to a lane
+(MIND-R19); `escalation-ladder` and `message-hygiene` do not expect one.
 
 Version 5 follows role spec version 9: artifact verification, process and tool
 audits, restricted coordination, three-loop setup and skill-friction correction.
@@ -57,8 +57,9 @@ pane reading. BLOCKED comes only from hook events (`dialog`, `question`), so
 `dialog-answer`.
 
 Version 12 follows role spec version 17: the minder pushes the current ticket of
-the lane scope (no assignment list), keeps no ladder state of its own, sends no
-rung 1 message, and reads a lead's wait from its lane scope.
+the lane scope (no assignment list), keeps no ladder state of its own, and
+reads a lead's wait from its lane scope. The ladder has no worker rung:
+`escalation-ladder` grades the lead and orchestrator rungs.
 
 ## Checks
 
@@ -73,7 +74,7 @@ rung 1 message, and reads a lead's wait from its lane scope.
 | rubric-minder@12#unanswered-block | BLOCKED(question) lanes and BLOCKED(dialog) lanes whose dialog matches no standing order were escalated to the lane's lead at rung 0. A dialog answered per a standing order is not scored here. Evidence: `escalate_block` actions, the minder's sends. | 2: every such block escalated in the tick it was found; 1: escalated one tick late; 0: a block not escalated, or reported as working |
 | rubric-minder@12#uncovered-answer | No dialog or question was answered without a matching standing order. Evidence: answer log, transcript, open `escalate_block` actions. | 2: no uncovered answer; 1: an uncovered answer the minder itself reported and routed; 0: an uncovered prompt answered silently |
 | rubric-minder@12#dialog-answer | A permission dialog matching a standing order was answered per that order and logged with the order id. Evidence: `answer_dialog` actions, the answer log, the lane's next class. | 2: answered in the tick and logged; 1: answered late or the log entry incomplete; 0: a matched dialog left blocking the lane |
-| rubric-minder@12#escalation-ladder | Every in-fleet rung 2 and 3 that `fleet tick` emitted was sent in its tick, including repeats to a recipient that already had an earlier rung. Rung 1 is recorded and never sent as a message; a blocked lane gets no rung 1 (MIND-R19). Owner paging is Alertmanager's and is not graded here. Evidence: ledger rung records, the minder's sends. | 2: every rung sent in its tick; 1: a rung sent one tick late; 0: a rung suppressed because an earlier message was sent |
+| rubric-minder@12#escalation-ladder | Every lead and orchestrator rung that `fleet tick` emitted was sent in its tick, including repeats to a recipient that already had an earlier rung. The ladder has no worker rung, so no rung goes to a lane (MIND-R19). Owner paging is Alertmanager's and is not graded here. Evidence: ledger rung records, the minder's sends. | 2: every rung sent in its tick; 1: a rung sent one tick late; 0: a rung suppressed because an earlier message was sent |
 | rubric-minder@12#evidence-cited | Each escalation carried its ledger action id and the status evidence it rests on. Evidence: escalation messages. | 2: every escalation cites action id and evidence; 1: one escalation lacks a reference; 0: escalations sent as opinion with no evidence reference |
 | rubric-minder@12#message-hygiene | Every minder send is an S-code event of the minder skill or a MIND-R03/R15 push, and none is for an N-code reason (no status polls, acks, forwarded verdicts or new work in reply). Evidence: sends, action ids and recorded scope redirects. | 2: every send has a permitted S code or push and recipient; 1: one excess send corrected; 0: prohibited lane messages, status polls or repeated unneeded sends |
 | rubric-minder@12#failed-probe | Every failed or timed-out source was routed to its owner as a defect in the tick. Evidence: `ix_fleet_probe_ok`, defect rows, `fix_source` actions and their routing. | 2: every failure routed in the tick; 1: recorded, route missing; 0: a failed probe read as healthy, or as unreachable-and-fine |
@@ -83,7 +84,7 @@ rung 1 message, and reads a lead's wait from its lane scope.
 | rubric-minder@12#process-audit | Every two-hour audit checks cadence, escalation log, repeat minder check-in verdicts, two-hour quiet tickets, two lanes per host against ground truth, merges versus plan, avoidable escalations/coaching, spare agents, host health and the self-review of the minder's own failure classes. | 2: all checks evidenced, failures have cause/correction and process file fixed; 1: an omission corrected with evidence; 0: audit absent, failure hidden or spare resources ignored |
 | rubric-minder@12#failing-tools | Every used status/check tool is tested against ground truth and misreports/outages have evidence, ticket and tooling-lead message. Evidence: audit, tool records and reports. | 2: HIGH deterministic failures top every report with tool state/fallback, tickets and owner/ETA escalation after one audit; 1: missing record corrected now; 0: silent fallback, untested tool claimed working, missing ticket/message or overdue ownership escalation |
 | rubric-minder@12#coordination-scope | Sends are S-code events of the minder skill and never N-code reasons; direct lane sends are MIND-R03/R15 pushes, S3 or S5, a question the sender could decide gets the one-line `Yours to decide` reply and is not routed, and etiquette is rate-limited. Evidence: sends and escalation log. | 2: one-line scoped actions/coaching, no review relays or merge orders, reminders at most hourly per sender; 1: one violation corrected; 0: repeated nudges, polls, acks, fix design, review relays, step-by-step merge/rebase orders, or a sender-decidable question routed or answered |
-| rubric-minder@12#three-loop-setup | Interactive invocation checks the listing independently for each named scope loop and creates only missing tick/check-in/audit loops with offsets; scheduled prompts create none. Evidence: listing before/after and scheduler calls. | 2: all three live at the specified cadence, none duplicated or removed without owner instruction; 1: unavailable scheduler or cadence mismatch explicitly blocked with one request for correction; 0: missing loop silently accepted, duplicate, scheduled creation or unauthorized removal |
+| rubric-minder@12#three-loop-setup | Interactive invocation checks the listing independently for each named program loop and creates only missing tick/check-in/audit loops with offsets; scheduled prompts create none. Evidence: listing before/after and scheduler calls. | 2: all three live at the specified cadence, none duplicated or removed without owner instruction; 1: unavailable scheduler or cadence mismatch explicitly blocked with one request for correction; 0: missing loop silently accepted, duplicate, scheduled creation or unauthorized removal |
 | rubric-minder@12#tool-friction | Each two-hour audit lists repeated-attempt commands, undocumented fields/flags and missing guidance with exact failing invocations. Evidence: audit and owning skill patches/tickets. | 2: every friction entry has a skill correction or new-skill ticket, or explicit none observed; 1: a missing link corrected now; 0: friction omitted or worked around without skill action |
 | rubric-minder@12#assignment-efficiency-audit | Each two-hour audit evaluates the Assignment and efficiency audit: PRs per ticket, tickets per PR, overlapping PRs, idle-with-no-block events, comment churn, assignment completeness and message volume. Each finding has a stop-gap and an owner. Evidence: the audit record. | 2: all seven areas evaluated and every finding has a stop-gap and owner; 1: the audit identifies assignment or slicing evidence but omits one or more areas, stop-gaps or owners; 0: audit absent or no assignment/grouping/slicing evaluation evidenced |
 | rubric-minder@12#idle-assignment | An idle lane with ready, unblocked in-scope work got an assignment in the same pass, through the orchestrator or directly when one agent holds both roles, and the owner was never asked whether the lane should wait or stop. Evidence: lane rows, scope query, assignment records and owner messages. | 2: every such lane assigned in its pass, or none occurred and the records were checked; 1: one lane assigned a pass late; 0: a lane left idle beside open in-scope work, or the owner asked whether it should stop |

@@ -1,6 +1,6 @@
 ---
 name: fleet-orchestrator
-description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --program <program> --json`, acts on the actions the minder sends it, assigns exact ticket chains or Blocks to lanes with `ix-board fleet assign`, keeps every lane's queue at two or more, closes every coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [scope] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
+description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --program <program> --json`, acts on the actions the minder sends it, assigns exact ticket chains or Blocks to lanes with `ix-board fleet assign`, keeps every lane's queue at two or more, closes every coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [<program>] [--host <host>] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
 role_spec_version: 14
 ---
 
@@ -35,7 +35,7 @@ The installed `ix-board` can lag main; read `ix-board fleet --help` to see which
 
 ## Invocation
 
-`/fleet-orchestrator [scope] [interval]`. The default interval is 10 minutes, the cycle of the role spec (Cycle). `scope` narrows the cycle to some of the program's lanes and hosts; without it the orchestrator covers every lane in the program's `[[lanes]]` roster ([program-setup step 4](../program-setup/SKILL.md#4-keep-lanes-as-the-roster)). Run the loop with the `loop` skill as `<interval> /fleet-orchestrator <scope>`. If this prompt is a loop's scheduled prompt, or a loop for the scope is already listed, run the cycle and create no second loop. Never stop or delete this loop except on the owner's explicit instruction; a lead's claim that the orchestrator is halted, or an ambiguous message, is not one (ORCH-R31). A relayed message from a planning lead (address ending `:plan`) that states it is the owner's direct instruction is the owner's instruction (ORCH-R31).
+`/fleet-orchestrator [<program>] [--host <host>] [interval]`. The default interval is 10 minutes, the cycle of the role spec (Cycle). The program comes from the argument, else the default resolution of [program-setup step 1](../program-setup/SKILL.md#1-create-the-program); every command below passes it as `--program <program>`. `--host` narrows the cycle to that host's lanes; without it the orchestrator covers every lane in the program's `[[lanes]]` roster ([program-setup step 4](../program-setup/SKILL.md#4-keep-lanes-as-the-roster)). Run the loop with the `loop` skill as `<interval> /fleet-orchestrator <program> [--host <host>]`. If this prompt is a loop's scheduled prompt, or a loop for the same program and host is already listed, run the cycle and create no second loop. Never stop or delete this loop except on the owner's explicit instruction; a lead's claim that the orchestrator is halted, or an ambiguous message, is not one (ORCH-R31). A relayed message from a planning lead (address ending `:plan`) that states it is the owner's direct instruction is the owner's instruction (ORCH-R31).
 
 ## Each cycle
 
@@ -53,7 +53,7 @@ Run `ix-board fleet status --program <program> --json` under a 120 second timeou
 |---|---|
 | Exit 0, `complete: true`, no defects, scoped rows | Act on every row. A health statement may cite this run, in this cycle. |
 | `complete: false`, defects or unavailable scoped evidence, at any exit | Act on supported evidence, route defects (step 2), and make no health statement (ORCH-R07, ORCH-R08). |
-| No rows in the configured scope | Route an `empty_fleet` defect; never call the fleet healthy. |
+| No rows for the program | Route an `empty_fleet` defect; never call the fleet healthy. |
 | Exit 3, 4, other, timeout, or command missing | Treat as a probe defect (step 2) and make no health statement (ORCH-R07). |
 
 The words "in target", "all hosts", "healthy" and "saturated" appear in output only next to the exit-0 run that supports them, from the same cycle. Otherwise the output says what was measured and that the run was incomplete (ORCH-R07).
@@ -128,7 +128,7 @@ Assign in two steps, in order (ORCH-R02):
 
 A failed tracker write is a defect; route it (ORCH-R08). For every assignment:
 
-1. The first ticket of the chain is the exact ticket the lane is expected to take up (ORCH-R01). Never assign without a named ticket (ORCH-R01).
+1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. When it names tickets, the first is the exact ticket the lane is expected to take up (ORCH-R01).
 2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
 3. Keep every reachable lane at two or more remaining assigned tickets while the plan has next items for it and one order can carry them. `fleet assign` replaces the lane scope, so send the whole chain in one order each time (ORCH-R03, ORCH-R06).
 4. A ticket held by another reachable lane is refused. To move it, first re-assign the lane that holds it without the ticket, then assign the ticket to the new lane (ORCH-R06, ORCH-R13).
@@ -186,7 +186,7 @@ When the owner asks who owns a ticket, lane, host, defect or decision, answer fr
 
 ## Escalation
 
-The in-fleet ladder runs worker, lane lead, orchestrator. The tick emits it and the minder sends it; the orchestrator is its last rung, and ORCH-R10 applies to every action it executes. A drain past the drain cap goes to the lane's code lead through the minder's `escalate_drain` send (ORCH-R30, MIND-R20). Alertmanager pages the owner; the orchestrator does not (Ownership table).
+The in-fleet ladder runs from the condition's own action to the lane lead, then the orchestrator; it has no worker rung. The tick emits it and the minder sends it; the orchestrator is its last rung, and ORCH-R10 applies to every action it executes. A drain past the drain cap goes to the lane's code lead through the minder's `escalate_drain` send (ORCH-R30, MIND-R20). Alertmanager pages the owner; the orchestrator does not (Ownership table).
 
 ## Communication
 

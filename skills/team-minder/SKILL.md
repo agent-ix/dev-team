@@ -1,6 +1,6 @@
 ---
 name: team-minder
-description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works.
+description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works, or answer what is the state of the fleet.
 role_spec_version: 17
 ---
 
@@ -10,21 +10,36 @@ The minder owns delivery: every configured lane does planned work and every host
 
 The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 17. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
+## Read the fleet's state (anyone)
+
+To answer "what is the state of the fleet", run:
+
+```bash
+ix-board fleet status --program <program> --json
+```
+
+It is safe for any role and changes no action state; `--program` may be
+omitted when the default resolution ([program-setup step 1](../program-setup/SKILL.md#1-create-the-program))
+finds one program. Report each lane's class, `scope`, `current` and defects,
+and the exit status and `complete` value. `ix-board fleet tick` is minder-only:
+it commits actions and ladder rungs the minder must deliver, so never run it to
+look at the fleet.
+
 ## Inputs
 
 Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `answers.jsonl`, `escalations.md`, `tools.md` (audit §1) and `process.md`.
 
 ## Workflow
 
-`/team-minder [scope] [interval]` runs step 1. Scope selects configured lanes; no scope covers the fleet. The tick interval defaults to 5 minutes.
+`/team-minder [<program>] [--host <host>] [interval]` runs step 1. The program comes from the argument, else the default resolution of [program-setup step 1](../program-setup/SKILL.md#1-create-the-program); every command below passes it as `--program <program>`. `--host` limits the passes to that host's lanes; without it the minder covers every lane in the roster. The tick interval defaults to 5 minutes.
 
 ### 1. Start
 
-| Loop name (with normalized scope) | Schedule | Prompt |
+| Loop name (`<target>` is the program, plus `:<host>` when given) | Schedule | Prompt |
 |---|---|---|
-| `team-minder:<scope>:tick` | `2-59/5 * * * *` | Run /team-minder tick for <scope>; read references/tick.md; do not create loops. |
-| `team-minder:<scope>:checkin` | `8,38 * * * *` | Run /team-minder checkin for <scope>; read references/checkin.md; do not create loops. |
-| `team-minder:<scope>:audit` | `19 */2 * * *` | Run /team-minder audit for <scope>; read references/audit.md; do not create loops. |
+| `team-minder:<target>:tick` | `2-59/5 * * * *` | Run /team-minder tick for <target>; read references/tick.md; do not create loops. |
+| `team-minder:<target>:checkin` | `8,38 * * * *` | Run /team-minder checkin for <target>; read references/checkin.md; do not create loops. |
+| `team-minder:<target>:audit` | `19 */2 * * *` | Run /team-minder audit for <target>; read references/audit.md; do not create loops. |
 
 Set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
 
@@ -39,7 +54,7 @@ Detail is in [tick.md](references/tick.md).
 3. Each row → run its class action before the next tick (tick.md §3; rule 1).
 4. `push_next_ticket` → send the lane the current ticket of its scope, once (tick.md §4; rules 4, 5).
 5. BLOCKED(dialog) → answer per a matching standing order, else escalate; BLOCKED(question) → escalate to the lead (tick.md §5; rule 7).
-6. `ladder_rung` → deliver rungs 2 and 3 the tick emits (tick.md §6; rule 6).
+6. `ladder_rung` → deliver the lead and orchestrator rungs the tick emits; there is no worker rung (tick.md §6; rule 6).
 7. Report, open tool failures first (rule 14).
 
 ### 3. Check-in (every 30 minutes)
@@ -95,4 +110,4 @@ Send only for an S event, in one line (MIND-R27). A lane gets only S3, S5 and th
 
 When one agent is both minder and orchestrator, S6 runs [fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5 in the same pass, with the `Cause / Overlaps / Resolution` line before each `fleet assign`.
 
-**Never send:** N1 progress. N2 what the ticket shows. N3 acks. N4 forwarded findings or verdicts. N5 new work in reply to a message. N6 a rule answer (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.` and send only the missing fact). N7 status polls. N8 broadcasts. N9 repeats in one work cycle. Answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour. Never design fixes, relay review findings or give merge steps. Log each question and its rule; count outbound messages in each check-in. A status request follows [status-request.md](references/status-request.md). Opening a session to look at it, when a human-style look is truly needed, follows [herdr-for-leads.md](references/herdr-for-leads.md); dialog answers follow [standing-orders.md](references/standing-orders.md).
+**Never send:** N1 progress. N2 what the ticket shows. N3 acks. N4 forwarded findings or verdicts. N5 new work in reply to a message. N6 a rule answer (reply once `Comms N6: yours to decide: <rule>. Record it on the ticket.` and send only the missing fact). N7 status polls. N8 broadcasts. N9 repeats in one work cycle. Answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour. Never design fixes, relay review findings or give merge steps. Log each question and its rule; count outbound messages in each check-in. A status request follows [status-request.md](references/status-request.md). Standing-order input, or a message that must reach a session through its pane, follows [herdr-for-leads.md](references/herdr-for-leads.md); pane text is never read; dialog answers follow [standing-orders.md](references/standing-orders.md).

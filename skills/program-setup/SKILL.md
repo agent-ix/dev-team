@@ -23,9 +23,12 @@ tickets) plus an optional description. It has one owner:
 
 - a **program scope** lives in the program's scope file and is set with
   `ix-board scope set --program P`;
-- a **lane scope** lives in the relay and is set by `ix-board fleet assign`
-  (the orchestrator) or by the lane itself with `ix-board scope set`. Its first
-  ticket reference is the lane's current ticket.
+- a **lane scope** lives in the relay and has three setters (step 5):
+  `ix-board fleet assign` (the orchestrator; also sends the lane a message),
+  `ix-board scope set --lane L` (anyone with the program's authority, such as
+  a code lead or the minder; no message) and `ix-board scope set` with no flag
+  (one's own lane). Its first ticket reference, if any, is the lane's current
+  ticket.
 
 `ix-board scope show`, `scope status`, `scope plan`, `scope hygiene` and
 `scope expand` read either one with `--program P` or `--lane host:workspace:tab`.
@@ -47,7 +50,7 @@ scope file (path in `[programs.P] scope`), and the program record directory
 | Repositories | Scope file, `[[repos]]` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
 | Lane roster | Scope file, `[[lanes]]` | Step 4 | `ix-board program lane list P` |
 | A lane's scope and current ticket | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
-| Program a command reads | `--program P`; default: the program whose `herdr_workspace` is the caller's | none | `ix-board program show` |
+| Program a command reads | `--program P`, else the default resolution (step 1) | none | `ix-board program list --mine --json` |
 | Scope file path and enforcement | ix-board file, `[programs.P]` | Steps 1, 9 | Step 6 |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 6 | Step 6 |
 | Build slots, lane limit, memory reserve per host | ix-board file, `[fleet.capacity_limits.<host>]` | Edit the file | `ix-board fleet saturation --program P` |
@@ -64,13 +67,13 @@ read by `fleet saturation` and `fleet tick`; `[fleet_tick] lane_capacity` is
 refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 `busy_targets`, `stale_pr_after_secs`, `drain_build_window_secs` and
 `drain_cap_secs`. Roles, repositories, the Linear team, the scope and the lanes
-live only in the scope file. There is no `[fleet] program` key and no relay
-`[assign]` table; both are refused.
+live only in the scope file.
 
-A command that takes `--program` and gets none uses the program whose
-`herdr_workspace` is the caller's. When no program matches it exits 2 (with
-`--json`: `{"error":"no_program"}`): pass `--program P` or fix the workspace with
-`ix-board program set`. A scope file or registry that fails to load exits 3.
+A command that takes `--program` and gets none resolves the program as step 1
+says. When no program matches it exits 2 (with `--json`:
+`{"error":"no_program"}`): pass `--program P`, or fix the roles or workspace
+with `ix-board program set`. More than one match, or a scope file or registry
+that fails to load, exits 3.
 
 ## 1. Create the program
 
@@ -79,8 +82,27 @@ ix-board program create P --coordinator host:workspace:coordinator-tab --workspa
 ```
 
 This writes a new scope file and registers `[programs.P]` with `enforce =
-false`. A second workstream for one coordinator is a second program, created
-the same way.
+false`.
+
+A second workstream for one coordinator is a second program with the same
+coordinator and the same or a new workspace:
+
+```bash
+ix-board program create P2 --coordinator host:workspace:coordinator-tab --workspace <same-or-new-workspace> --linear-team TEAM
+```
+
+A command run without `--program` picks the program that lists the caller in
+`[[lanes]]` or a role, then the program whose `herdr_workspace` is the
+caller's. More than one match exits 3 and says to pass `--program`. So a
+session that belongs to two programs passes `--program` on every
+program-scoped command (`fleet status`, `fleet tick`, `coordinator check`,
+`coordinator hook`, `next`, `program show`). Each program keeps its own Stop
+hook entry (step 7) and its own 30-minute wakeup (step 8). List the programs a
+session belongs to with:
+
+```bash
+ix-board program list --mine --json
+```
 
 Verify:
 
@@ -158,21 +180,19 @@ if it is retired. An unlisted session is a lane that has started: add it.
 
 ## 5. Lane scopes
 
-The orchestrator sets a lane's scope when it assigns work:
+A lane scope is a block of references: initiatives, projects or tickets, in
+order. Three commands set it; each replaces the lane's scope.
 
-```bash
-ix-board fleet assign host:workspace:tab TEAM-123 TEAM-124 --description "Parser block"
-```
-
-A lane given a block by other means sets its own scope, and updates it when the
-block changes:
-
-```bash
-ix-board scope set TEAM-123 TEAM-124 --description "Parser block: TEAM-123, then TEAM-124"
-```
+| Who | Command | Sends a message |
+|---|---|---|
+| The orchestrator, assigning work | `ix-board fleet assign host:workspace:tab "Parser project" TEAM-123 --description "Parser block"` | Yes: the lane gets the order and the ticket text |
+| Anyone with the program's authority (a code lead, the minder), for another lane | `ix-board scope set --lane host:workspace:tab project:<uuid> --description "Parser block"` | No |
+| A lane, for itself, when its block changes | `ix-board scope set TEAM-123 TEAM-124 --description "Parser block: TEAM-123, then TEAM-124"` | No |
 
 With no `--program` or `--lane`, `scope set`, `show` and `clear` act on the
-caller's own lane.
+caller's own lane. A scope with no ticket reference (a project or initiative
+only) has no current ticket; the lane picks its next ready ticket in that scope
+and sets its own scope with that ticket first, keeping the other references.
 
 What follows an assignment (no ack, confirmation or re-send, and the
 `sent, scope not stored` case) is
@@ -198,9 +218,8 @@ host to `~/.config/ix-board/config.toml`:
 state_path = "/absolute/path/coordinator.sqlite3"
 ```
 
-An entry under `[programs]` holds only `scope` and `enforce`. Remove any
-`[fleet] program` key and any `[assign]` table in `~/.ix/relay/config.toml`:
-both are refused.
+An entry under `[programs]` holds only `scope` and `enforce`. The relay
+refuses an `[assign]` table in `~/.ix/relay/config.toml`; remove it.
 
 Verify:
 

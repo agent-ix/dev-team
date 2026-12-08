@@ -306,7 +306,7 @@ that reads it names its producer here:
 
 | ID | Rule | Objective | Class | Source |
 |---|---|---|---|---|
-| ORCH-R01 | Every assignment to a lane SHALL name the exact ticket it expects, as the head of the lane's ordered ticket chain. | ORCH-O05 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
+| ORCH-R01 | Every assignment to a lane SHALL be a block of references (initiatives, projects or tickets) in plan order, with a description naming the block; when it names tickets, the first SHALL be the exact ticket the lane is expected to take up. | ORCH-O05 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
 | ORCH-R02 | Every assignment SHALL set the tracker assignee of each ticket in the chain and then be sent with `ix-board fleet assign`, which carries the full ticket text, and SHALL NOT rely on the lane reading the tracker. | ORCH-O04 | no-tracker-access | No Linear or GitHub on titan, MONITORING-DESIGN |
 | ORCH-R03 | Every reachable lane SHALL hold at least 2 remaining assigned tickets while the plan has next items for it and one `fleet assign` order can carry them. `fleet assign` replaces the lane scope and never splits an assignment, so the queue is built in one order; an order body over the relay limit (4096 bytes) is refused and the refusal SHALL be routed as a defect (ORCH-R08). | ORCH-O01 | short-queue | Lanes ran dry overnight, 2026-11-23/24 |
 | ORCH-R06 | Every coverage gap (an unowned ready plan item no lane scope holds, a lane scope with fewer than two open tickets, a lane scope holding a Done, Canceled or merged ticket) SHALL be closed in the cycle it appears, an unowned ready ticket only by assigning it as ORCH-R33 selects it if it is a plan item, or by sending it to the planner as a plan defect (ORCH-R14) if it is not, except a gap no tool can close (an unowned ready ticket held in the scope of a lane on a stale host, `owner_unreachable`, which `fleet assign` refuses to move, SWM-287), which SHALL be routed as a defect (ORCH-R08) in that cycle. | ORCH-O01 | parked-unowned-work | Ready perf batch parked all night, 2026-11-23/24 |
@@ -399,7 +399,10 @@ samples do not erase earlier misses.
 - Every rule has a deterministic evaluation. Judgement evaluations are
   additional and are graded by the director against
   [rubric-orchestrator](../rubrics/rubric-orchestrator.md).
-- ORCH-R01 checks the head ticket of every assignment; the order of the rest of
+- ORCH-R01 checks that every assignment names a block, and the head ticket of
+  every assignment that names tickets. ORCH-R01-E1 counts only assignments
+  whose scope holds a ticket reference; a project or initiative block has no
+  head ticket. The order of the rest of
   the chain against plan rank is checked through drift (`priority_inversion`,
   ORCH-R13).
 - ORCH-R10-E1 reads the rung view; the other action kinds the orchestrator
