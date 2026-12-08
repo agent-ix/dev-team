@@ -44,7 +44,7 @@ scope file (path in `[programs.P] scope`), and the program record directory
 | Program, Linear team, Herdr workspace, coordinator | Scope file; registry entry `[programs.P]` | Steps 1, 2 | `ix-board program show P` |
 | Orchestrator and planner addresses | Scope file, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
 | Program scope | Scope file, `[scope]` | Step 3 | `ix-board scope show --program P` |
-| Repositories | Scope file, `[[repos]]` | Step 3 | `ix-board program check P` |
+| Repositories | Scope file, `[[repos]]` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
 | Lane roster | Scope file, `[[lanes]]` | Step 4 | `ix-board program lane list P` |
 | A lane's scope and current ticket | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
 | Program a command reads | `--program P`; default: the program whose `herdr_workspace` is the caller's | none | `ix-board program show` |
@@ -109,12 +109,12 @@ Each argument is a name, a `kind:id` reference or a ticket identifier, in
 order. `ix-board scope resolve <refs>...` shows what they resolve to without
 writing. A later `scope set --program P` replaces the scope.
 
-Add each repository to the scope file:
+Add or remove each repository with `program repo`; never edit `[[repos]]` by
+hand:
 
-```toml
-[[repos]]
-name = "owner/repository"
-purpose = "What this program changes there"
+```bash
+ix-board program repo add P owner/repository --purpose "What this program changes there"
+ix-board program repo remove P owner/repository
 ```
 
 Verify:
