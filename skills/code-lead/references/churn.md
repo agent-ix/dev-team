@@ -20,7 +20,7 @@ loop assessments with their prior/baseline changes. Missing metric, provenance
 or instrumentation stays unavailable; no manual rate or loop calculation.
 
 `ix-board next --team <TEAM>` (queue order in ready queue mode only; it does not
-read the plan), focus hygiene/plan-chunk and `gh pr view` remain valid evidence for queue order, file overlap, current heads and blockers. They
+read the plan), `ix-board scope hygiene` and `scope plan` and `gh pr view` remain valid evidence for queue order, file overlap, current heads and blockers. They
 do not replace a missing retro detector. Attribute work from explicit ticket
 and lane ownership, not a shared account name. Preserve configured capacity and
 source age separately from reported worker activity.

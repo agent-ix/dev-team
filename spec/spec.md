@@ -117,7 +117,7 @@ names a specific plan, plan file, project, Block, wave, lane or priority tier.
 | Plan | The team's plan at the location named in site configuration. It alone sets scope, order, priority and ownership. |
 | Plan mode | Declared in the plan: `wave/Block`, `chunk` or `ready queue`. |
 | wave/Block mode | Ordered waves of Blocks. Each Block has one owner lane, ordered steps (tickets), an optional lane for a step the plan gives to another lane, and optional "after `<Block>`" sequencing. The plan also gives a ranked queue behind the Blocks and a lane map from each lane's current Block to its next Block. |
-| chunk mode | The plan gives focus selectors (initiative, project or milestone) and a chunk size; chunks come from `ix-board focus plan-chunk` in its dependency order. |
+| chunk mode | The plan gives scope selectors (initiative, project or milestone, or the program scope) and a chunk size; chunks come from `ix-board scope plan` in its dependency order. |
 | ready queue mode | `ix-board next --team <TEAM>`. Used only when the plan declares it or no plan is configured. |
 | Next item | For a lane, in wave/Block mode: the unmerged steps of its current Block that the plan gives to it, in step order, then its lane-map next Block, then the queue behind the Blocks in plan order. A Block waits while the Block it is sequenced after is unmerged; while the lane's current Block waits, its next item is the first later item in that order that does not wait. In chunk mode: the next unassigned chunk. In ready queue mode: the head of the queue. |
 | Plan exhausted | No next item exists for the lane. |

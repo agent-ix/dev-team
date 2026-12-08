@@ -22,8 +22,8 @@ into or restart another active session.
 
 Existing work prevents duplicate tickets: SWM-154 owns relation pagination;
 SWM-158 lifecycle accuracy; SWM-159 migrated consumers; SWM-91 saved-auth work
-focus failure; SWM-136 version-named process binding; SWM-156 multi-agent pane
-binding; SWM-127..135 planner focus/adoption and TUI history. The reported recent
+failure; SWM-136 version-named process binding; SWM-156 multi-agent pane
+binding; SWM-127..135 planner scope and TUI history. The reported recent
 dashboard failed to find its pane's agent, required LINEAR_API_KEY and would not
 start. The ix-board lead independently reported the credential symptom; the
 other symptoms remain reported until reproduced. A source/binary/catalog drift
@@ -128,9 +128,9 @@ missing ordering evidence makes that detector unavailable.
 all hosts. Ground liveness in `ix-board fleet tick` lane classes, PR/worktree
 movement and token evidence; reconcile disagreement and report unknowns.
 `live_subagents` totals and relay `seen` never prove work, and a pane is never
-a state input. Sends are not acknowledged, confirmed or resent: a lane that
-does not take up its work shows in tick as idle with work assigned, and is
-handled from that row. Confirm delivered work by PR head or SHA. Scope
+a state input. Assignments follow
+[fleet-orchestrator step 6](../skills/fleet-orchestrator/SKILL.md#6-after-fleet-assign):
+no ack, confirmation or re-send. Confirm delivered work by PR head or SHA. Scope
 violations and authentication blockers go to owner.
 
 **Planner:** before sending an order check evidence freshness/identity, authorized

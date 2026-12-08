@@ -23,7 +23,7 @@ If the setup checks leave a reproducible Agent IX dev-team bug that blocks progr
 | `team-planner` | Turn an idea into a structured Linear plan with dependencies and ready tickets. |
 | `code-lead` | Run a team's coding lane through specs, coding, review, and merge. |
 | `team-minder` | Run the fleet minder loop from `ix-board fleet status`: push next tickets to idle lanes, answer covered dialogs, route defects and escalate on a fixed ladder. |
-| `fleet-orchestrator` | Run the fleet orchestrator loop: assign exact ticket chains with `ix-board fleet assign`, confirm each outcome, close plan-coverage gaps and find each host's sustainable lane count. |
+| `fleet-orchestrator` | Run the fleet orchestrator loop: assign exact ticket chains or Blocks with `ix-board fleet assign`, close coverage gaps and find each host's sustainable lane count. |
 | `team-retro` | Measure on a schedule whether a team's work is landing on its gate tickets, score each role, and name the repeating loops. |
 | `department-health` | Inspect planning, flow, churn and capacity across selected teams or projects. |
 | `coder` | Implement an assigned ticket in its worktree and open the PR. |
@@ -37,7 +37,7 @@ If the setup checks leave a reproducible Agent IX dev-team bug that blocks progr
 | `status-report` | Report program progress, blockers, and next actions from Linear evidence. |
 | `program-reviewer` | Run a seven-step program review and publish an evidence-backed HTML report. |
 | `program-manager` | Start or attach a program team and handle due work through ix-board cadence. |
-| `program-setup` | Set up a program's scope, its `[[lanes]]` roster, Stop hook, wakeup and retro config, and list where each setting lives. |
+| `program-setup` | Create a program and set its roles, scope, `[[lanes]]` roster, lane scopes, Stop hook, wakeup and retro config, and list where each setting lives. |
 
 `team-planner` and `status-report` use Linear and ix-board for structured project status and blockers. `reviewer` can invoke review methods from `dev-tools` and specification methods from Quoin when installed. `coder` can use `dev-tools:rust-style` for Rust work. Get companion plugins from the [Agent IX marketplace](https://github.com/agent-ix/agent-plugins) and install them as `ix-board@agent-ix`, `dev-tools@agent-ix`, or `quoin@agent-ix` when the corresponding methods are needed. The role skills report unavailable methods rather than inventing results.
 
@@ -48,7 +48,7 @@ It shows supported class assessments, trends, evidence and corrective owners.
 Check the installed command surface and configuration in the
 [setup guide](setup.md); missing metrics remain explicitly unavailable.
 
-The planner accepts a new idea as well as an existing focus. For a large system it establishes domain boundaries, architecture layers, specifications, tests, and blocker relations before dispatching executable tickets. Its current source workflow came from Agent IX; check your own tracker and governance before applying it elsewhere.
+The planner accepts a new idea as well as an existing program or lane scope. For a large system it establishes domain boundaries, architecture layers, specifications, tests, and blocker relations before dispatching executable tickets. Its current source workflow came from Agent IX; check your own tracker and governance before applying it elsewhere.
 
 ## Install
 
@@ -62,6 +62,16 @@ The repository is one plugin. The same `skills/` tree is used by all four hosts.
 | OpenCode | Add `"https://raw.githubusercontent.com/agent-ix/dev-team/main/skills/"` to the `skills` array in your `opencode.jsonc`; the URL serves this repository's `skills/index.json` catalog. |
 
 Claude uses `.claude-plugin/plugin.json`, Codex and Copilot use the root portable `plugin.json`, and OpenCode uses the remote skill catalog. The [Agent IX public marketplace](https://github.com/agent-ix/agent-plugins) pins reviewed versions for Claude and Codex. The `.codex-plugin/plugin.json` file supports older Codex plugin loaders. No host-specific copy of a skill is maintained.
+
+## Release
+
+1. Install the `ix-board` and `agent-msg` versions the skills target.
+2. Run `make check-skills` (`ix-board skills check skills/`). It fails on any
+   `ix-board` or `agent-msg` subcommand or flag a skill cites that the installed
+   tools do not have. A release needs 0 findings.
+3. Set the same version in `plugin.json`, `.claude-plugin/plugin.json`,
+   `.claude-plugin/marketplace.json` and `.codex-plugin/plugin.json`, and the
+   version of each changed skill in `skills/index.json`.
 
 ## License
 

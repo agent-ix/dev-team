@@ -1,6 +1,6 @@
 ---
 name: team-planner
-description: Turn an idea or change request into a structured Linear program, project, and ready tickets with dependencies, specification and architecture gates, then hand execution to a code lead or coder. Also review an existing team focus.
+description: Turn an idea or change request into a structured Linear program, project, and ready tickets with dependencies, specification and architecture gates, then hand execution to a code lead or coder. Also review an existing program or lane scope.
 role_spec_version: 6
 ---
 
@@ -63,7 +63,7 @@ leave absent measurements unavailable rather than counting transcripts by hand.
 ## 1. Resolve the request and existing work
 
 - Identify the goal, scope, owner, constraints, and acceptance signal from the request. Ask only for a decision that cannot be inferred from the request or authoritative project records.
-- Search structured Linear records with `ix-board search <query>` and inspect likely projects with `ix-board project-chunk <project>`. For an existing team focus, use `ix-board focus status` and `ix-board focus hygiene`. Use `ix-board next --team <team>` for the ready queue. Read the installed CLI's help when syntax differs.
+- Search structured Linear records with `ix-board search <query>` and inspect likely projects with `ix-board project-chunk <project>`. For an existing scope, use `ix-board scope status` and `ix-board scope hygiene` with `--program <program>`, `--lane <lane>` or `--initiative`/`--project` selectors. Use `ix-board next --program <program>` (or `--team <team>`) for the ready queue. Read the installed CLI's help when syntax differs.
 - Publish the plan's gate path, revision and ownership explicitly (PLAN-R01).
 - Reuse an existing initiative, project, or issue that owns the work. Before creating anything, show what already exists and what is missing. Do not duplicate work because the user's wording differs from an existing title.
 - If ix-board or the Linear writer is unavailable, report the unavailable operation and produce a local proposed plan; do not claim a tracker object or dependency exists.
@@ -89,7 +89,7 @@ Create only the missing records with the installed Linear writer. Give every ope
 
 ## 4. Prepare and hand off execution
 
-Each ticket needs a bounded outcome, acceptance criteria, a relevant specification or design link, verification plan, owner, and structured blockers. Check that the plan's next items for each lane are ready before dispatch. Route a multi-ticket program to `/code-lead`; route an isolated ticket to `/coder` only when that coding lane is assigned. Preserve the issue ID and handoff in Linear. `ix-board focus plan-chunk` is a read-only view for an existing focus, not the creation engine.
+Each ticket needs a bounded outcome, acceptance criteria, a relevant specification or design link, verification plan, owner, and structured blockers. Check that the plan's next items for each lane are ready before dispatch. Route a multi-ticket program to `/code-lead`; route an isolated ticket to `/coder` only when that coding lane is assigned. Preserve the issue ID and handoff in Linear. `ix-board scope plan` is a read-only view of an existing scope, not the creation engine.
 
 Name the work class of each ticket group in the handoff to the code lead (PLAN-R17), with the group's tickets under one project and one design owner for a Block. The classes and their default strategies are defined in [code-lead work classes](../code-lead/SKILL.md#work-classes):
 
@@ -149,4 +149,4 @@ At each layer gate and on the agreed cadence (proposed default: every two weeks)
 
 ## Output
 
-Report the selected or created hierarchy with IDs, owners, milestones, blocker edges, spec and architecture decisions, ready tickets, and the exact `/code-lead` or `/coder` handoff. Separate observed tracker facts from proposed records and unavailable data. For status-only requests, report the existing focus without creating work.
+Report the selected or created hierarchy with IDs, owners, milestones, blocker edges, spec and architecture decisions, ready tickets, and the exact `/code-lead` or `/coder` handoff. Separate observed tracker facts from proposed records and unavailable data. For status-only requests, report the existing scope without creating work.

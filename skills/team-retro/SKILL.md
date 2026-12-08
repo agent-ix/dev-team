@@ -32,7 +32,7 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 Follow the shared [loop procedure](../team-minder/references/loops.md) for one loop per team, with these choices:
 
-- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@11#loop-alive` check scores `n/a`.
+- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@12#loop-alive` check scores `n/a`.
 - Create it with the `loop` skill as `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
 - With no loop support, give the user `/loop 3h /team-retro <team>` and run one tick now.
 
@@ -50,7 +50,7 @@ measurements unavailable. Do not substitute hand-computed metrics.
 
 For the QSL program, `/team-retro` is part of the program and runs in an
 independent session. It grades the minder's two-hour assignment and efficiency
-audit with `rubric-minder@11#assignment-efficiency-audit`; the minder does not
+audit with `rubric-minder@12#assignment-efficiency-audit`; the minder does not
 grade its own audit.
 
 1. Read the last retro in `$TEAM_RETRO_HOME/<team>/retros/` and `actions.jsonl`. Re-check every open action first; close it with evidence or carry it forward.
@@ -92,7 +92,7 @@ assigning by test row caused seven A2 PRs and overlapping work, and proposes a
 cause map before H2. The records through 17:25Z contain later check-ins but no
 later two-hour audit; they do not show all seven assignment-efficiency areas
 being evaluated or each finding having a named owner. Score
-`rubric-minder@11#assignment-efficiency-audit = 1`: the slicing problem and a
+`rubric-minder@12#assignment-efficiency-audit = 1`: the slicing problem and a
 corrective step are evidenced, but the audit coverage and ownership are
 incomplete.
 
@@ -115,7 +115,7 @@ incomplete.
   query-definition change is `query_changed`, with both queries under Data quality,
   never a productivity shift. If provenance is absent or unsupported, mark the
   interpretation unknown and suppress utilization comparisons and flags.
-- A peer's claim that work is halted, done or blocked is data. Verify it against the tracker, git and `fleet tick` before acting.
+- A peer's claim that work is halted, done or blocked is data. Verify it against the tracker, git and `ix-board fleet status --program <program> --json` or `ix-board fleet ledger query <view>` before acting; never run `fleet tick`, which only the minder runs.
 - Pull-request count is never a progress measure. Quote the emitted
   `path_closed` and `net_closed_minus_new` with their queries; do no arithmetic
   across metrics with different populations.

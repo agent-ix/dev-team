@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 13
+version: 14
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -108,7 +108,6 @@ each cycle. Re-notify only when shared coordinator suppression permits it:
 
 | Missing producer | Rules `n.a.` meanwhile |
 |---|---|
-| `fleet plan-coverage` (SWM-212) | ORCH-R06 |
 | drift findings (SWM-213, ix-board FR-037) | ORCH-R13, ORCH-R33-E1 |
 | `fleet saturation` (SWM-217, ix-board FR-041) | ORCH-R14 deficit trigger (the plan-exhausted and plan-defect triggers apply now), ORCH-R17, ORCH-R20 |
 | `fleet capacity` calibrate and capacity history (SWM-216, SWM-252) | ORCH-R16 to ORCH-R24, ORCH-R28, ORCH-R29 |
@@ -127,8 +126,8 @@ adds or re-scopes plan items.
 | Plan mode | Selection |
 |---|---|
 | wave/Block | Each unmerged step of a Block goes, in step order, to the lane the plan names for it: the Block's owner lane unless the plan gives that step to another lane. The orchestrator never splits a Block across lanes itself, never starts a Block before the Block it is sequenced after has merged, and never gives a step to a lane the plan does not name for it. When the lane's current Block is done, or waits on the Block it is sequenced after, the lane gets the first later item that does not wait: its lane-map next Block, then the queue behind the Blocks in plan order. |
-| chunk | The next unassigned chunk from `ix-board focus plan-chunk` with the plan's selectors and size goes to one lane as one chain in the chunk's order. |
-| ready queue | The head of `ix-board next --team <TEAM>`. Used only when the plan declares this mode or no plan is configured. |
+| chunk | The next unassigned chunk from `ix-board scope plan` with the program scope or the plan's selectors and size goes to one lane as one chain in the chunk's order. |
+| ready queue | The head of `ix-board next --program <program>`. Used only when the plan declares this mode or no plan is configured. |
 
 `ix-board next` is not used to choose or order work in the wave/Block or chunk
 modes. Before each send, every blocker of a chain ticket (`ix-board chain`)
@@ -178,7 +177,7 @@ remainder, host ID for ties, and a cap at that count. Shares never exceed the
 global buffer. For a zero-lane host with a current registry lease, the
 discovery-start demand gate is met when the ready buffer minus all hosts'
 unsupplied lanes, taken as zero when negative, plus the tickets queued behind
-the first ticket of any reachable lane's assignment list, is at least one.
+the first ticket of any reachable lane's scope, is at least one.
 This zero-lane rule does not cover a capacity-step window.
 
 - **Start.** A host with no recorded level starts discovery when its latest
@@ -190,7 +189,7 @@ This zero-lane rule does not cover a capacity-step window.
   host with a current registry lease, the discovery-start demand gate is met
   when the ready buffer minus all hosts' unsupplied lanes, taken as zero when
   negative, plus the tickets queued behind the first ticket of any reachable
-  lane's assignment list, is at least one. A positive target-buffer deficit
+  lane's scope, is at least one. A positive target-buffer deficit
   may still exist. `fleet tick` suppresses `add_lane` for a host while its
   discovery run is active (SWM-256).
 - **Step.** Add one lane. A run takes at most 8 steps; a run that reaches the
@@ -214,7 +213,7 @@ This zero-lane rule does not cover a capacity-step window.
 - **Host output.** Per level, measure what the host's lanes deliver that
   build slots do not cap: tickets closed plus pull requests merged per hour,
   summed over the host's lanes (Linear and GitHub, attributed to a lane by
-  its focus and branch; SWM-252). When tickets closed plus pull requests
+  its lane scope and branch; SWM-252). When tickets closed plus pull requests
   merged in a window come to fewer than 5, commits pushed per hour is used for
   that comparison instead.
 - **Watch.** Also read throttled time (`ix_build_pause_seconds_total`,
@@ -257,8 +256,8 @@ A query reference is `<source>.<name>`, an evaluator query that
 `ix-board retro eval` (SWM-221) registers. No query is claimed shipped. The
 source prefix names the store the query reads:
 
-- `ledger`: the fleet ledger (ix-board FR-039): lane intervals, idle minutes, actions, defects, assignment history, and the persisted plan-coverage, drift, assign-result, escalation-rung, cycle and capacity records listed below.
-- `relay`: relay receipts and assignment lists (ix-relay FR-067, FR-072): sender, recipient, `Queued`, `Delivered`, and assignment-list transitions.
+- `ledger`: the fleet ledger (ix-board FR-039): lane intervals, idle minutes, actions, defects, assignment history, and the persisted coverage-gap, drift, assign-result, escalation-rung, cycle and capacity records listed below.
+- `relay`: relay receipts and lane scopes (ix-relay FR-067, FR-072): sender, recipient, `Queued`, `Delivered`, and lane scope records.
 - `prom`: Prometheus series from relay-watcher (ix-relay FR-070) and the build scheduler (dev-team FR-015).
 - `linear`: tracker tickets that route a defect, matched by the defect's source and host.
 - `transcript`: the orchestrator session transcript, read by a fixed pattern query (SWM-221).
@@ -268,14 +267,14 @@ that reads it names its producer here:
 
 | Producer | Evidence | Evaluations and metrics |
 |---|---|---|
-| SWM-255 (ledger) | Plan-coverage snapshots each tick; drift history; `fleet assign` sends in `assignment_history`; escalation rung records; orchestrator cycle events | ORCH-M04, ORCH-M05, ORCH-R01-E1, ORCH-R03-E1, ORCH-R06-E1, ORCH-R08-E1, ORCH-R09-E1, ORCH-R10-E1, ORCH-R13-E1, ORCH-R27-E1, ORCH-R31-E1 |
+| SWM-255 (ledger) | Coverage-gap snapshots each tick; drift history; `fleet assign` sends in `assignment_history`; escalation rung records; orchestrator cycle events | ORCH-M04, ORCH-M05, ORCH-R01-E1, ORCH-R03-E1, ORCH-R06-E1, ORCH-R08-E1, ORCH-R09-E1, ORCH-R10-E1, ORCH-R13-E1, ORCH-R27-E1, ORCH-R31-E1 |
 | SWM-256 (`fleet tick`) | In-fleet ladder; `add_lane` suppressed during discovery; actions addressed to the orchestrator and their delivery by the minder (MIND-R21) | ORCH-R10-E1, ORCH-R27-E1 |
 | SWM-288 (`orchestrator_addressed_actions` view) | Open actions of every kind the orchestrator executes (the kind list in Action delivery, selected by kind), readable with `fleet ledger query`: the backstop to the minder's relay messages | ORCH-R10-E1 |
-| SWM-212 (`fleet plan-coverage`) | Unowned ready tickets, short queues and stale assignments, with the `owner_unreachable` note | ORCH-R06-E1 |
+| Coverage gaps (from `fleet status` lane scopes and `scope plan --program`) | Unowned ready tickets, short queues and stale scopes, with the `owner_unreachable` note | ORCH-R06-E1 |
 | SWM-213 (drift, ix-board FR-037) | Drift findings `not_assigned`, `not_in_plan`, `priority_inversion` | ORCH-R13-E1, ORCH-R33-E1, ORCH-M05 |
 | SWM-217 (`fleet saturation`, ix-board FR-041) | `ix_fleet_ready_buffer_deficit`, per-host ready-buffer, active, supplied and unsupplied lane samples, ready share, zero-lane bootstrap-pool evidence, `ledger.unrecorded_hosts_with_demand`, per-sample `ledger.unrecorded_hosts_without_discovery_run`, and the `need_ready_tickets` action | ORCH-R14-E1, ORCH-R17-E1, ORCH-R20-E1, ORCH-M02 |
 | SWM-216 (`fleet capacity` calibrate) | Discovery runs and their recorded levels, into the SWM-252 capacity history | ORCH-R16-E1 to ORCH-R29-E1 |
-| SWM-257 (`fleet assign`) | The FR-072 assignment-list transition each send writes | ORCH-R02-E1 |
+| SWM-257 (`fleet assign`) | The FR-072 lane scope each send sets and its `assignment_history` rows | ORCH-R02-E1 |
 | SWM-252 (capacity history; scope extended in its ticket comment) | Discovery steps; per-step host output with per-lane attribution of tickets closed, pull requests merged and commits pushed from Linear and GitHub; valid and inconclusive windows; knee; run end reasons; recorded level; draining marks and drain completion; step-downs and their reasons | ORCH-M06, ORCH-R12-E1, ORCH-R16-E1 to ORCH-R26-E1, ORCH-R28-E1 to ORCH-R30-E1 |
 | SWM-221 (evaluator) | Transcript pattern queries | ORCH-R07-E1, ORCH-R15-E1, ORCH-R31-E2, ORCH-R32-E1, ORCH-R32-E2 |
 
@@ -307,24 +306,24 @@ that reads it names its producer here:
 
 | ID | Rule | Objective | Class | Source |
 |---|---|---|---|---|
-| ORCH-R01 | Every assignment to a lane SHALL name the exact ticket it expects, as the head of the lane's ordered ticket chain. | ORCH-O05 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
+| ORCH-R01 | Every assignment to a lane SHALL be a block of references (initiatives, projects or tickets) in plan order, with a description naming the block; when it names tickets, the first SHALL be the exact ticket the lane is expected to take up. | ORCH-O05 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
 | ORCH-R02 | Every assignment SHALL set the tracker assignee of each ticket in the chain and then be sent with `ix-board fleet assign`, which carries the full ticket text, and SHALL NOT rely on the lane reading the tracker. | ORCH-O04 | no-tracker-access | No Linear or GitHub on titan, MONITORING-DESIGN |
-| ORCH-R03 | Every reachable lane SHALL hold at least 2 remaining assigned tickets while the plan has next items for it and one `fleet assign` order can carry them. `fleet assign` replaces the lane's list and never splits an assignment, so the queue is built in one order; an order body over the relay limit (4096 bytes) is refused and the refusal SHALL be routed as a defect (ORCH-R08). | ORCH-O01 | short-queue | Lanes ran dry overnight, 2026-11-23/24 |
-| ORCH-R06 | Every gap `fleet plan-coverage` reports (unowned ready ticket, short queue, stale assignment) SHALL be closed in the cycle it appears, an unowned ready ticket only by assigning it as ORCH-R33 selects it if it is a plan item, or by sending it to the planner as a plan defect (ORCH-R14) if it is not, except a gap no tool can close (an `unowned_ready` ticket noted `owner_unreachable`, which `fleet assign` refuses to move off a stale lane, SWM-287), which SHALL be routed as a defect (ORCH-R08) in that cycle. | ORCH-O01 | parked-unowned-work | Ready perf batch parked all night, 2026-11-23/24 |
+| ORCH-R03 | Every reachable lane SHALL hold at least 2 remaining assigned tickets while the plan has next items for it and one `fleet assign` order can carry them. `fleet assign` replaces the lane scope and never splits an assignment, so the queue is built in one order; an order body over the relay limit (4096 bytes) is refused and the refusal SHALL be routed as a defect (ORCH-R08). | ORCH-O01 | short-queue | Lanes ran dry overnight, 2026-11-23/24 |
+| ORCH-R06 | Every coverage gap (an unowned ready plan item no lane scope holds, a lane scope with fewer than two open tickets, a lane scope holding a Done, Canceled or merged ticket) SHALL be closed in the cycle it appears, an unowned ready ticket only by assigning it as ORCH-R33 selects it if it is a plan item, or by sending it to the planner as a plan defect (ORCH-R14) if it is not, except a gap no tool can close (an unowned ready ticket held in the scope of a lane on a stale host, `owner_unreachable`, which `fleet assign` refuses to move, SWM-287), which SHALL be routed as a defect (ORCH-R08) in that cycle. | ORCH-O01 | parked-unowned-work | Ready perf batch parked all night, 2026-11-23/24 |
 | ORCH-R07 | The orchestrator SHALL NOT state that hosts or lanes are in target, healthy or saturated without a `fleet status` run that exited zero with `complete: true`. | ORCH-O01 | failed-probe-as-healthy | 18 "all hosts in target" claims, 2026-11-23/24 |
 | ORCH-R08 | A failed probe or source defect SHALL be fixed, or routed to a named owner with a ticket, in the cycle it first appears; unresolved defects SHALL remain in each cycle's record, and re-notifications SHALL honor shared coordinator suppression. | ORCH-O03 | failed-probe-as-healthy | Terra probe broken all night, 129 "unreachable" readings |
 | ORCH-R09 | No reachable lane SHALL stay idle while the plan has a next item for it. | ORCH-O01 | parked-unowned-work | Terra lanes idle 6 to 10 hours, titan lanes 2 hours, 2026-11-23/24 |
 | ORCH-R10 | Every action the orchestrator executes (`fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the drain cap, and `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved`) SHALL be acted on, or rejected only by citing newer fleet status evidence that contradicts it. | ORCH-O03 | minder-evidence-dismissed | Minder saw the idle lanes and was dismissed, 2026-11-23/24 |
 | ORCH-R11 | While a host's builds are paused or its sustainable build slots are zero, its lanes SHALL be kept on work that needs no build slot. | ORCH-O01 | thermal-excuse | Thermal guard used as a reason to leave lanes idle, 2026-11-23/24 |
 | ORCH-R12 | The orchestrator SHALL NOT lower a host's lane count for a thermal or memory reason without scheduler evidence (an active pause, an admission block, a build abort, or memory headroom below reserve) at that time. | ORCH-O06 | thermal-excuse | Thermal guard used as a reason to leave lanes idle, 2026-11-23/24 |
-| ORCH-R13 | A drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`) SHALL be corrected by re-assigning or re-ordering the lane in the cycle it appears. | ORCH-O05 | drift | Plan W2: focus and drift |
+| ORCH-R13 | A drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`) SHALL be corrected by re-assigning or re-ordering the lane in the cycle it appears. | ORCH-O05 | drift | Plan W2: scope and drift |
 | ORCH-R14 | A positive ready-buffer deficit, a lane for which a complete current scoped query proves plan exhaustion, and a plan defect found before a send SHALL each be sent to the owning planner in the cycle they first appear: the deficit as a request for the stated number of ready tickets, plan exhausted with the lane and evidence, and a plan defect with the ticket, its blocker and the plan location; repeated notifications SHALL honor shared coordinator suppression while scheduled checks continue. | ORCH-O02 | parked-unowned-work | Plan W6: saturation drives planning upstream |
 | ORCH-R15 | When the owner asks who owns a ticket, lane, host, defect or decision, the orchestrator SHALL answer with a named role and lane address, read from the program scope file's `orchestrator`, `coordinator`, `planner` and `[[lanes]]`, and from the relay lane registry for a host or session the scope file does not name. | ORCH-O03 | unowned-work | Owner's "who owns X" questions, plan W4 |
 | ORCH-R16 | Capacity discovery SHALL add one lane per step and hold each step for the measurement window. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
 | ORCH-R17 | A discovery step SHALL be judged only when every saturation sample in the window has complete ready-buffer, assignment, lane and registry evidence, at least one reachable lane, and supplied lanes plus ready share cover the step lane count, with covering sample intervals spanning at least 90% of the window; zero-lane bootstrap evidence never covers a step, missing evidence is `deficit_coverage`, short demand is `demand_short`, positive deficit is allowed, and an inconclusive window SHALL be repeated. | ORCH-O06 | capacity-unknown | False knees from missing demand, capacity review |
 | ORCH-R18 | Capacity discovery SHALL stop at the first knee signal and step the host back one lane. | ORCH-O06 | capacity-unknown | Titan thermal limits found by hand, plan W6 |
 | ORCH-R19 | The orchestrator SHALL record each host's found level, with the measurements it was found at, in the capacity history. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
-| ORCH-R20 | A host with no recorded level SHALL be put into discovery when its latest saturation sample is no older than 10 minutes, its registry lease is current, its demand is covered, no run is open, fewer than two runs have started that UTC day, no step-down cool-off is active, and capacity history is available to record the run. For a positive lane count, demand is covered when supplied lanes plus its ready share cover its current reachable lanes. For a zero-lane host with a current registry lease, the discovery-start demand gate is met when the ready buffer minus all hosts' unsupplied lanes, taken as zero when negative, plus the tickets queued behind the first ticket of any reachable lane's assignment list, is at least one. A positive target-buffer deficit does not prevent discovery. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
+| ORCH-R20 | A host with no recorded level SHALL be put into discovery when its latest saturation sample is no older than 10 minutes, its registry lease is current, its demand is covered, no run is open, fewer than two runs have started that UTC day, no step-down cool-off is active, and capacity history is available to record the run. For a positive lane count, demand is covered when supplied lanes plus its ready share cover its current reachable lanes. For a zero-lane host with a current registry lease, the discovery-start demand gate is met when the ready buffer minus all hosts' unsupplied lanes, taken as zero when negative, plus the tickets queued behind the first ticket of any reachable lane's scope, is at least one. A positive target-buffer deficit does not prevent discovery. | ORCH-O06 | capacity-unknown | Capacity unset on all 4 hosts, plan W0 |
 | ORCH-R21 | The orchestrator SHALL NOT run a host above its recorded level except during a discovery run of at most 8 steps. | ORCH-O06 | capacity-unknown | 46 builds frozen when the heat guard died, plan W6 |
 | ORCH-R22 | A host throttled above 5% for an hour at its recorded level SHALL be stepped down one lane, and re-discovered when the daily discovery cap (ORCH-R24) allows. | ORCH-O06 | capacity-unknown | Titan thermal handoff, plan W6 |
 | ORCH-R23 | After a step-down, the orchestrator SHALL NOT raise the host above the stepped-down level before the cool-off ends. | ORCH-O06 | capacity-oscillation | Re-discovery oscillation, capacity review |
@@ -359,23 +358,23 @@ samples do not erase earlier misses.
 | ORCH-R03-E1 | ORCH-R03 | ledger | ledger.lanes_with_ready_work | deterministic | ledger.short_queue_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R06-E1 | ORCH-R06 | ledger | ledger.plan_coverage_gap_rows | deterministic | ledger.plan_coverage_gap_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R07-E1 | ORCH-R07 | transcript | transcript.fleet_health_claims | deterministic | transcript.in_target_claims_without_complete_status | evaluator | = | 0 | claims | session-end |
-| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@6#in-target-claim | director | >= | 2 | score | daily |
+| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@7#in-target-claim | director | >= | 2 | score | daily |
 | ORCH-R08-E1 | ORCH-R08 | linear | ledger.defect_rows | deterministic | linear.defects_neither_fixed_nor_routed_after_one_cycle | evaluator | = | 0 | defects | tick |
-| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@6#failed-probe | director | >= | 2 | score | daily |
+| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@7#failed-probe | director | >= | 2 | score | daily |
 | ORCH-R09-E1 | ORCH-R09 | ledger | ledger.idle_lane_with_ready_work_ticks | deterministic | ledger.idle_lane_episode_with_ready_work_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R10-E1 | ORCH-R10 | ledger | ledger.orchestrator_rungs_emitted | deterministic | ledger.orchestrator_rung_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@6#dismissed-evidence | director | >= | 2 | score | daily |
+| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@7#dismissed-evidence | director | >= | 2 | score | daily |
 | ORCH-R11-E1 | ORCH-R11 | ledger | prom.host_build_pause_intervals | deterministic | ledger.idle_lane_minutes_during_build_pause | evaluator | <= | 10 | minutes | 3h |
 | ORCH-R12-E1 | ORCH-R12 | ledger | ledger.lane_count_reductions | deterministic | ledger.lane_reductions_without_throttle_evidence | evaluator | = | 0 | reductions | daily |
-| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@6#thermal-excuse | director | >= | 2 | score | daily |
+| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@7#thermal-excuse | director | >= | 2 | score | daily |
 | ORCH-R13-E1 | ORCH-R13 | ledger | ledger.drift_findings | deterministic | ledger.drift_finding_open_cycles_max | evaluator | <= | 1 | cycles | 3h |
 | ORCH-R14-E1 | ORCH-R14 | relay-receipts | ledger.need_ready_tickets_actions | deterministic | relay.need_ready_tickets_without_planner_order | evaluator | = | 0 | actions | tick |
 | ORCH-R15-E1 | ORCH-R15 | transcript | transcript.owner_ownership_questions | deterministic | transcript.ownership_answers_without_lane_address | evaluator | = | 0 | answers | session-end |
-| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@6#who-owns | director | >= | 2 | score | daily |
+| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@7#who-owns | director | >= | 2 | score | daily |
 | ORCH-R16-E1 | ORCH-R16 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_violating_ramp | evaluator | = | 0 | steps | daily |
 | ORCH-R17-E1 | ORCH-R17 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_judged_without_demand | evaluator | = | 0 | steps | daily |
 | ORCH-R18-E1 | ORCH-R18 | ledger | ledger.discovery_knee_signals | deterministic | ledger.discovery_raised_past_knee | evaluator | = | 0 | steps | daily |
-| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@6#capacity-knee | director | >= | 2 | score | weekly |
+| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@7#capacity-knee | director | >= | 2 | score | weekly |
 | ORCH-R19-E1 | ORCH-R19 | ledger | ledger.discovery_runs_ended | deterministic | ledger.discovery_runs_without_recorded_level | evaluator | = | 0 | runs | daily |
 | ORCH-R20-E1 | ORCH-R20 | ledger | ledger.unrecorded_hosts_with_demand | deterministic | ledger.unrecorded_hosts_without_discovery_run | evaluator | = | 0 | hosts | daily |
 | ORCH-R21-E1 | ORCH-R21 | ledger | ledger.hosts_with_recorded_level | deterministic | ledger.host_minutes_above_recorded_level_outside_bounded_discovery | evaluator | = | 0 | minutes | daily |
@@ -393,14 +392,17 @@ samples do not erase earlier misses.
 | ORCH-R32-E1 | ORCH-R32 | transcript | transcript.orchestrator_outbound_messages | deterministic | transcript.orchestrator_messages_outside_allowed_kinds | evaluator | = | 0 | messages | 3h |
 | ORCH-R32-E2 | ORCH-R32 | transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | 3h |
 | ORCH-R33-E1 | ORCH-R33 | ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | 3h |
-| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@6#plan-selection | director | >= | 2 | score | daily |
+| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@7#plan-selection | director | >= | 2 | score | daily |
 
 ## Evaluation notes
 
 - Every rule has a deterministic evaluation. Judgement evaluations are
   additional and are graded by the director against
   [rubric-orchestrator](../rubrics/rubric-orchestrator.md).
-- ORCH-R01 checks the head ticket of every assignment; the order of the rest of
+- ORCH-R01 checks that every assignment names a block, and the head ticket of
+  every assignment that names tickets. ORCH-R01-E1 counts only assignments
+  whose scope holds a ticket reference; a project or initiative block has no
+  head ticket. The order of the rest of
   the chain against plan rank is checked through drift (`priority_inversion`,
   ORCH-R13).
 - ORCH-R10-E1 reads the rung view; the other action kinds the orchestrator
@@ -430,13 +432,13 @@ samples do not erase earlier misses.
   `fleet assign` order carries the full text of every ticket in the chain, so a
   chain of long tickets can be refused. The refusal is a routed defect, not a
   split order (ORCH-R02).
-- ORCH-R02-E1 joins each orchestrator message to a lane with the FR-072
-  assignment-list transition `fleet assign` writes for that lane at the same
-  send (SWM-257); a message carrying work with no such transition was not sent
+- ORCH-R02-E1 joins each orchestrator message to a lane with the FR-072 lane
+  scope and `assignment_history` row `fleet assign` writes for that lane at the same
+  send (SWM-257); a message carrying work with no such row was not sent
   with `fleet assign`.
 - `fleet assign` sends and returns. Nothing is confirmed, acknowledged or
-  re-sent; a lane that does not take up its work is IDLE with work assigned in
-  `fleet tick`, which ORCH-M04 sums and the minder acts on.
+  re-sent; a lane that does not take up its work is IDLE with tickets in its scope in
+  `fleet status`, which ORCH-M04 sums and the minder acts on.
 - ORCH-R07-E1 and ORCH-R15-E1 read the transcript with a fixed pattern query:
   a claim ("in target", "all hosts", "saturated", "healthy") with no
   `ix-board fleet status` call returning exit 0 and `complete: true` in the

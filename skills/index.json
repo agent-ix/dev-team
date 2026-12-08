@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "code-lead",
-      "version": "0.5.2",
+      "version": "0.6.0",
       "files": [
         "SKILL.md",
         "references/briefs.md",
@@ -60,7 +60,7 @@
     },
     {
       "name": "fleet-orchestrator",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "files": [
         "SKILL.md",
         "references/ownership.md",
@@ -69,14 +69,14 @@
     },
     {
       "name": "program-manager",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "files": [
         "SKILL.md"
       ]
     },
     {
       "name": "program-reviewer",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "files": [
         "SKILL.md",
         "references/report-contract.md",
@@ -86,7 +86,7 @@
     },
     {
       "name": "program-setup",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "files": [
         "SKILL.md"
       ]
@@ -114,17 +114,18 @@
     },
     {
       "name": "status-report",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "files": [
         "SKILL.md"
       ]
     },
     {
       "name": "team-minder",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "files": [
         "SKILL.md",
         "references/tick.md",
+        "references/coordinator-check.md",
         "references/checkin.md",
         "references/audit.md",
         "references/herdr-for-leads.md",
@@ -135,7 +136,7 @@
     },
     {
       "name": "team-planner",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "files": [
         "SKILL.md",
         "references/backlog-to-waves.md",
@@ -144,7 +145,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "files": [
         "SKILL.md",
         "references/measures.md",

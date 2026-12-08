@@ -48,7 +48,7 @@ The collector owns these measurements and their deterministic assessments:
   PRs and tag-to-repin windows.
 - Capacity/resources: used/free capacity, overcommit, queue wait and lock hold,
   host load relative to capacity and disk reserve/headroom.
-- Liveness: `fleet tick` lane classes, blocked lanes, idle lanes with work
+- Liveness: `fleet status --program` lane classes and `fleet ledger query` views (never `fleet tick`), blocked lanes, idle lanes with work
   assigned, and token and PR/worktree movement across the program's `[[lanes]]`.
 - Authority/policy: attributed refusals, frozen intervals and repeated orders.
   Missing semantic labels are unclassified, not an exact refusal count.
