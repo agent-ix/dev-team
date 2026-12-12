@@ -1,80 +1,95 @@
+---
+type: readme
+---
 # dev-team
 
 [![Agent IX Plugins](https://github.com/agent-ix/agent-plugins/raw/refs/heads/main/assets/agent-ix-plugins.svg)](https://github.com/agent-ix/agent-plugins)
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/k8DVhuYBR2)
 
-dev-team is a set of engineering role and monitoring skills for coding agents.
+dev-team is a plugin that gives coding agents distinct roles in a software project.
 
-Plan work, run coding and review lanes, and inspect department bottlenecks with
-evidence, owners and next actions.
+You can turn an idea into a plan, assign tickets to a lead and check which changes still need review.
 
-See the [fleet coordination model](docs/fleet-coordination-model.md) for role boundaries, scope, evidence, stop decisions and rollout scenarios.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/delivery-dark.svg">
+  <img alt="The planner defines the work, the orchestrator assigns it, and the code lead coordinates coding and independent review." src="docs/images/delivery-light.svg">
+</picture>
 
-## Setup
+## Getting started
 
-If this plugin is uninitialized or a command fails, follow the [plugin setup guide](setup.md) for its required CLIs, configuration, and local diagnosis.
+Choose an agent host and a repository you can read. Planning and status reports use Linear and [ix-board](https://github.com/agent-ix/ix-board). Coordinating several leads also requires [ix-relay](https://github.com/agent-ix/ix-relay).
 
-## Community help
+### Install
 
-If the setup checks leave a reproducible Agent IX dev-team bug that blocks progress, [join the Agent IX Discord](https://discord.gg/k8DVhuYBR2). Community help is a last resort for Agent IX product bugs, not a help desk for local credentials, machine setup, third party tools, or unrelated projects. See [setup.md](setup.md#community-help) for what to include.
+Run the commands for your host in a terminal.
 
-## Skills
+**Claude Code**
 
-| Skill | Action |
-| --- | --- |
-| `team-planner` | Turn an idea into a structured Linear plan with dependencies and ready tickets. |
-| `code-lead` | Run a team's coding lane through specs, coding, review, and merge. |
-| `team-minder` | Run the fleet minder loop from `ix-board fleet status`: push next tickets to idle lanes, answer covered dialogs, route defects and escalate on a fixed ladder. |
-| `fleet-orchestrator` | Run the fleet orchestrator loop: assign exact ticket chains or Blocks with `ix-board fleet assign`, close coverage gaps and find each host's sustainable lane count. |
-| `team-retro` | Measure on a schedule whether a team's work is landing on its gate tickets, score each role, and name the repeating loops. |
-| `department-health` | Inspect planning, flow, churn and capacity across selected teams or projects. |
-| `coder` | Implement an assigned ticket in its worktree and open the PR. |
-| `reviewer` | Run applicable review methods and record findings against a PR and ticket. |
-| `feature-request` | Record a new capability request as a buildable Linear ticket. |
-| `repo-auditor` | Answer a bounded, read-only repository measurement question with cited evidence. |
-| `spec-steward` | Own the spec-gap queue, resolve implementation blockers, and cancel ceremony. |
-| `feature-feedback` | Report observed strengths, friction, and gaps after using a feature. |
-| `handoff` | Write complete block assignments and lane handoff files with overlap checks and explicit next steps. |
-| `feature-check` | Check delivered behavior against each ticket acceptance criterion. |
-| `status-report` | Report program progress, blockers, and next actions from Linear evidence. |
-| `program-reviewer` | Run a seven-step program review and publish an evidence-backed HTML report. |
-| `program-manager` | Start or attach a program team and handle due work through ix-board cadence. |
-| `program-setup` | Create a program and set its roles, scope, `lanes` roster, lane scopes, Stop hook, wakeup and retro config, and list where each setting lives. |
+```sh
+claude plugin marketplace add agent-ix/agent-plugins
+claude plugin install dev-team@agent-ix
+```
 
-`team-planner` and `status-report` use Linear and ix-board for structured project status and blockers. `reviewer` can invoke review methods from `dev-tools` and specification methods from Quoin when installed. `coder` can use `dev-tools:rust-style` for Rust work. Get companion plugins from the [Agent IX marketplace](https://github.com/agent-ix/agent-plugins) and install them as `ix-board@agent-ix`, `dev-tools@agent-ix`, or `quoin@agent-ix` when the corresponding methods are needed. The role skills report unavailable methods rather than inventing results.
+**Codex**
 
-`team-retro` runs the `ix-board retro` commands (`snapshot`, `delta`, `backfill`) on a schedule, so it needs an `ix-board` build that includes them (`ix-board retro --help` lists them). It stores its data under `~/.local/state/team-retro` (or `$TEAM_RETRO_HOME`), outside every repository. `code-lead` retains `scripts/team-gate` for historical gate and re-pin telemetry; per-PR merges use targeted checks and one independent review. For the log format, see `skills/code-lead/references/gate-log.md`.
+```sh
+codex plugin marketplace add agent-ix/agent-plugins
+codex plugin add dev-team@agent-ix
+```
 
-`department-health` reads the same snapshots and deltas for selected scopes.
-It shows supported class assessments, trends, evidence and corrective owners.
-Check the installed command surface and configuration in the
-[setup guide](setup.md); missing metrics remain explicitly unavailable.
+**GitHub Copilot CLI**
 
-The planner accepts a new idea as well as an existing program or lane scope. For a large system it establishes domain boundaries, architecture layers, specifications, tests, and blocker relations before dispatching executable tickets. Its current source workflow came from Agent IX; check your own tracker and governance before applying it elsewhere.
+```sh
+copilot plugin install agent-ix/dev-team
+```
 
-## Install
+**OpenCode** uses the [skill catalog](https://raw.githubusercontent.com/agent-ix/dev-team/main/skills/index.json). Add `https://raw.githubusercontent.com/agent-ix/dev-team/main/skills/` to the `skills` array in `opencode.jsonc`.
 
-The repository is one plugin. The same `skills/` tree is used by all four hosts.
+Start a fresh session so the host loads the skills. [Check your setup](setup.md) if a skill or command is missing.
 
-| Host | Install |
-| --- | --- |
-| Claude Code | `claude plugin marketplace add agent-ix/agent-plugins` then `claude plugin install dev-team@agent-ix` |
-| Codex | `codex plugin marketplace add agent-ix/agent-plugins` then `codex plugin add dev-team@agent-ix` |
-| GitHub Copilot CLI | `copilot plugin install agent-ix/dev-team` |
-| OpenCode | Add `"https://raw.githubusercontent.com/agent-ix/dev-team/main/skills/"` to the `skills` array in your `opencode.jsonc`; the URL serves this repository's `skills/index.json` catalog. |
+## Usage
 
-Claude uses `.claude-plugin/plugin.json`, Codex and Copilot use the root portable `plugin.json`, and OpenCode uses the remote skill catalog. The [Agent IX public marketplace](https://github.com/agent-ix/agent-plugins) pins reviewed versions for Claude and Codex. The `.codex-plugin/plugin.json` file supports older Codex plugin loaders. No host-specific copy of a skill is maintained.
+In a repository, ask the [repository auditor](skills/repo-auditor/SKILL.md) a question it can answer by reading files. The auditor checks `origin/main` and cites evidence.
 
-## Release
+```text
+/repo-auditor Which files define the skills in this repository?
+```
 
-1. Install the `ix-board` and `agent-msg` versions the skills target.
-2. Run `make check-skills` (`ix-board skills check skills/`). It fails on any
-   `ix-board` or `agent-msg` subcommand or flag a skill cites that the installed
-   tools do not have. A release needs 0 findings.
-3. Set the same version in `plugin.json`, `.claude-plugin/plugin.json`,
-   `.claude-plugin/marketplace.json` and `.codex-plugin/plugin.json`, and the
-   version of each changed skill in `skills/index.json`.
+In dev-team, each skill has a `SKILL.md` file under [skills](skills/). Compare the auditor's answer with the [catalog](skills/index.json).
+
+## Choose a role
+
+Choose the role that owns the next decision.
+
+- **Plan a project.** Ask [team-planner](skills/team-planner/SKILL.md) to define deliverables, dependencies and acceptance criteria.
+- **Deliver a change.** Give [code-lead](skills/code-lead/SKILL.md) a bounded assignment. The lead dispatches a coder and an independent reviewer.
+- **Find stalled work.** Ask [team-minder](skills/team-minder/SKILL.md) to check the evidence for a particular program.
+- **Report progress.** Ask [status-report](skills/status-report/SKILL.md) what remains and who owns the next step.
+
+Read the [guides](docs/index.md) to inspect a program or browse the [skill reference](docs/skills.md). The [coordination model](spec/fleet-coordination-model.md) defines roles, scope, events and stop decisions.
+
+## Coordination tools
+
+The minder uses each lead's assignment to interpret the changes it sees.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/evidence-dark.svg">
+  <img alt="The minder compares lane activity with tracker and pull request evidence before routing a blocker." src="docs/images/evidence-light.svg">
+</picture>
+
+## Building and testing
+
+The plugin loads Markdown directly. From a clone with the [contributor tools](CONTRIBUTING.md) installed, check the skill commands and diagrams.
+
+```sh
+make check-skills
+make figures-check
+```
+
+## Contributing
+
+Read the [contribution guide](CONTRIBUTING.md) for role specifications, example checks and releases.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). See [CONTENT_RIGHTS.md](CONTENT_RIGHTS.md) for source-content rules.
+[MIT](LICENSE). See [content rights](CONTENT_RIGHTS.md).

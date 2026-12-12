@@ -13,7 +13,7 @@ relationships:
 ## Description
 
 The dev-team role skills SHALL require the evidence and action checks in the
-[role contract](../../docs/department-monitoring.md#role-contract).
+[role contract](../department-monitoring.md#role-contract).
 
 ## Acceptance Criteria
 

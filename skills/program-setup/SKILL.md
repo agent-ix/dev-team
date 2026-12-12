@@ -210,11 +210,11 @@ eligibility. Confirm ticket ownership before dispatch.
 For combined roles, act once per condition under the responsible role. A
 planner who also orchestrates work applies the membership check before
 allocating and avoids messaging itself. A specialist with no eligible requests
-remains available. Check the [coordination model](../../docs/fleet-coordination-model.md)
+remains available. Check the [coordination model](../../spec/fleet-coordination-model.md)
 for the distinction between current procedures and proposed automation.
 
 What follows an assignment (no ack, confirmation or re-send, and the
-`sent, scope not stored` case) is
+legacy `sent, scope not stored` case) is
 [fleet-orchestrator step 6](../fleet-orchestrator/SKILL.md#6-after-fleet-assign).
 
 Verify, for each lane:

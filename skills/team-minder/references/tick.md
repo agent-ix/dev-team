@@ -55,7 +55,7 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 |---|---|
 | `WORKING`, `PAUSED` | None. |
 | `IDLE`, scope holds a ticket (`push_next_ticket`) | §4. |
-| `IDLE`, no ticket in scope (`route_idle_lane`) | Lane, idle age, empty scope to the orchestrator. |
+| `IDLE`, no ticket in scope (`route_idle_lane`) | For delivery lanes report idle age and exhausted assignment to the orchestrator. Specialists remain available. |
 | `WAITING(...)` | No push while the named work runs; keep its evidence. |
 | `UNKNOWN`, `investigate_lane`, unrecognized class | Record the row evidence and defects, route the cause, push nothing; BLOCKED goes to the lead. |
 | `BLOCKED(dialog)` with `answer_dialog` | §5. |

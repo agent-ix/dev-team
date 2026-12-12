@@ -1,36 +1,57 @@
-# dev-team setup
+---
+type: how-to
+---
+# Check your setup
 
-Use this page when a `dev-team` skill is not available, has not been initialized, or fails while running. See the [README](README.md#install) for installation commands for your agent host.
+To diagnose a missing skill or command, check your agent host and the tools required by the role.
 
-Install this agent plugin through the [Agent IX marketplace](https://github.com/agent-ix/agent-plugins): register `agent-ix/agent-plugins`, then install `dev-team@agent-ix` in Claude Code or Codex. Its CLI executables and other prerequisites are installed separately.
+## Before you start
+
+[Install dev-team](README.md#install) and start a fresh agent session. Use a repository and tracker account you have permission to read.
 
 ## Check local setup
 
-1. Confirm the `dev-team` plugin is installed in the agent host you are using. Start a fresh agent session after installation so it can load the skills.
-2. Check that the current repository and tracker are accessible with your own account. The role skills need the target repository's instructions, a working Git remote, and the tracker chosen for that team.
-3. For `team-planner` and `status-report`, install the companion `ix-board@agent-ix` plugin from the shared marketplace, then confirm Linear access and an installed `ix-board` CLI. Use `ix-board --help` to check that the command resolves, then use the target project's normal tracker access to distinguish missing credentials or project permissions from plugin behavior.
-4. For `team-retro`, install an `ix-board` that has `retro snapshot`, `retro delta` and `retro backfill` (`ix-board retro --help` must list them). Create `$TEAM_RETRO_HOME/<team>/config.json` (default root `~/.local/state/team-retro`) with the team's gate tickets, projects and repositories; the fields are listed in the ix-board `docs/retro.md`. The store must be outside any git work tree. If a freshly built, unsigned `ix-board` is denied access to the system credential store, set `LINEAR_API_KEY` for that run.
-5. For a review or coding method supplied by another plugin, install that plugin only if the task calls for it. `dev-tools` and Quoin supply optional methods. A missing optional method should be reported as unavailable, not treated as a `dev-team` bug.
-6. If a command fails, record its exact command, exit status, and relevant error output. Check the target repository's `AGENTS.md` or `CLAUDE.md` and the service's current status before attributing the failure to `dev-team`.
+1. Open a terminal in your repository. Confirm that the remote points to the expected project.
+
+   ```sh
+   git remote -v
+   ```
+
+2. Open the host's skill picker. Compare the available skills with the [catalog](docs/skills.md). If the plugin is missing, check which marketplace the host uses.
+
+3. For planning and reports, install [ix-board](https://github.com/agent-ix/ix-board) and its companion plugin. Check the executable and your access to Linear.
+
+   ```sh
+   ix-board --version
+   ix-board --help
+   ```
+
+   Read your project with the same account you use for planning. If a credential store denies access, use your team's approved credential source. Keep keys out of reports.
+
+4. For multiple leads, check [ix-relay](https://github.com/agent-ix/ix-relay) from the lead's terminal.
+
+   ```sh
+   agent-msg whoami --json
+   ```
+
+   Match the reported address to the server, workspace and tab. Resolve a missing binding before assigning work.
+
+5. For review and specification methods, check the companion plugin named by the skill. [dev-tools](https://github.com/agent-ix/dev-tools) supplies review methods. [Quoin](https://github.com/agent-ix/quoin) supplies specification methods.
 
 ## Department monitoring
 
-`department-health` and `team-retro` interpret the installed ix-board report.
-Their requested team/project scope must match the retro configuration used for
-collection. Configure expected remote hosts/lanes, capacity sources, thresholds,
-baseline and corrective owners using the installed CLI's configuration contract.
-Keep the configuration and resulting records outside repositories.
+For a retrospective, run the help command in the same terminal.
 
-Check `ix-board --version` and `ix-board retro --help` before collection.
-Source documentation and an installed binary can expose different commands.
-If a command or requested assessment is missing, report that capability as
-unavailable. Preserve supported metrics independently. Do not invent a flag,
-count raw events by hand, or claim absent class/loop output is healthy.
+```sh
+ix-board retro --help
+```
 
-Use supported saved credentials when available. Report the active credential
-source or its access error without displaying a key. A missing live pane binding
-or remote source remains an explicit coverage gap for the selected scope.
+Check for `snapshot`, `delta` and `backfill`. Follow the [retrospective configuration guide](https://github.com/agent-ix/ix-board/blob/main/docs/retro.md) for project selection, repositories and thresholds. Keep the configuration and reports outside the repository. Use the same team and projects for collection and assessment.
+
+## Result
+
+The host lists the requested skill. The role can read its required sources. Report any missing command, credential or evidence source separately.
 
 ## Community help
 
-If these checks leave a reproducible **Agent IX `dev-team` bug** that blocks progress, [join the Agent IX Discord](https://discord.gg/k8DVhuYBR2). Share the skill name, plugin version, agent host, expected and actual behavior, and a small reproduction with secrets removed. Community help is a last resort for Agent IX product bugs; local credentials, machine setup, tracker permissions, and unrelated projects belong with their owners or administrators. An agent should point its user here rather than post to Discord on the user's behalf without authorization.
+For a reproducible plugin defect, share the skill name, plugin version, agent host, expected result and actual error in the [Agent IX Discord](https://discord.gg/k8DVhuYBR2). Remove credentials and private data. Agents need permission before posting on anyone's behalf.

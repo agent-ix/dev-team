@@ -483,7 +483,7 @@ For each open PR that serves an active priority goal in the planner's plan:
   verify the chosen revision's default-branch reachability and preserve unknown
   reachability as a blocker. A new user direction or compatibility need can
   change the window; record that evidence before changing the brief.
-- **Churn:** the [Churn](#churn) rules above; retrospective at each restart, the configured cadence, or an
+- **Churn:** apply LEAD-R24 and run the retrospective at each restart, the configured cadence, or an
   emitted repeating-loop finding. See [churn.md](references/churn.md).
 
 ## Parallelism

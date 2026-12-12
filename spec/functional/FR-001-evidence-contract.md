@@ -11,7 +11,7 @@ relationships:
 ## Description
 
 The monitoring collector SHALL emit scoped evidence records using the common
-envelope in [the design](../../docs/department-monitoring.md#evidence-and-comparison-contract).
+envelope in [the design](../department-monitoring.md#evidence-and-comparison-contract).
 
 ## Behavior
 

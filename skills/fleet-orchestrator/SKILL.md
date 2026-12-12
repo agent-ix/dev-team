@@ -97,7 +97,7 @@ The minder routes these lane and host conditions to the orchestrator. Each has a
 
 ### 5. Select from the plan and assign exact ticket chains
 
-Select each lane's next item from the configured plan, in the mode the plan declares (ORCH-R33). The plan sets scope, order, priority and ownership; never reorder, skip, add or re-scope its items. Terms are those of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1.
+Select each lane's next item from the configured plan, in the mode the plan declares (ORCH-R33). The plan sets order, priority and ownership within the program scope. Preserve that order and membership. Terms are those of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1.
 
 | Plan mode | Chain to send |
 |---|---|
@@ -134,7 +134,7 @@ Assign in two steps, in order (ORCH-R02):
 A failed tracker write is a defect; route it (ORCH-R08). For every assignment:
 
 1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. Order indicates priority only (ORCH-R01). Keep all existing duties in any replacement assignment.
-2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
+2. Send every assignment with `fleet assign`. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
 3. Keep every reachable delivery lane at two or more remaining assigned tickets while the plan has next items for it and one order can carry them. `fleet assign` replaces the lane scope, so send the whole chain in one order each time (ORCH-R03, ORCH-R06).
 4. A reservation refusal prevents dispatch. Preserve live claims. Follow [handoff](../handoff/SKILL.md#lane-to-lane-or-host-handoff-file) for an authorized transfer or cooperative slices (ORCH-R06, ORCH-R13).
 5. A lane marked draining gets no new assignment (ORCH-R25).
@@ -146,8 +146,8 @@ The single home of the no-ack rule; every other skill links here. `fleet assign`
 
 | Result | Action in the cycle it is recorded |
 |---|---|
-| Exit 0, sent and stored | None. |
-| Exit 1, `sent, scope not stored` | The order went out: do not resend. Run `ix-board scope set --lane <lane> <refs>... --description "<same text>"`; route a second failure as a defect (ORCH-R08). |
+| Exit 0, sent and stored | None. An atomic relay assignment queues the message and stores the scope together. |
+| Older releases only, `sent, scope not stored` | Never resend. Check the stored scope and any intervening owner changes first. Repair only a verified missing write with `ix-board scope set --lane <lane> <refs>... --description "<same text>"`. Route conflicts or a second failure (ORCH-R08). |
 | Refused for an order body over 4096 bytes | Route the refusal as a defect; never split one order (ORCH-R03, ORCH-R08). Assign a shorter chain only if two or more tickets still fit. |
 | Any other refusal before a send (exit 3) | Clear a cause the orchestrator can clear and assign again in the cycle. Route every other cause as a defect (ORCH-R08). |
 | Exit 4 after an accepted send (`ledger_unwritable`) | The work was sent. Route the defect (ORCH-R08). |
@@ -166,7 +166,7 @@ Compare the program's plan items with the lane scopes in this cycle's `fleet sta
 
 Unavailable evidence is routed as a defect (step 2) and never read as no gaps (ORCH-R08). The cycle ends only when no gap remains or every remaining gap is a routed defect (ORCH-R06).
 
-Correct every drift finding (`not_assigned`, `not_in_plan`, `priority_inversion`) by re-assigning or re-ordering the lane in the cycle it appears (ORCH-R13). Drift findings come from SWM-213; until then ORCH-R13 is `n.a.`.
+Reconcile `not_assigned`, `not_in_plan` and `priority_inversion` against the plan and active claims in the same cycle. Correct authorized changes and route conflicts to the planner (ORCH-R13). Drift findings come from SWM-213; until then ORCH-R13 is `n.a.`.
 
 ### 8. Send plan gaps to the planner
 

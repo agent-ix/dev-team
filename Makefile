@@ -6,3 +6,12 @@ IX_BOARD ?= ix-board
 # installed tools do not have. Required before every release.
 check-skills:
 	$(IX_BOARD) skills check skills/
+
+IXD ?= ixd
+
+.PHONY: figures figures-check
+figures:
+	$(IXD) build docs/images/figures.json --out docs/images
+
+figures-check:
+	$(IXD) build docs/images/figures.json --out docs/images --check
