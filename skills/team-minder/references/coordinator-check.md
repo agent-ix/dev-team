@@ -28,7 +28,7 @@ source failure is unavailable evidence.
 | `CLEAR` | Continue the named procedure. |
 | `ACTION_REQUIRED` | Handle each condition through the minder, orchestrator or code-lead route; keep its id and evidence. |
 | `WAITING` | Keep the named build, worker, dependency or decision evidence. Owned running or queued work does not justify a push. |
-| `NO_READY_WORK` | Keep the complete scoped readiness evidence, let the turn end, keep scheduled checks, and route one planning request. |
+| `NO_READY_WORK` | Check review, merge and cleanup duties before yielding. Keep scheduled checks and route one planning request with the complete scoped inventory. |
 | `UNKNOWN` | Name the missing source or configuration and its owner; never claim a healthy fleet, idle lane or exhausted plan. |
 
 `WAITING`, `UNKNOWN` and `NO_READY_WORK` outrank staffing or queue-fill

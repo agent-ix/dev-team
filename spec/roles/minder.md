@@ -182,7 +182,7 @@ that reads it names its producer here:
 | MIND-R15 | Every work message the minder sends to a lane SHALL name the exact ticket it expects the lane to take up. | MIND-O01 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
 | MIND-R16 | Every escalation SHALL carry the ledger action id and the fleet status evidence it rests on. | MIND-O02 | minder-evidence-dismissed | Minder saw the idle lanes and was dismissed, 2026-11-23/24 |
 | MIND-R17 | A lane in DEAD SHALL be routed to the orchestrator (the `route_dead_lane` action) with its fleet status evidence in the tick it is found. | MIND-O02 | dead-lane-unrouted | DEAD lanes had no minder action, SWM-225 review |
-| MIND-R18 | A lane in IDLE whose lane scope (ix-relay FR-072) holds no open ticket SHALL be routed to the orchestrator (the `route_idle_lane` action) with its fleet status evidence in the tick it is found. | MIND-O02 | idle-without-work-unrouted | Idle lanes with no assigned work had no minder action, SWM-225 review |
+| MIND-R18 | A delivery lane in IDLE whose lane scope (ix-relay FR-072) holds no open ticket SHALL be routed to the orchestrator (the `route_idle_lane` action) with its fleet status evidence in the tick it is found. | MIND-O02 | idle-without-work-unrouted | Idle lanes with no assigned work had no minder action, SWM-225 review |
 | MIND-R19 | The minder SHALL NOT send a relay message to a lane in BLOCKED. | MIND-O03 | blocked-pane-input | A relay message to a blocked lane is pane input at a dialog, SWM-225 review |
 | MIND-R20 | An `escalate_drain` action SHALL be sent to its owner, the lane's lead, in the tick it is emitted. | MIND-O02 | drain-unescalated | Drain-cap escalation had no sender, SWM-227 review |
 | MIND-R21 | The minder SHALL send the orchestrator, as a relay message in the tick it is emitted, every action the orchestrator executes: `fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the drain cap, and `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved`. | MIND-O02 | orchestrator-action-undelivered | Orchestrator cannot run `fleet tick` without consuming rungs, SWM-227 review |
@@ -257,7 +257,9 @@ that reads it names its producer here:
   `fix_source`, not `investigate_lane`.
 - MIND-R03 sends a plain relay message, not `fleet assign`: the lane's scope
   and its queue depth are unchanged, and assignment stays the
-  orchestrator's.
+  orchestrator's. Apply MIND-R03-E1 only to eligible pushes. If the producer
+  includes superseded or unsafe requests in this count, record the action IDs
+  as a measurement gap and withhold the push.
 - MIND-R04-E1 and MIND-R05-E1 count only rungs addressed to a lead or the
   orchestrator. The ladder has no worker rung; ix-board stops emitting one
   under SWM-796.

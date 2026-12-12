@@ -43,7 +43,7 @@ The orchestrator executes the plan: which planned tickets go to which lane, in
 what order, on which host, and how many lanes each host runs. It selects each
 lane's next item from the configured plan in the plan's mode (see Work
 selection), assigns exact ticket chains with `ix-board fleet assign`, keeps
-every lane's queue deep enough that no lane waits for work, fixes the fleet's own blind spots, and finds and holds the
+each delivery lane's queue deep enough that no lane waits for work, fixes the fleet's own blind spots, and finds and holds the
 number of lanes each host can sustain. It does not code, review, merge or plan
 projects; planners create ready tickets and code leads land them. Build slots
 belong to the build scheduler (dev-team FR-009, FR-010), not to the
@@ -402,7 +402,7 @@ samples do not erase earlier misses.
 - ORCH-R01 checks that every assignment names a block, and the head ticket of
   every assignment that names tickets. ORCH-R01-E1 counts only assignments
   whose scope holds a ticket reference; a project or initiative block has no
-  head ticket. The order of the rest of
+  head ticket. This metric checks ordering only. The order of the rest of
   the chain against plan rank is checked through drift (`priority_inversion`,
   ORCH-R13).
 - ORCH-R10-E1 reads the rung view; the other action kinds the orchestrator

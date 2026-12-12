@@ -8,6 +8,8 @@ dev-team is a set of engineering role and monitoring skills for coding agents.
 Plan work, run coding and review lanes, and inspect department bottlenecks with
 evidence, owners and next actions.
 
+See the [fleet coordination model](docs/fleet-coordination-model.md) for role boundaries, scope, evidence, stop decisions and rollout scenarios.
+
 ## Setup
 
 If this plugin is uninitialized or a command fails, follow the [plugin setup guide](setup.md) for its required CLIs, configuration, and local diagnosis.

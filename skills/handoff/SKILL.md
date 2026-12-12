@@ -60,6 +60,8 @@ unavailable: name the gap and do not claim the check passed.
 Fill every field with a concrete value before emitting:
 
 ```text
+PROGRAM AND LANE: <program, verified address, role, scope references in order>
+OWNERSHIP: <accountable lead, assigned slice and evidence of claim>
 BLOCK: <name and the ONE outcome>
 TICKETS: <every existing ticket this block closes, or None with reason>
 BLOCK LABEL: block/<slug> on every listed ticket
@@ -70,7 +72,7 @@ PR SHAPE: one PR for this block; title starts with `[block/<slug>]`; fold review
 DONE: <exact named test filters or targets, run once at the PR head; ix-build owner label, ticket, class and memory>
 REVIEW: <named person, address or configured reviewer role; one independent reviewer; no second full pass>
 MERGE: gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full head sha>
-CLOSE: <set every listed ticket to Done with the PR link in the same step>
+CLOSE: <accountable lead verifies every slice and closure obligation, records PR evidence, then closes the ticket>
 NEXT: <the next block when this closes, or None with reason>
 BLOCKED: <the concrete action instead of waiting, including where to record the blocker>
 OUT: <work not included in this block>
@@ -91,8 +93,20 @@ do not describe a branch as active without checking it.
 ```text
 RUNNING REQUESTS: <request, owner/lane, status, expected outcome and source; or None with reason>
 WIP BRANCHES: <repo, worktree, branch, owner, last commit, state and meaning; or None with reason>
-WAITS: <what is awaited, from whom, evidence/link, and next action; or None with reason>
+WAITS: <what is awaited, owner, evidence, wake path and next action, or None with reason>
 ```
+
+For an active transfer, stop new dispatch on that ticket and agree on a safe
+handoff point. Preserve its existing worktree, PR, reviews and worker evidence.
+Keep the original owner responsible until the transfer is recorded. Refused
+reservations require reconciliation before any dispatch. Never clear an active
+lane to force a competing assignment.
+
+For independent slices explicitly assigned by the plan, keep one accountable
+lead and record each slice's owner, files, output and checks on the ticket.
+Confirm the tool supports the shared claim. If refused, retain the reservation
+and route the gap. Existing review or test requests confer no implementation
+ownership. A handoff file alone never changes scope.
 
 An item blocked by a wait still needs an owner and a next action. State which
 ticket, PR or lease records the wait. Do not leave a lane idle: name its next

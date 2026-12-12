@@ -1,16 +1,16 @@
 ---
 name: fleet-orchestrator
-description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --program <program> --json`, acts on the actions the minder sends it, assigns exact ticket chains or Blocks to lanes with `ix-board fleet assign`, keeps every lane's queue at two or more, closes every coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [<program>] [--host <host>] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
-role_spec_version: 14
+description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --program <program> --json`, acts on the actions the minder sends it, assigns exact ticket chains or Blocks to lanes with `ix-board fleet assign`, keeps two items per delivery lane where available, closes every coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [<program>] [--host <host>] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
+role_spec_version: 16
 ---
 
 # Fleet Orchestrator
 
-Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assignments. Classify `FULL`, `UNDER`, and `IDLE` from the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). In each cycle, supply `UNDER` and `IDLE` lanes with their next items from the plan (step 5), preserving ORCH-R03's minimum queue of two tickets per lane. The minder owns delivery; the orchestrator executes assignment actions. `fleet status` shows whether a lane took up its work.
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assignments. Classify `FULL`, `UNDER`, and `IDLE` from the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). In each cycle, supply `UNDER` and `IDLE` lanes with their next items from the plan (step 5), preserving ORCH-R03's queue target for eligible delivery lanes. The minder owns delivery; the orchestrator executes assignment actions. `fleet status` shows whether a lane took up its work.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 15. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
+fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 16. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
 Builds run through ix-build, whose admission is described in the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill.
 
@@ -90,7 +90,7 @@ The minder routes these lane and host conditions to the orchestrator. Each has a
 | Minder route | Orchestrator step |
 |---|---|
 | `DEAD` lane, `route_dead_lane` (MIND-R17) | Check its row in the current `fleet status`; assign no work to it while it is dead, and route the defect with a ticket (ORCH-R08, ORCH-R09). |
-| `IDLE` lane with no ticket in its scope, `route_idle_lane` (MIND-R18) | Assign it a chain (step 5) in the cycle (ORCH-R03, ORCH-R09). |
+| `IDLE` delivery lane with no ticket in its scope, `route_idle_lane` (MIND-R18) | Assign it a chain (step 5) in the cycle (ORCH-R03, ORCH-R09). |
 | `UNREACHABLE` host or lanes | Route the host defect (step 2) (ORCH-R08). Its tickets are `owner_unreachable`; step 2 handles that gap. |
 | Source defect, `empty_fleet` | Route it (step 2) (ORCH-R08). |
 | `interim_mode` from the minder | It names minder gaps. Route the matching defect once, and keep the orchestrator's own `interim_mode` defect (ORCH-R08). |
@@ -103,9 +103,14 @@ Select each lane's next item from the configured plan, in the mode the plan decl
 |---|---|
 | wave/Block | The lane's current Block: its unmerged steps in step order that the plan gives to this lane (the Block owner gets every step the plan does not give to another lane). When that Block is done, or waits on the Block it is sequenced after, the first later item that does not wait: the lane-map next Block, then the queue behind the Blocks in plan order. Never split a Block across lanes yourself, start it before the Block it is sequenced after has merged, or give a step to a lane the plan does not name for it (ORCH-R33). |
 | chunk | The next unassigned chunk from `ix-board scope plan --program <program> --size <n> --json` (or the plan's selectors in place of `--program`): its `issues` in `dependency_layer` order. An issue with `ready: false` is a plan defect for the planner (step 8); send the chain only up to it. |
-| ready queue | `ix-board next --program <program>`. Only when the plan declares this mode or no plan is configured. |
+| ready queue | The `ready_queue` in `ix-board scope status --program <program> --json`. Only when the plan declares this mode or no plan is configured. |
 
-`ix-board next` does not read a local plan: do not use it to choose or order work in the wave/Block or chunk modes.
+In every mode verify program membership and project status from fresh scope
+and roadmap data. Use the queue only in ready queue mode. A team-wide result
+never authorizes work. Route specification items to the planner. Check already
+assigned duties, pauses, dependencies, role and ownership before allocation.
+Queue targets apply to delivery lanes with eligible supply. An available
+specialist takes only its authorized service requests.
 
 Before every `fleet assign`, read the `block/<slug>` Linear label on each
 ticket in the proposed chain and on candidate overlapping work. Use matching
@@ -128,10 +133,10 @@ Assign in two steps, in order (ORCH-R02):
 
 A failed tracker write is a defect; route it (ORCH-R08). For every assignment:
 
-1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. When it names tickets, the first is the exact ticket the lane is expected to take up (ORCH-R01).
+1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. Order indicates priority only (ORCH-R01). Keep all existing duties in any replacement assignment.
 2. Send every assignment with `fleet assign`, which carries the full ticket text. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).
-3. Keep every reachable lane at two or more remaining assigned tickets while the plan has next items for it and one order can carry them. `fleet assign` replaces the lane scope, so send the whole chain in one order each time (ORCH-R03, ORCH-R06).
-4. A ticket held by another reachable lane is refused. To move it, first re-assign the lane that holds it without the ticket, then assign the ticket to the new lane (ORCH-R06, ORCH-R13).
+3. Keep every reachable delivery lane at two or more remaining assigned tickets while the plan has next items for it and one order can carry them. `fleet assign` replaces the lane scope, so send the whole chain in one order each time (ORCH-R03, ORCH-R06).
+4. A reservation refusal prevents dispatch. Preserve live claims. Follow [handoff](../handoff/SKILL.md#lane-to-lane-or-host-handoff-file) for an authorized transfer or cooperative slices (ORCH-R06, ORCH-R13).
 5. A lane marked draining gets no new assignment (ORCH-R25).
 6. No reachable lane stays idle while the plan has a next item for it (ORCH-R09). While a host's builds are paused or its sustainable build slots are zero, give its lanes work that needs no build slot (ORCH-R11).
 
@@ -149,15 +154,15 @@ The single home of the no-ack rule; every other skill links here. `fleet assign`
 
 ### 7. Reach zero coverage gaps
 
-Compare the program's plan items with the lane scopes in this cycle's `fleet status` (`scope`, `current`) and the open items of `ix-board scope plan --program <program> --json`. The coordinator check's `needs_assignment` findings are the same gaps. Close each in the cycle it appears (ORCH-R06):
+Compare the program's plan items with the lane scopes in this cycle's `fleet status` (`scope`, `observed`) and the open items of `ix-board scope plan --program <program> --json`. The coordinator check's `needs_assignment` findings are the same gaps. Close each in the cycle it appears (ORCH-R06):
 
 | Gap | Close by |
 |---|---|
 | Unowned ready | A ready plan item no lane scope holds: assign it to the lane the plan names for it as step 5 selects it. A ready ticket outside the plan is a plan defect for the planner (step 8); do not assign it. A ticket held by a lane on a stale host is `owner_unreachable`; route it (step 2). |
-| Short queue | A lane scope with fewer than two open tickets: top it up where one order fits (ORCH-R03). |
-| Stale scope | A lane scope holding a Done, Canceled or merged ticket: re-assign the lane without it (ORCH-R06). |
-| `scope_overlap` notice | Two lane scopes share an initiative or project: narrow one to its tickets (ORCH-R13). |
-| `out_of_scope` notice | A lane works on a ticket outside its scope: assign that ticket to it, or send the lane its scope's current ticket (ORCH-R13). |
+| Short queue | A delivery lane with fewer than two open tickets gets compatible plan items where available and one order fits (ORCH-R03). |
+| Stale scope | Reconcile ownership conflicts. Closed references remain in scope until the next assignment change. Check outstanding duties before counting a merged change as delivered (ORCH-R06). |
+| `scope_overlap` notice | Check actual claims. Resolve duplicate ownership and retain legitimate shared coverage (ORCH-R13). |
+| `out_of_scope` notice | Verify the observation against the plan. Correct an authorized assignment change or route the mismatch. Never widen scope to match observed activity (ORCH-R13). |
 
 Unavailable evidence is routed as a defect (step 2) and never read as no gaps (ORCH-R08). The cycle ends only when no gap remains or every remaining gap is a routed defect (ORCH-R06).
 
