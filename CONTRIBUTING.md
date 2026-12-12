@@ -1,18 +1,26 @@
+---
+type: how-to
+---
 # Contributing to dev-team
 
-Edit the shared skill once for all hosts. Start with the [fleet coordination model](spec/fleet-coordination-model.md) for the role boundaries and the [monitoring contract](spec/department-monitoring.md) for evidence.
+To change a role for all hosts, edit its shared skill and verify the instructions against the installed tools.
+
+## Before you start
+
+Read the [fleet coordination model](spec/fleet-coordination-model.md) for the role boundaries and the [monitoring contract](spec/department-monitoring.md) for evidence.
 
 ## Role changes
 
-Keep each [role specification](spec/roles/), its [rubric](spec/rubrics/) and its [skill](skills/) consistent. When a grading rule changes, update rubric versions and the evaluation references together. Run the examples against the commands your readers have installed.
-
-Run the skill check from a clone with `ix-board` and `agent-msg` on the search path.
+1. Open a terminal at the root of your clone with `ix-board` and `agent-msg` on the search path.
+2. Align the [role specification](spec/roles/), its [rubric](spec/rubrics/) and its [skill](skills/). When a grading rule changes, update rubric versions and the evaluation references together.
+3. Run the examples against the commands your readers have installed.
+4. Check the subcommands and flags from the same terminal.
 
 ```sh
 make check-skills
 ```
 
-The check covers subcommands and flags. Confirm each command's effect separately before publishing instructions.
+Confirm each command's effect separately before publishing instructions.
 
 ## Diagrams
 
@@ -38,3 +46,7 @@ Update the plugin version in `plugin.json`, `.claude-plugin/plugin.json`, `.clau
 Claude Code loads its own manifest. Codex and Copilot use the portable root manifest. The Codex manifest also supports older loaders. OpenCode reads the catalog.
 
 The [Agent IX marketplace](https://github.com/agent-ix/agent-plugins) pins reviewed plugin versions. Preserve [historical gate telemetry](skills/code-lead/references/gate-log.md) for retrospective comparisons.
+
+## Result
+
+The skill check reports zero findings. The figure check confirms that both themes match the definitions.
