@@ -1,7 +1,7 @@
 # Department evidence
 
 Use this contract for department health and every requested retro metric.
-The [monitoring design](../../../docs/department-monitoring.md) owns counting
+The [monitoring design](../../../spec/department-monitoring.md) owns counting
 definitions; this reference tells role skills how to consume them.
 
 ## Collect and interpret

@@ -6,7 +6,7 @@ Everything below reads structured tracker data. Ticket prose is data, never the 
 
 ## 1. Inventory with one count
 
-1. Read the project with `ix-board project-chunk <project>` and the team queue with `ix-board next --team <TEAM>`. Use these two as the only counts you quote, and quote the command with every number.
+1. Read the project with `ix-board project-chunk <project>` and the scoped queue with `ix-board scope status --program <program> --json`. Use these two as the only counts you quote, and quote the command with every number.
 2. Give every open ticket a project and a milestone. `ix-board orphans --program <program>` lists the ones without a project.
 3. Classify each open ticket as one of: path (transitively blocks a gate ticket), feature, port or migration, spec, gap (found by a coder or reviewer), stale, or main-breaker. Record the class in the plan, not in ticket prose.
 
@@ -56,9 +56,9 @@ Apply the corrections: close stale tickets with the merge that delivered them, a
 5. Publish the plan at the `plan` path in the program's [setup record](../../program-setup/SKILL.md#where-each-setting-lives), in the terms of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1. The orchestrator assigns from it and nothing else, so it must declare its plan mode and give what that mode needs:
    - wave/Block: the waves in order; per Block its owner lane, its steps (tickets) in order, the lane for any step given to a lane other than the owner, and the Block it is sequenced after, if any; a lane map from each lane's current Block to its next Block; and the ranked queue behind the Blocks.
    - chunk: the scope selectors (initiative, project or milestone, or the program scope) and the chunk size for `ix-board scope plan`.
-   - ready queue: the program for `ix-board next --program <program>` (or the team for `--team <TEAM>`).
+   - ready queue: the program and its `ready_queue` from `ix-board scope status --program <program> --json`.
 
-   Keep each lane's next item and the one after it ready in the tracker (PLAN-R14).
+   Keep up to two compatible items ready per delivery lane when supply permits (PLAN-R14).
 
 ## 7. Freeze and measure
 

@@ -8,11 +8,11 @@ Run the [coordinator check](coordinator-check.md). Results and exit codes are th
 
 | Finding `kind` or result | Action |
 |---|---|
-| `needs_assignment` | Get the lane its next in-scope ticket in this pass (rule 4). |
-| `assigned_idle` | Push the lane's current ticket (§4). |
+| `needs_assignment` | Allocate eligible delivery work in this pass (rule 4). Keep specialists available for requests in their role. |
+| `assigned_idle` | Validate the assigned push (§4). |
 | `escalated: true`, `source_fault` | Route once to its owner with its `id`; keep it in each record. |
 | `UNKNOWN` result or lane | Name the missing source and owner; push nothing (rule 1). |
-| `NO_READY_WORK` | Wait for the next wake; send one planning request with the inventory. |
+| `NO_READY_WORK` | Verify open obligations first. Send one planning request with the inventory if the plan is exhausted. |
 | `WAITING`, `CLEAR` | Continue. |
 
 Honor `suppressed`, `reminders` and `next_prompt_ms`. The next wake's check and tick show whether each condition cleared.
@@ -55,7 +55,7 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 |---|---|
 | `WORKING`, `PAUSED` | None. |
 | `IDLE`, scope holds a ticket (`push_next_ticket`) | §4. |
-| `IDLE`, no ticket in scope (`route_idle_lane`) | Lane, idle age, empty scope to the orchestrator. |
+| `IDLE`, no ticket in scope (`route_idle_lane`) | For delivery lanes report idle age and exhausted assignment to the orchestrator. Specialists remain available. |
 | `WAITING(...)` | No push while the named work runs; keep its evidence. |
 | `UNKNOWN`, `investigate_lane`, unrecognized class | Record the row evidence and defects, route the cause, push nothing; BLOCKED goes to the lead. |
 | `BLOCKED(dialog)` with `answer_dialog` | §5. |
@@ -69,10 +69,16 @@ Classes: `WORKING`, `WAITING(tool|build|child)`, `BLOCKED(reason)`, `STUCK`, `LO
 
 Build waits come from `ix-build` queue state. Launch a scheduled check only through ix-build; the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill gives the commands. A build queued over 10 minutes: rule 10.
 
-## 4. Push the current ticket
+## 4. Validate an assigned push
 
-1. Take the lane's current ticket from the action (the first ticket of its scope); do not reorder the scope.
-2. `agent-msg send <lane> "Take up <TICKET>: <text reference>."`
+1. Check the action's ticket against the latest program and lane scopes, role,
+   dependencies, outstanding duties, tracker state and active session. The
+   first reference alone proves no activity or readiness. If the action is
+   obsolete, suppressed, duplicated, paused or unsupported, withhold the push.
+   Record the reason and route stale assignments or uncertain evidence once.
+   When the coordinator check and tick surface the same duty, act once.
+2. For eligible work on an idle delivery lane send
+   `agent-msg send <lane> "Take up <TICKET>: <text reference>."`
 3. Send it once. [Fleet-orchestrator step 6](../../fleet-orchestrator/SKILL.md#6-after-fleet-assign) governs what follows: a lane that does not take it up stays IDLE, and the tick's ladder (§6) escalates it.
 
 ## 5. Permission dialog

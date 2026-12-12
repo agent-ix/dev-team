@@ -25,10 +25,9 @@ tickets) plus an optional description. It has one owner:
   `ix-board scope set --program P`;
 - a **lane scope** lives in the relay and has three setters (step 5):
   `ix-board fleet assign` (the orchestrator; also sends the lane a message),
-  `ix-board scope set --lane L` (anyone with the program's authority, such as
-  a code lead or the minder; no message) and `ix-board scope set` with no flag
-  (one's own lane). Its first ticket reference, if any, is the lane's current
-  ticket.
+  `ix-board scope set --lane L` and `ix-board scope set` for one's own lane.
+  Reserve direct writes for setup, authorized scope changes and repair of a
+  known failed write. The orchestrator owns assignment changes by default.
 
 `ix-board scope show`, `scope status`, `scope plan`, `scope hygiene` and
 `scope expand` read either one with `--program P` or `--lane host:workspace:tab`.
@@ -53,7 +52,7 @@ there is refused).
 | Program scope | Program record, `scope` | Step 3 | `ix-board scope show --program P` |
 | Repositories | Program record, `repos` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
 | Lane roster | Program record, `lanes` | Step 4 | `ix-board program lane list P` |
-| A lane's scope and current ticket | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
+| Lane scope | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
 | Program a command reads | `--program P`, else the default resolution (step 1) | none | `ix-board program list --mine --json` |
 | Enforcement | Program record, `enforce` | Step 9 (`ix-board program set P --enforce`) | `ix-board program show P --json` |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 6 | Step 6 |
@@ -203,12 +202,19 @@ order. Three commands set it; each replaces the lane's scope.
 | A lane, for itself, when its block changes | `ix-board scope set TEAM-123 TEAM-124 --description "Parser block: TEAM-123, then TEAM-124"` | No |
 
 With no `--program` or `--lane`, `scope set`, `show` and `clear` act on the
-caller's own lane. A scope with no ticket reference (a project or initiative
-only) has no current ticket; the lane picks its next ready ticket in that scope
-and sets its own scope with that ticket first, keeping the other references.
+caller's own lane. Record each lane's role, domain and permitted duties in the
+plan. Reference order is plan order. The optional description names the outcome.
+Never reorder or shorten the scope to report activity. A broad scope defines
+eligibility. Confirm ticket ownership before dispatch.
+
+For combined roles, act once per condition under the responsible role. A
+planner who also orchestrates work applies the membership check before
+allocating and avoids messaging itself. A specialist with no eligible requests
+remains available. Check the [coordination model](../../spec/fleet-coordination-model.md)
+for the distinction between current procedures and proposed automation.
 
 What follows an assignment (no ack, confirmation or re-send, and the
-`sent, scope not stored` case) is
+legacy `sent, scope not stored` case) is
 [fleet-orchestrator step 6](../fleet-orchestrator/SKILL.md#6-after-fleet-assign).
 
 Verify, for each lane:
@@ -217,9 +223,9 @@ Verify, for each lane:
 ix-board scope show --lane host:workspace:tab
 ```
 
-The output names the lane's references; the first ticket is its current
-ticket. `fleet status` shows the same as `scope` and `current`, with
-`out_of_scope` and `scope_overlap` notices.
+Compare the references with the assignment. Read `scope` and `observed` in
+`fleet status` separately. Missing observation gives no evidence of activity.
+Check `out_of_scope` and `scope_overlap` notices against the plan.
 
 ## 6. Register the coordinator state
 

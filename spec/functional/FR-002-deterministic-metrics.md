@@ -13,7 +13,7 @@ relationships:
 ## Description
 
 The ix-board retro collector SHALL compute each measure in the
-[metric catalog](../../docs/department-monitoring.md#metric-catalog) from normalized evidence.
+[metric catalog](../department-monitoring.md#metric-catalog) from normalized evidence.
 
 ## Behavior
 

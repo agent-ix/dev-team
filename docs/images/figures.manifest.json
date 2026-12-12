@@ -1,0 +1,11 @@
+{
+  "files": [
+    "delivery-light.svg",
+    "delivery-dark.svg",
+    "scope-light.svg",
+    "scope-dark.svg",
+    "evidence-light.svg",
+    "evidence-dark.svg"
+  ],
+  "generated_by": "ixd build"
+}

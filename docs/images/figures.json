@@ -1,0 +1,126 @@
+{
+  "style": "ix-docs",
+  "data": {
+    "team_planner": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "team-planner",
+      "field": "/name"
+    },
+    "fleet_orchestrator": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "fleet-orchestrator",
+      "field": "/name"
+    },
+    "code_lead": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "code-lead",
+      "field": "/name"
+    },
+    "coder": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "coder",
+      "field": "/name"
+    },
+    "reviewer": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "reviewer",
+      "field": "/name"
+    },
+    "team_minder": {
+      "from": "find",
+      "path": "skills/index.json",
+      "pointer": "/skills",
+      "key": "name",
+      "equals": "team-minder",
+      "field": "/name"
+    }
+  },
+  "figures": [
+    {
+      "id": "delivery",
+      "width": 676,
+      "height": 247,
+      "label": "The planner defines the work, the orchestrator assigns it, and the code lead coordinates coding and independent review.",
+      "items": [
+        {"k":"box","at":[4,8,190,60],"role":"model","title":"{team_planner}","subs":["Selects projects"]},
+        {"k":"box","at":[248,8,180,60],"role":"logic","title":"{fleet_orchestrator}","subs":["Allocates work"]},
+        {"k":"box","at":[482,8,190,60],"role":"logic","title":"{code_lead}","subs":["Owns delivery"]},
+        {"k":"line","points":[[194,38],[245,38]],"role":"ink"},
+        {"k":"text","at":[221,28],"text":"plan","role":"ink","anchor":"middle","size":13},
+        {"k":"line","points":[[428,38],[479,38]],"role":"ink"},
+        {"k":"text","at":[455,28],"text":"scope","role":"ink","anchor":"middle","size":13},
+        {"k":"box","at":[482,178,190,60],"role":"code","title":"{coder}","subs":["Implements the change"]},
+        {"k":"line","points":[[616,68],[616,175]],"role":"logic"},
+        {"k":"text","at":[640,124],"text":"brief","role":"logic","anchor":"middle","size":13},
+        {"k":"line","points":[[544,178],[544,71]],"role":"code"},
+        {"k":"text","at":[571,124],"text":"patch","role":"code","anchor":"middle","size":13},
+        {"k":"box","at":[248,178,180,60],"role":"evidence","title":"{reviewer}","subs":["Checks the change"]},
+        {"k":"line","points":[[498,68],[498,100],[303,100],[303,175]],"role":"logic"},
+        {"k":"text","at":[411,91],"text":"review request","role":"logic","anchor":"middle","size":13},
+        {"k":"line","points":[[382,178],[382,143],[516,143],[516,71]],"role":"evidence"},
+        {"k":"text","at":[435,134],"text":"verdict","role":"evidence","anchor":"middle","size":13},
+        {"k":"box","at":[4,178,190,60],"role":"evidence","title":"{team_minder}","subs":["Checks open duties"]},
+        {"k":"box","at":[4,92,190,38],"role":"code","title":"GitHub","subs":[]},
+        {"k":"line","points":[[99,130],[99,175]],"role":"code"},
+        {"k":"text","at":[153,157],"text":"pull requests","role":"code","anchor":"middle","size":13}
+      ]
+    },
+    {
+      "id": "scope",
+      "width": 616,
+      "height": 270,
+      "label": "Two assigned tickets can have different next actions even when the ready queue is empty.",
+      "items": [
+        {"k":"box","at":[166,6,284,60],"role":"model","title":"Lane scope","subs":["Parser and error messages"]},
+        {"k":"line","points":[[225,66],[225,92],[145,92],[145,120]],"role":"model"},
+        {"k":"line","points":[[391,66],[391,92],[471,92],[471,120]],"role":"model"},
+        {"k":"text","at":[161,83],"text":"parser","role":"model","anchor":"middle","size":13},
+        {"k":"text","at":[450,83],"text":"messages","role":"model","anchor":"middle","size":13},
+        {"k":"box","at":[12,123,266,58],"role":"evidence","title":"Review returned","subs":["One finding"]},
+        {"k":"box","at":[338,123,266,58],"role":"evidence","title":"Build running","subs":["Result pending"]},
+        {"k":"line","points":[[145,181],[145,224]],"role":"evidence"},
+        {"k":"line","points":[[471,181],[471,224]],"role":"evidence"},
+        {"k":"text","at":[196,207],"text":"finding","role":"evidence","anchor":"middle","size":13},
+        {"k":"text","at":[524,207],"text":"job state","role":"evidence","anchor":"middle","size":13},
+        {"k":"box","at":[12,227,266,38],"role":"logic","title":"Fix the parser","subs":[]},
+        {"k":"box","at":[338,227,266,38],"role":"logic","title":"Wait for the build","subs":[]}
+      ]
+    },
+    {
+      "id": "evidence",
+      "width": 676,
+      "height": 266,
+      "label": "The minder compares lane activity with tracker and pull request evidence before routing a blocker.",
+      "items": [
+        {"k":"box","at":[8,5,165,58],"role":"model","title":"Linear","subs":["Ticket state"]},
+        {"k":"box","at":[8,104,165,58],"role":"code","title":"GitHub","subs":["Changes and review"]},
+        {"k":"box","at":[8,203,165,58],"role":"evidence","title":"ix-relay","subs":["Scope and workers"]},
+        {"k":"box","at":[279,104,150,58],"role":"logic","title":"Evidence","subs":["Ticket and lane"]},
+        {"k":"line","points":[[173,34],[353,34],[353,101]],"role":"model"},
+        {"k":"text","at":[248,25],"text":"progress","role":"model","anchor":"middle","size":13},
+        {"k":"line","points":[[173,133],[276,133]],"role":"code"},
+        {"k":"text","at":[225,121],"text":"artifacts","role":"code","anchor":"middle","size":13},
+        {"k":"line","points":[[173,232],[353,232],[353,165]],"role":"evidence"},
+        {"k":"text","at":[249,222],"text":"activity","role":"evidence","anchor":"middle","size":13},
+        {"k":"box","at":[499,104,168,58],"role":"logic","title":"{team_minder}","subs":["Checks evidence"]},
+        {"k":"line","points":[[429,133],[496,133]],"role":"logic"},
+        {"k":"text","at":[464,121],"text":"report","role":"logic","anchor":"middle","size":13}
+      ]
+    }
+  ]
+}

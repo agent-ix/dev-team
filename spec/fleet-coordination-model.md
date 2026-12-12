@@ -1,0 +1,190 @@
+# Fleet coordination model
+
+Role contract and implementation target • 12 December 2026 • Claude and Codex
+
+The role decisions below apply today. Automated revision checks, atomic transfers, compact delivery, the code-lead Stop guard and event wakeups are rollout targets. Check installed capabilities before relying on them. [Program setup](../skills/program-setup/SKILL.md#scope) and [assignment](../skills/fleet-orchestrator/SKILL.md#5-select-from-the-plan-and-assign-exact-ticket-chains) describe the operational paths during rollout.
+
+The coordinator should be able to answer three questions from one view. What did we agree to deliver? Which obligations can advance now? Which decisions actually need me?
+
+**Scope is the only declaration of assigned work.** It contains ordered references and an optional description. Finishing work changes progress. It never rewrites the assignment. Remove focus from storage, commands, events, skills and the dashboard. The first ticket conveys order only.
+
+## People, teams and execution
+
+| Concept | Meaning | Relationship |
+|---|---|---|
+| Program | One authorized workstream with an ordered scope, repositories, roster and policy | Reuse the program record. A coordinator can serve several programs independently. |
+| Team | The people and agents serving a program through named roles | Derived from role bindings and the roster. A Linear team is a tracker namespace and can span programs. |
+| Domain | An area of engineering responsibility, such as replay, or a service, such as integration | Map to repositories, components and eligible roles. Several lanes may cover one domain. Expertise never grants scope. |
+| Role | Duties, allowed decisions and completion rules | One lead may hold several roles. Each decision names the role exercised. |
+| Lane | A roster entry for a verified lead address with capabilities, capacity and scope | Address is exactly server:workspace:tab. Keep session identity separate. |
+| Session | One live Claude or Codex occupant of a lane | Verify the binding on resume. Retain assignments across restarts. Discard the previous occupant's activity as live evidence. |
+| Worker | A coder, reviewer or other subagent dispatched by a lead | Reports through the harness. Has no independent relay address or lane scope. |
+| Obligation | A concrete duty inferred from scope, role, policy and evidence | Examples include implement a ticket, review a PR revision, resolve a finding and clean up after merge. |
+
+One lead can act as planner, orchestrator and minder. A single event still produces one decision and one delivery. A host supplies resources. Moving work between hosts changes the verified lane binding or transfers the assignment explicitly.
+
+## Decision rights
+
+| Role | Owns | When it needs help |
+|---|---|---|
+| Operator | Program mandate, explicit pauses, exceptions and policy changes | Receives decisions requiring human authority |
+| Program manager or coordinator | Roster, role bindings, unresolved cross-role decisions and recovery ownership | Routes a missing owner once |
+| Planner | Authorized program scope, project activation, plan order, blockers, acceptance and ready inventory | Escalates choices beyond the mandate |
+| Orchestrator | Assign, replenish, transfer and release lane scopes within the plan | Requests eligible work from planner when supply runs out |
+| Minder | Interprets persistent exceptions, resolves operational blockers and verifies recovery | Routes evidence defects to their source owner |
+| Code lead | Advances all assigned obligations, dispatches workers, resolves findings, owns review and merge through closure | Reports a precise external dependency and continues other work |
+| Coder | Implementation and focused verification | Returns changes, evidence and remaining risks to lead |
+| Independent reviewer | Verdict on the specified change and findings on the ticket | Returns findings to lead. A change author cannot independently approve it. |
+| Specialist | Explicit review, integration, research or build service within scope | Returns the requested artifact or decision to the requesting owner |
+
+Coordinator is an accountability role. Bind operational duties explicitly at setup, even when a single chat fills them all. A missing binding is a configuration issue. Never infer authority from a tab name. An integrator may perform a delegated merge under program policy while the code lead remains accountable for closure.
+
+## Authority by domain
+
+| Fact | Authoritative source | Consumers |
+|---|---|---|
+| Program, role bindings, roster and scope | Existing program and lane records in ix-relay, managed through ix-board | All roles |
+| Work hierarchy, project status, blockers, ticket state | Linear, resolved by ix-board with freshness and coverage | Planner, assignment and progress |
+| PR revision, checks and merge | GitHub, plus the independent verdict recorded on the ticket | Lead and reviewers |
+| Session, pause and delivery | Verified harness and ix-relay records | Routing and recovery |
+| Worker execution | Session-bound harness events and work reports, with observation times | Activity and capacity |
+| Build admission and leases | ix-build | Capacity and wakeups |
+| Derived progress, actionable obligations, exceptions and decisions | One ix-board evaluation shared by hooks, fleet views and coordinator | All clients |
+| Process rules and examples | dev-team role specs and skills | Models and evaluation cases |
+
+Keep projections disposable. Persist only facts that cannot be reconstructed, including assignment revisions, outstanding service requests, wake subscriptions, delivery attempts and recovery budgets. A service request links to existing scoped work and names the requested output. It cannot authorize unrelated tickets.
+
+## Scope and ownership
+
+Example lane record, with revision metadata for concurrent writes.
+
+```yaml
+program: QSL
+lane: luna:QSL:luna-codex-1
+revision: 17
+scope:
+  description: Extract the checker and migrate consumers
+  refs: [QSL-4501, QSL-4502, QSL-4503, QSL-4504]
+```
+
+1. Expand program references against a timestamped tracker snapshot. Deduplicate by ticket ID in first-occurrence order. Count leaf work once. Report parent gates separately.
+2. Validate lane references against the program. Flag mismatches and preserve the evidence. Never silently drop invalid references or substitute a team-wide queue. Missing membership evidence is unknown.
+3. Prefer explicit tickets for delivery lanes. Broad references define eligibility for specialist services. For a broad delivery scope, resolve and reserve eligible tickets before dispatch. Show membership additions and removals since the prior snapshot separately from completions.
+4. Keep one accountable lead per ticket. When the plan explicitly assigns independent slices of one ticket to multiple lanes, record each slice's owner, output, files, dependencies and acceptance evidence on that ticket. A slice has one implementation owner and uses the same ticket worktree. Reuse the ticket reference in cooperating scopes only where supported. Count the ticket once in program totals and close it only when all slices and residual duties are settled. Review and test requests never transfer implementation ownership. Check overlapping files and shared design decisions before parallel dispatch.
+5. All writers use the same validation and expected revision. The orchestrator owns changes by default. A delegated lead can extend its scope only within explicit authority. Transfer ownership atomically. On conflict, reload and re-evaluate. A rejected reservation never authorizes a manual dispatch.
+6. Persist the assignment and a pending notification together. Send a compact reference with program, lane, revision and delivery ID. Read back the authoritative assignment on receipt. Retry delivery by ID, never reassign because a receipt is missing. Superseded messages have no effect.
+7. Preserve closed tickets until an explicit scope revision. Record scope reductions, cancellations and transfers separately from delivered work. A reopened ticket restores obligations for its current owner or creates an ownership exception.
+
+For an active transfer, freeze new dispatch on the affected ticket and identify the existing worker, worktree, PR and pending reviews. Keep the original owner accountable until the worker reaches a safe handoff or the recipient can adopt that execution. Commit the change of owner and both scope revisions together. If the handoff fails, retain the original assignment and surface the conflict. Never start a second implementation to recover a transfer.
+
+## Operating cycle
+
+| Trigger | Deterministic work | Decision left to a person or model |
+|---|---|---|
+| Program activated | Validate bindings, repositories, scope, active projects and evidence sources | Planner chooses authorized projects and dependency order |
+| Work becomes eligible | Compute scoped candidates by stage, dependencies, ownership, overlap and capacity | Orchestrator resolves ambiguous ownership and batches coherent work |
+| Assignment accepted by the store | Reserve work, persist revision and notify once | Lead selects implementation approach and dispatches eligible work |
+| Work advances | Link worker, branch, PR, review, build and ticket evidence | Lead fixes findings and makes engineering decisions |
+| Change merges | Re-evaluate obligations, dependent tickets and released resources | Lead verifies remaining acceptance, tracker updates and cleanup |
+| Queue runs low | Offer the next compatible plan items while work continues | Planner resolves missing supply or an unclear priority |
+| Recovery fails | Present the exception once with evidence and attempted actions | Minder resolves or routes it |
+
+The planner checks the Linear project **status** at activation and on plan changes. Set authorized active projects to Started and verify the scoped queue. Respect deliberate pauses and future phases. Report a mismatch when planned execution is suppressed. A Started project outside the program supplies zero candidates. Backlog work requiring specification goes to planning.
+
+Evaluate already-owned work before querying fresh starts. An empty ready queue can coexist with reviews, fixes, merges and cleanup. Keep two compatible tickets available per delivery lane where the plan permits. Preserve dependency order, capacity, single-ticket exceptions and coherent Blocks. Never create filler work.
+
+## State and stop decisions
+
+Use independent dimensions so a busy lane can still have spare capacity.
+
+| Dimension | Values or calculation |
+|---|---|
+| Control | Enabled, draining, paused, retired. Draining finishes existing work and receives no additions. |
+| Evidence | Fresh, stale, missing or conflicting per source and obligation |
+| Ticket outcome | Open, delivered, canceled or unresolved. A merge alone cannot prove delivery. |
+| Open obligation | Actionable, executing, waiting on a named event, externally blocked or unknown |
+| Capacity | Available, full or unknown for each relevant resource |
+| Activity | Existing fleet classification with reason and observation time |
+
+Within one expansion snapshot, total equals delivered plus canceled plus open plus unresolved. Remaining equals open plus unresolved. Show cancellations explicitly. A required cancellation needs an authorized disposition. Report outstanding post-merge duties separately even after tracker closure. Count tickets and obligations separately. A ticket can have several obligations.
+
+Apply the following rules in order to a verified role and assignment. The hook consumes the decision directly. A model-written status line is optional display text.
+
+| Decision | Condition | Effect |
+|---|---|---|
+| PAUSED | Operator stop, pause or retired lane | Honor immediately and suppress automatic wakeups |
+| CONTINUE | At least one safe, authorized action can advance now | Give one concrete next action even when other work is waiting |
+| UNKNOWN | Missing or contradictory evidence prevents a safe decision | Allow turn to end, record a source exception and arrange reconciliation |
+| UNASSIGNED | Delivery lane has no assignment | Request allocation once if enabled |
+| IN_FLIGHT | Owned work is executing or awaiting a named machine event | Allow stop only with a registered wake path. Repair missing wake coverage or route it once. |
+| BLOCKED | All remaining duties need external intervention | Record owner, cause and resumption condition. Route once. |
+| AVAILABLE | Specialist queue empty or authorized work released | Subscribe to eligible requests |
+| COMPLETE | Assigned delivery outcomes settled and all duties discharged | Allow stop, publish completion and evaluate replenishment |
+
+An operator interrupt always wins. Evaluate roles separately, then combine the results for the session. A lane pause covers every role on that lane. Otherwise any safe action requires CONTINUE. If none exists, retain all role results, register the union of wakeups and surface each unresolved exception once. An empty specialist queue cannot hide a delivery obligation. A lead can complete an assignment while the program remains open.
+
+For example, when one chat holds planner, orchestrator and minder duties, a low queue produces one allocation attempt. If the program has no eligible supply, the planner examines blocked projects. The minder sees an exception only if a recoverable fault persists. The chat never sends messages to itself to switch roles.
+
+## Events and recovery
+
+Each event carries a source, stable ID, occurrence and observation times, program, subject, source version and applicable lane, session and assignment revision. Attach evidence references. Resolve current state before acting on delayed events.
+
+| Event | Re-evaluate | Possible effect |
+|---|---|---|
+| Scope changed or ownership transferred | Both affected lanes, open duties and subscriptions | Cancel obsolete prompts and notify the new owner |
+| Project activated, blocker resolved or ticket reopened | Affected work and downstream obligations | Wake eligible owners or request assignment |
+| Worker finished, review returned or PR changed | Lead duties against the applicable revision | Route findings or advance the reviewed change |
+| Build admitted or finished | Matching lease, job and waiting lane | Resume the specific blocked step |
+| Stop attempted | Local lane obligations and current evidence | Continue once with the highest-priority safe action or allow stop |
+| Session replaced or source expired | Identity, activity and coverage | Invalidate old observations and restore subscriptions |
+| Pause changed | All pending effects for that lane | Suppress or recompute before resuming |
+| Scheduled reconciliation | Missed transitions, stale sources and unfulfilled deliveries | Recover gaps through the existing cadence |
+
+Subscribe before yielding and recheck the source version after subscribing. This closes the race where a dependency lands during shutdown. Coalesce simultaneous events per lane. An active lead receives updated evidence at a safe boundary. An idle lead receives one wakeup. A missing session goes to the minder.
+
+Use one shared claim per lane, assignment revision, obligation and actionable transition across Stop, relay and minder. Recheck pause, ownership and session immediately before delivery. A queued message, delivery, acknowledgement and observed progress are distinct outcomes. A repeated event cannot consume a second recovery attempt.
+
+Suggested pilot budget is two nudges without progress on the same obligation, followed by one persistent exception. Reset on a meaningful transition such as a worker starting the assigned job, a new review verdict or a merge. A repeated status update does not reset it. Honor harness recursion limits. Keep full fleet scans out of Stop hooks. Use bounded local reads and the existing periodic reconciliation for missed events.
+
+## Worked example
+
+At revision 17 the first two tickets are delivered. The third awaits a review and the fourth is independent. One coder slot is free.
+
+```text
+2/4 delivered · 2 remaining · 1 review pending · 1 slot free
+CONTINUE  Dispatch QSL-4504. Review wake registered for QSL-4503.
+```
+
+After dispatch the lead may yield with both wakeups armed. If the reviewer returns findings, wake the lead once. A duplicate callback does nothing. If both changes land but cleanup is outstanding, the next action is cleanup. Once obligations clear, report COMPLETE. Revision 17 still contains all four tickets.
+
+## Acceptance scenarios
+
+Use the December QSL incidents as replay cases. Ticket IDs identify historical examples, never hard-coded policy.
+
+| Input | Required result |
+|---|---|
+| Team queue offers QSL-1929 outside the initiative | No dispatch. Explain exclusion and show the scoped queue. |
+| QSL-4488 is Done with a two-day-old running reviewer report | Flag stale evidence. Check residual duties. Do not count the report as occupied capacity. |
+| Five lanes point first to completed tickets | Evaluate the rest of each scope without rewriting any assignment. |
+| Two coordinators reserve the same implementation slice | One succeeds. The other sees the owner and recomputes. |
+| QSL-4421 has independent extraction, preparation and test slices | Preserve the accountable lead. Reject overlap. Count one ticket and keep it open while any slice remains. |
+| Scope changes during implementation | Transfer preserves the worktree and PR. Old prompts cannot start a second worker. |
+| One chat holds three coordination roles | One allocation decision, one delivery and no self-directed polling. |
+| Ticket body exceeds 4,096 bytes | Compact reference delivers the full assignment by lookup. |
+| A dependency lands while six affected leads are asleep | Re-evaluate each. Wake only eligible owners once, respecting pauses. |
+| One coder waits and an independent ticket fits | Continue with that ticket. |
+| Review queue empty, implementation queue full | Reviewer stays available. No unauthorized coding dispatch. |
+| A project is intentionally paused | No auto-activation or assignment. Show the plan impact. |
+| Reopened tracker state arrives behind an older cache response | Preserve the newer state or mark uncertainty. Never silently close the ticket again. |
+| A replacement session inherits a lane and receives a stale wake | Preserve scope, reject the stale wake and recompute duties. |
+| A worker source disappears or the hook repeats without progress | Bound retries, route one exception and continue independent work. |
+
+## Consolidation and rollout
+
+1. Inventory deployed CLI, plugin, hook and dashboard versions. Trace every writer, reader, scheduler and legacy focus path. Reconcile divergent scope data with the owner before removing old storage. Preserve operator pauses and existing live sessions.
+2. Put scope validation, readiness, obligation evaluation and recovery claims in ix-board. Keep durable delivery and verified identity in ix-relay. Extend ix-build only for missing admission or completion evidence. Render the same evaluation everywhere.
+3. Align dev-team role specs, skills, handoffs and evaluations together. Remove first-ticket-as-current behavior, separate focus interfaces, team-wide dispatch fallbacks, duplicate timers and model-maintained progress counters. Verify no remaining consumer depends on them.
+4. Replay the scenarios, then shadow live decisions without dispatching. Compare proposed actions with actual ownership and available work. Pilot on a small set of Luna and Sol lanes with separate Claude and Codex hook checks. Disable effects independently while retaining observations.
+5. Compare actionable idle minutes per staffed hour, time from unblock to resumed work, interventions per delivered ticket, stale evidence duration and incorrect nudges. Break down by role, host and model. Exclude authorized pauses and genuine waits. Count unknown coverage separately. Any unauthorized dispatch, duplicate owner or pause violation stops expansion.
+
+Enable automated effects only after the installed tools pass the corresponding replay and live checks.

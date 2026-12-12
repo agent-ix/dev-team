@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 9
+role_spec_version: 10
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 9. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 10. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -150,28 +150,27 @@ stale notices and route corrections through its owner without disrupting builds.
 
 Every code lead, Claude or Codex, keeps its lane scope and work reports
 current; no monitor assignment or request is needed. Run them in the lead's own
-pane. Check `ix-board scope set --help` and `agent-msg work --help` for the
+pane. Check `ix-board scope show --help` and `agent-msg work --help` for the
 installed syntax; [program-setup](../program-setup/SKILL.md#scope) defines a
 scope.
 
 | When | Report |
 |---|---|
-| A block is assigned to you, or its ticket set or order changes | `ix-board scope set <refs>... --description "<block>"` for your own lane |
-| Plan loaded, on every start or resume | `ix-board scope show`; set it if it does not match the block; `agent` for each ticket in flight |
+| Start, resume or assignment change | `ix-board scope show` and verify against the plan and program. Check worker reports for each ticket in flight. |
 | A subagent is dispatched or resumed | `agent` with `running` |
 | A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled` |
 | 30 minutes since the last check, while work is in flight | `agent-msg work show`; publish what is missing |
 
 ```bash
-ix-board scope set TEAM-12 TEAM-13 --description "Credential-store block: TEAM-12 in review, TEAM-13 next"
+ix-board scope show
 agent-msg work agent <subagent-id> --name <name> --ticket TEAM-12 --role coder --status running
 agent-msg work remove <subagent-id>
 ```
 
-- With no `--lane`, `scope set` writes your own lane. Name the block's tickets
-  in order: the first is your current ticket in `fleet status`. A `fleet
-  assign` from the orchestrator already set it; set it yourself only when the
-  block changes. The program scope belongs to the program; never edit it.
+- `fleet assign` sets scope. Leave it intact as work advances. Repair a
+  mismatch only under [program setup](../program-setup/SKILL.md#scope) with
+  explicit authority. If an order conflicts with a live assignment, route it
+  to the orchestrator once and continue unaffected work. Never edit program scope.
 - The Work tab lists a lead's tickets from `agent` entries only, so each ticket
   in flight keeps at least one, with its latest status, until the ticket
   closes, even with no subagent running (use the last subagent's ID; if the
@@ -186,8 +185,8 @@ agent-msg work remove <subagent-id>
   once its replacement has an entry.
 - Reports belong to one agent process: a restart starts empty, and a failed
   report is not resent by itself. When `agent-msg work show` prints `null`, or
-  lacks or misstates a ticket's `agent` entry or the lane `scope`, publish what
-  is missing.
+  lacks or misstates a worker entry, reconcile it against live harness evidence.
+  Retire stale entries. Do not report a worker as running based on an old report.
 - Make sure something wakes you for the 30-minute check. Cap each blocking
   wait on a subagent or gate below the time left. Where the harness wakes you
   only when work finishes (a Claude Code background subagent), keep one
@@ -196,6 +195,28 @@ agent-msg work remove <subagent-id>
 - Only the lead writes these reports. Give each call a 150-second time limit.
   A failed report never blocks the work: surface the error, continue and send it
   again with the next report. Never report a success you did not observe.
+
+### Before ending a turn (LEAD-R25)
+
+Honor an operator pause or halt immediately. Otherwise check the stored lane
+scope with `ix-board scope status --lane <lane> --json` against fresh program
+membership, tracker outcomes, active workers, builds, PRs and remaining duties.
+Recheck after a dependency, review, merge or assignment changes.
+
+- Act on any authorized next step within capacity, including fixes, dispatch,
+  review, merge, closure and cleanup. Continue even when another ticket waits.
+- When yielding, give a local status line. Example:
+  `Assigned 2/4 delivered, 2 remaining · IN_FLIGHT · review on TEAM-13 · wake on reviewer completion`.
+  Count unique scoped tickets. Separate authorized cancellations from delivered
+  work. Identify missing evidence explicitly. Never advance scope to change the totals.
+- Use `IN_FLIGHT` with a real wake path, `BLOCKED` with the external owner and
+  release condition, `UNASSIGNED` when no allocation exists or `UNKNOWN` for
+  conflicting or unavailable evidence. Route a missing wake or allocation once.
+  Use the existing scheduled reconciliation as fallback. Do not assume an
+  automatic hook is installed. Avoid progress messages to the coordinator.
+- Use `COMPLETE` only when outcomes and residual duties are settled. A scoped
+  ticket shared across slices remains open until its accountable lead verifies
+  every slice. A finished contributor reports its slice and remaining owner.
 
 ## Work classes
 
@@ -393,10 +414,9 @@ Move gated or stale, unworked tickets to the team's configured ready state (LEAD
 (for example Specced), preserving blocker relations and an evidence comment.
 Keep actively worked review/fix/gate stages distinct from an unattended claim;
 unknown activity is not proof of staleness. A merged PR closes a ticket only
-when all its scoped completion obligations are met (LEAD-R04). Assign every confirmed idle lane or worker its next item from the configured
-plan, in the plan's mode (master spec section 8.1), within current capacity and
-in the same cycle (LEAD-R14). The plan sets the order; `ix-board next` chooses
-work only when the plan declares ready queue mode.
+when all its scoped completion obligations are met (LEAD-R04). Dispatch available workers to eligible lane work in plan order within capacity
+in the same cycle (LEAD-R14). In ready queue mode use only the scoped program
+queue intersected with this lane’s assignment. The orchestrator assigns lanes.
 
 ## Merge policy
 
@@ -463,7 +483,7 @@ For each open PR that serves an active priority goal in the planner's plan:
   verify the chosen revision's default-branch reachability and preserve unknown
   reachability as a blocker. A new user direction or compatibility need can
   change the window; record that evidence before changing the brief.
-- **Churn:** the [Churn](#churn) rules above; retrospective at each restart, the configured cadence, or an
+- **Churn:** apply LEAD-R24 and run the retrospective at each restart, the configured cadence, or an
   emitted repeating-loop finding. See [churn.md](references/churn.md).
 
 ## Parallelism
