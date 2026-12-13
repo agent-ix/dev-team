@@ -107,6 +107,7 @@ Detail is in [audit.md](references/audit.md).
 12. Classify capacity apart from activity. FULL: configured coder slots per lane are staffed and host CPU and memory targets are met. UNDER: safe capacity is unused while the plan has unheld items or a host can take more load. IDLE: capacity is free with no assigned work or load. Missing targets or evidence are UNKNOWN, never FULL. A recent artifact proves activity, not FULL. Route UNDER and IDLE in the same pass, replenishing delivery lanes where eligible supply permits under ORCH-R03 (MIND-R30).
 13. Remove a loop only on the owner's explicit instruction. A planning lead's relayed owner instruction counts; an ambiguous request does not (MIND-R06, MIND-R28).
 14. A failing deterministic tool is HIGH and tops every report with its ticket, owner, ETA and fallback (MIND-R26).
+15. Hold nothing on an answer from the owner. Decide an open decision in the pass it appears, record it on its ticket and report it afterwards; a decision still open from the last pass is decided before this report. A check-in report contains no question to the owner. When a permission check refuses an action, report it once, keep everything else moving and take another route that does not bypass the refusal (MIND-R36) in the same pass (MIND-R37).
 
 ## Communication
 
