@@ -125,6 +125,14 @@ An operator interrupt always wins. Evaluate roles separately, then combine the r
 
 For example, when one chat holds planner, orchestrator and minder duties, a low queue produces one allocation attempt. If the program has no eligible supply, the planner examines blocked projects. The minder sees an exception only if a recoverable fault persists. The chat never sends messages to itself to switch roles.
 
+## Worker evidence
+
+One worker report links the lead's current session, an exact worker key and a ticket. The lead owns the report. A separate pane worker has a Herdr binding. A native child may have no pane or session field in the relay report.
+
+Use the native child ID when available. A unique full path can identify a Codex child within the verified parent. Keep that path unchanged. A display name, ticket number or lead cannot stand in for a worker. A worker on several tickets needs a separate key for each ticket. Keep each original key through removal.
+
+Check the latest assignment on the same child. A completion after the report can resolve a stale running state. A subsequent resumption reopens the work. Leave conflicting, ambiguous or incomplete matches unknown. A finished review can still require the lead to post a verdict. Preserve each result until its duty is handled.
+
 ## Events and recovery
 
 Each event carries a source, stable ID, occurrence and observation times, program, subject, source version and applicable lane, session and assignment revision. Attach evidence references. Resolve current state before acting on delayed events.
@@ -205,13 +213,15 @@ Use the December QSL incidents as replay cases. Ticket IDs identify historical e
 | Reopened tracker state arrives behind an older cache response | Preserve the newer state or mark uncertainty. Never silently close the ticket again. |
 | A replacement session inherits a lane and receives a stale wake | Preserve scope, reject the stale wake and recompute duties. |
 | A worker source disappears or the hook repeats without progress | Bound retries, route one exception and continue independent work. |
+| A worker reported under `/root/build` appears as `build` on completion | Keep distinct keys until the owner verifies the exact assignment. |
+| A child completes, resumes, then finishes another review | Check the latest lifecycle and any unposted verdict before removing the original key. |
 
 ## Consolidation and rollout
 
 1. Inventory deployed CLI, plugin, hook and dashboard versions. Trace every writer, reader, scheduler and legacy focus path. Reconcile divergent scope data with the owner before removing old storage. Preserve operator pauses and existing live sessions.
 2. Put scope validation, readiness, obligation evaluation and recovery claims in ix-board. Keep durable delivery and verified identity in ix-relay. Extend ix-build only for missing admission or completion evidence. Render the same evaluation everywhere.
 3. Align dev-team role specs, skills, handoffs and evaluations together. Remove first-ticket-as-current behavior, separate focus interfaces, team-wide dispatch fallbacks, duplicate timers and model-maintained progress counters. Verify no remaining consumer depends on them.
-4. Replay the scenarios, then shadow live decisions without dispatching. Compare proposed actions with actual ownership and available work. Pilot on a small set of Luna and Sol lanes with separate Claude and Codex hook checks. Disable effects independently while retaining observations.
+4. Replay the scenarios, then shadow live decisions without dispatching. Compare proposed actions with actual ownership and available work. Verify the lead role, roster, session and scope for each sample. Record the model and reasoning effort from that lead's turn metadata. Track Luna High and Sol Medium separately from host names and worker models. Count missing model evidence as unknown. Test Claude and Codex hooks separately. Disable effects independently while retaining observations.
 5. Compare actionable idle minutes per staffed hour, time from unblock to resumed work, interventions per delivered ticket, stale evidence duration and incorrect nudges. Break down by role, host and model. Exclude authorized pauses and genuine waits. Count unknown coverage separately. Any unauthorized dispatch, duplicate owner or pause violation stops expansion.
 
 Enable automated effects only after the installed tools pass the corresponding replay and live checks.

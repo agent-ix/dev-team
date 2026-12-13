@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 11
+role_spec_version: 12
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 11. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 12. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -146,7 +146,7 @@ stale slot constant with a new constant. Audit local `coder-rules.md` against
 current repo instructions, toolchain/config and focused-check policy; remove
 stale notices and route corrections through its owner without disrupting builds.
 
-## Lane scope and dashboard work reports
+## Lane scope and dashboard work reports (LEAD-R32)
 
 Every code lead, Claude or Codex, keeps its lane scope and work reports
 current; no monitor assignment or request is needed. Run them in the lead's own
@@ -159,41 +159,50 @@ scope.
 | Start, resume or assignment change | `ix-board scope show` and verify against the plan and program. Check worker reports for each ticket in flight. |
 | A subagent is dispatched or resumed | `agent` with `running` |
 | A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled` |
-| 30 minutes since the last check, while work is in flight | `agent-msg work show`; publish what is missing |
+| Before a handoff or stop, and every 30 minutes during work | Check `agent-msg work show` against current harness evidence. |
+
+Use the same `<worker-id>` for every update and removal. Choose the native
+child thread ID in Codex or the agent ID in Claude. When Codex only exposes
+a unique full path, keep it exactly as returned, including `/root/`.
+Never shorten it or switch from the path to a thread ID mid-assignment.
+For a worker covering several tickets, use `<worker-id>:<ticket>` for
+each ticket from the start. Preserve existing keys if coverage expands.
 
 ```bash
 ix-board scope show
-agent-msg work agent <subagent-id> --name <name> --ticket TEAM-12 --role coder --status running
-agent-msg work remove <subagent-id>
+agent-msg work agent <worker-id> --name <name> --ticket TEAM-12 --role coder --status running
+agent-msg work show
 ```
 
 - `fleet assign` sets scope. Leave it intact as work advances. Repair a
   mismatch only under [program setup](../program-setup/SKILL.md#scope) with
   explicit authority. If an order conflicts with a live assignment, route it
   to the orchestrator once and continue unaffected work. Never edit program scope.
-- Report real workers only. A ticket without an active worker remains in scope.
-  Never invent a waiting worker to keep a ticket visible. Use the worker's
-  actual stage, such as `reviewer`, `coder` or `build`, and report a returned
-  result promptly. Preserve the result until its duty has been handled. A worker
-  covering several tickets gets one entry per ticket, with ID
-  `<subagent-id>:<ticket>`.
-- `agent` replaces that subagent's entry, so repeat the ticket, name and role. `<subagent-id>` is the Claude agent ID
-  or the Codex session ID. For a herdr pane agent add
-  `--worker <server:workspace:tab:pane>`. `done` does not complete the ticket;
-  `remove` an entry when its ticket closes, and a `failed` or `canceled` one
-  once its replacement has an entry.
-- Reports belong to one agent process: a restart starts empty, and a failed
-  report is not resent by itself. When `agent-msg work show` prints `null`, or
-  lacks or misstates a worker entry, reconcile it against live harness evidence.
-  Retire stale entries. Do not report a worker as running based on an old report.
+- Report only actual workers. Never enter the lead, a ticket ID, a display
+  name or a wait reason as a stand-in. Keep unstaffed tickets in scope.
+  For a separate Herdr pane worker add `--worker <server:workspace:tab>`.
+  A native child can have a null pane and session in the relay report.
+- Repeat the exact key, name, ticket and current role on each update.
+  Report the result promptly. Keep the result until you handle its duty,
+  such as posting a review. Then use `agent-msg work remove <worker-id>`
+  with the original key, including any ticket suffix. A finished worker
+  leaves the ticket open until all its obligations are settled.
+- A restart starts a new report. Match each row to the verified parent
+  session, child and assignment before correcting it. Check the latest
+  lifecycle event after the report. A later resumption supersedes an
+  earlier completion. Handle any pending result before reusing the key
+  and report a resumed worker as `running` again.
+  If the match is ambiguous or missing, preserve the row and report
+  `UNKNOWN`. Never merge aliases by name or clear a worker because the
+  ticket closed, scope changed or the report aged.
 - Make sure something wakes you for the 30-minute check. Cap each blocking
   wait on a subagent or gate below the time left. Where the harness wakes you
   only when work finishes and there is no registered recovery path, keep one
   `sleep 1500` running as a background command while work is in flight, and
   make the check each time it ends.
 - Only the lead writes these reports. Give each call a 150-second time limit.
-  A failed report never blocks the work: surface the error, continue and send it
-  again with the next report. Never report a success you did not observe.
+  If a report fails, surface the error and continue. Verify the worker's
+  latest state before retrying. Never replay a superseded update.
 
 ### Before ending a turn (LEAD-R25)
 
