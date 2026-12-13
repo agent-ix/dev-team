@@ -138,7 +138,7 @@ For example, when one chat holds planner, orchestrator and minder duties, a low 
 
 ## Worker evidence
 
-Claude and Codex supply the parent and child lifecycle. Read the verified graph even when there are no legacy records. Count a started ticket and its first worker together. Count additional parallel workers separately. A resumed child supersedes its previous execution state. A later result can create a new duty.
+Claude and Codex supply the parent and child lifecycle. Read the verified graph even when there are no legacy records. With complete native evidence, count each active worker once, including parallel workers on the same ticket. A Started ticket prevents a duplicate start and consumes no worker slot by itself. A resumed child supersedes its previous execution state. A later result can create a new duty.
 
 Derive a ticket from the structured tool directory of a linked Git worktree whose directory and branch identify the same ticket. Keep ambiguous activity unattributed and preserve coverage gaps. Never parse prompts, infer identity from display names or select the first scoped ticket. Missing or partial evidence cannot authorize another start.
 
@@ -229,6 +229,7 @@ Use the December QSL incidents as replay cases. Ticket IDs identify historical e
 | A replacement session inherits a lane and receives a stale wake | Preserve scope, reject the stale wake and recompute duties. |
 | A worker source disappears or the hook repeats without progress | Bound retries, route one exception and continue independent work. |
 | A child has no report and a verified ticket worktree | Discover its activity without a model call. |
+| Nine tickets are Started and two workers are active on a three-slot lane with complete evidence | Show 2/3 occupied. Exclude all nine tickets from new starts. |
 | A child completes, resumes, then finishes another review | Check the latest lifecycle and preserve outstanding verdicts. |
 | A new ticket becomes ready after queue approval | Exclude it until the planner approves its ID. |
 | An approved append races a queued wake | Defer the append until acknowledgement. Preserve the original claim. |
