@@ -1,7 +1,7 @@
 ---
 name: fleet-orchestrator
 description: Run the fleet orchestrator loop. Each cycle reads `ix-board fleet status --program <program> --json`, acts on the actions the minder sends it, assigns exact ticket chains or Blocks to lanes with `ix-board fleet assign`, keeps two items per delivery lane where available, closes every coverage gap, fixes or routes probe and source defects, asks planners for ready tickets, and finds and holds the lane count each host can sustain. Use when invoked as /fleet-orchestrator [<program>] [--host <host>] [interval], when asked who owns a ticket, lane, host, defect or decision, or when asked to keep a fleet's lanes supplied with work.
-role_spec_version: 16
+role_spec_version: 17
 ---
 
 # Fleet Orchestrator
@@ -10,7 +10,7 @@ Every lane and host should use all work and build capacity it can safely sustain
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 16. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
+fleet-orchestrator is the orchestrator role of the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md), version 17. It executes the configured plan: which planned tickets go to which lane, in what order, and how many lanes each host runs. Each instruction below cites the rule it implements as `ORCH-Rnn`, or the spec section it comes from; evaluations and feedback point at those ids. The orchestrator does not code, review, merge or plan projects, and it does not own build slots, which belong to the build scheduler (Ownership table). The [minder](../team-minder/SKILL.md) runs `fleet tick` and sends the orchestrator its actions.
 
 Builds run through ix-build, whose admission is described in the [`dev-tools:ix-build`](https://github.com/agent-ix/dev-tools/blob/main/skills/ix-build/SKILL.md#run-a-command) skill.
 
@@ -35,7 +35,7 @@ The installed `ix-board` can lag main; read `ix-board fleet --help` to see which
 
 ## Invocation
 
-`/fleet-orchestrator [<program>] [--host <host>] [interval]`. The default interval is 10 minutes, the cycle of the role spec (Cycle). The program comes from the argument, else the default resolution of [program-setup step 1](../program-setup/SKILL.md#1-create-the-program); every command below passes it as `--program <program>`. `--host` narrows the cycle to that host's lanes; without it the orchestrator covers every lane in the program's `lanes` roster ([program-setup step 4](../program-setup/SKILL.md#4-keep-lanes-as-the-roster)). Run the loop with the `loop` skill as `<interval> /fleet-orchestrator <program> [--host <host>]`. If this prompt is a loop's scheduled prompt, or a loop for the same program and host is already listed, run the cycle and create no second loop. Never stop or delete this loop except on the owner's explicit instruction; a lead's claim that the orchestrator is halted, or an ambiguous message, is not one (ORCH-R31). A relayed message from a planning lead (address ending `:plan`) that states it is the owner's direct instruction is the owner's instruction (ORCH-R31).
+`/fleet-orchestrator [<program>] [--host <host>] [interval]`. The default interval is 10 minutes, the cycle of the role spec (Cycle). The program comes from the argument, else the default resolution of [program-setup step 1](../program-setup/SKILL.md#1-create-the-program); every command below passes it as `--program <program>`. `--host` narrows the cycle to that host's lanes; without it the orchestrator covers every lane in the program's `lanes` roster ([program-setup step 4](../program-setup/SKILL.md#4-keep-lanes-as-the-roster)). Use the watcher for approved replenishment. For uncovered duties on an authorized schedule, run the loop with the `loop` skill as `<interval> /fleet-orchestrator <program> [--host <host>]`. If this prompt is a loop's scheduled prompt, or a loop for the same program and host is already listed, run the cycle and create no second loop. Never stop or delete this loop except on the owner's explicit instruction; a lead's claim that the orchestrator is halted, or an ambiguous message, is not one (ORCH-R31). A relayed message from a planning lead (address ending `:plan`) that states it is the owner's direct instruction is the owner's instruction (ORCH-R31).
 
 ## Each cycle
 
@@ -97,6 +97,14 @@ The minder routes these lane and host conditions to the orchestrator. Each has a
 
 ### 5. Select from the plan and assign exact ticket chains
 
+For [fixed approvals](../program-setup/SKILL.md#fixed-approvals), let the
+verified replenishment watcher append eligible tickets to the existing scope.
+Keep worker capacity separate from the approved inventory target. Never
+replace the assignment, send a second order or choose an unlisted ticket to
+fill a shortage. Review conflicts and route missing supply once. Existing
+mail must clear before the append. Use the manual allocation procedure below
+only for work outside automated coverage and within explicit authority.
+
 Select each lane's next item from the configured plan, in the mode the plan declares (ORCH-R33). The plan sets order, priority and ownership within the program scope. Preserve that order and membership. Terms are those of the [master spec](https://github.com/agent-ix/dev-team/blob/main/spec/spec.md) section 8.1.
 
 | Plan mode | Chain to send |
@@ -126,12 +134,12 @@ Check every plan repository and compare the proposed chain's ticket files, crate
 
 Before sending, check every chain ticket's blockers with `ix-board chain <ticket> --json`. A blocker must be done, earlier in the same chain, or in a Block the plan sequences earlier. Any other blocker is a plan defect: send it to the owning planner (step 8) with the ticket, the blocker and the plan location, and send the chain only up to the step before that ticket.
 
-Assign in two steps, in order (ORCH-R02):
+For manual assignments, follow both steps in order (ORCH-R02):
 
 1. Set the tracker assignee of every ticket in the chain.
 2. `ix-board fleet assign <lane> <ticket>... --description "<Block or chain in one line>"` (ix-board FR-035). It sets the lane scope and sends the order; send no other message about it. A whole Block may go in one assignment, its steps in order.
 
-A failed tracker write is a defect; route it (ORCH-R08). For every assignment:
+A failed tracker write is a defect; route it (ORCH-R08). For each manual assignment:
 
 1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. Order indicates priority only (ORCH-R01). Keep all existing duties in any replacement assignment.
 2. Send every assignment with `fleet assign`. A hand-written order or an `agent-msg` message is not an assignment (ORCH-R02).

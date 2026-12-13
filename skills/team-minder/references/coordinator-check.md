@@ -77,7 +77,9 @@ budget let the turn end and stay observable.
 
 ## Scheduling
 
-One rule, cited by every coordinator skill:
+A verified recovery watcher owns routine lead checks. Create no model loop for
+work it covers. These scheduling rules apply to the separate coordinator guard
+and owner-configured fallback duties:
 
 - The Stop hook runs `ix-board coordinator check` (through `coordinator hook`)
   when a turn ends. It never runs `fleet tick`.

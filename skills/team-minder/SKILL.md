@@ -1,14 +1,14 @@
 ---
 name: team-minder
-description: Run a fleet minder with a five-minute action tick, 30-minute artifact-verified check-in and two-hour audit. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works, or answer what is the state of the fleet.
-role_spec_version: 19
+description: Investigate fleet exceptions, recovery gaps and failed tooling. Use to keep registered lanes progressing, route blockers and tool failures, and verify that the monitoring process works, or answer what is the state of the fleet.
+role_spec_version: 20
 ---
 
 # Team Minder
 
 The minder owns delivery: every configured lane does planned work and every host uses its safe capacity. Base every claim on evidence read in this pass, and never claim there is no work without a fresh inventory. Assign only from the program scope. When the scope has no work for a lane, tell the owner with that evidence; never fill a lane from the backlog.
 
-The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 19. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
+The orchestrator assigns, the code lead reviews and merges, the planner keeps the plan ready, and Alertmanager pages the owner. The minder observes, routes and verifies. Rules cite the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md), version 20. If an Agent IX command fails, read [setup](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
 ## Read the fleet's state (anyone)
 
@@ -35,13 +35,25 @@ Read the program key, scope, lanes, addresses, capacity targets, host policy and
 
 ### 1. Start
 
+Check [event coverage](../program-setup/SKILL.md#fixed-approvals) first.
+On a covered program, handle exceptions when evidence changes. Let the
+watcher recheck affected lanes, reconcile missed events and share reminder
+claims with Stop. Never create model timers for covered duties or ask leads to
+publish lifecycle updates. Use `ix-board lead recover --program <program>`
+to investigate missing coverage. Keep partial observations unknown.
+
+The schedule below applies to owner-configured fallback monitoring and
+independent duties outside watcher coverage. Preserve existing jobs unless
+the owner authorizes removal. A recovery watcher alone does not deliver
+fleet ladder actions, answer dialogs or perform host cleanup.
+
 | Loop name (`<target>` is the program, plus `:<host>` when given) | Schedule | Prompt |
 |---|---|---|
 | `team-minder:<target>:tick` | `2-59/5 * * * *` | Run /team-minder tick for <target>; read references/tick.md; do not create loops. |
 | `team-minder:<target>:checkin` | `8,38 * * * *` | Run /team-minder checkin for <target>; read references/checkin.md; do not create loops. |
 | `team-minder:<target>:audit` | `19 */2 * * *` | Run /team-minder audit for <target>; read references/audit.md; do not create loops. |
 
-Set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
+For a requested fallback schedule, set up these loops with the shared [loop procedure](references/loops.md): create missing ones with `CronCreate`, keep phases off :00 and :30, and record them after creating. Never delete a job (rule 13). With no scheduler, the one pass is a tick.
 
 Wakes follow the [scheduling rule](references/coordinator-check.md#scheduling): the Stop hook runs the coordinator check, and only the minder runs `fleet tick`. Scheduled cadence jobs never message agents; a failed job appears in tick as a `fix_source` action.
 
