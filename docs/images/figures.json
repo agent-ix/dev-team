@@ -52,6 +52,27 @@
   },
   "figures": [
     {
+      "id": "recovery",
+      "width": 540,
+      "height": 282,
+      "label": "The Stop hook and the minder check the same duty before asking a lead to continue.",
+      "items": [
+        {"k":"box","at":[8,6,208,56],"role":"code","title":"Stop hook","subs":["Turn ending"]},
+        {"k":"box","at":[324,6,208,56],"role":"model","title":"{team_minder}","subs":["Lane idle"]},
+        {"k":"line","points":[[112,62],[112,89],[196,89],[196,115]],"role":"code"},
+        {"k":"text","at":[155,80],"text":"session","role":"code","anchor":"middle","size":13},
+        {"k":"line","points":[[428,62],[428,89],[344,89],[344,115]],"role":"model"},
+        {"k":"text","at":[386,80],"text":"evidence","role":"model","anchor":"middle","size":13},
+        {"k":"box","at":[118,118,304,56],"role":"logic","title":"Check the assigned duty","subs":["Verify authority and prior claims"]},
+        {"k":"line","points":[[196,174],[196,202],[112,202],[112,222]],"role":"logic"},
+        {"k":"text","at":[154,194],"text":"eligible","role":"logic","anchor":"middle","size":13},
+        {"k":"line","points":[[344,174],[344,202],[428,202],[428,222]],"role":"logic"},
+        {"k":"text","at":[386,194],"text":"duplicate","role":"logic","anchor":"middle","size":13},
+        {"k":"box","at":[8,225,208,50],"role":"evidence","title":"Claim once","subs":["When enabled"]},
+        {"k":"box","at":[324,225,208,50],"role":"evidence","title":"Skip this duty","subs":["Check the next one"]}
+      ]
+    },
+    {
       "id": "delivery",
       "width": 676,
       "height": 247,

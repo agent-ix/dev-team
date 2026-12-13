@@ -77,9 +77,20 @@ Build waits come from `ix-build` queue state. Launch a scheduled check only thro
    obsolete, suppressed, duplicated, paused or unsupported, withhold the push.
    Record the reason and route stale assignments or uncertain evidence once.
    When the coordinator check and tick surface the same duty, act once.
-2. For eligible work on an idle delivery lane send
-   `agent-msg send <lane> "Take up <TICKET>: <text reference>."`
-3. Send it once. [Fleet-orchestrator step 6](../../fleet-orchestrator/SKILL.md#6-after-fleet-assign) governs what follows: a lane that does not take it up stays IDLE, and the tick's ladder (§6) escalates it.
+2. Check `ix-board lead recover --help` and `agent-msg work recover --help`
+   on the upgraded hosts. Compare the lane's open turn, relay backlog,
+   branch activity and continuation separately. A queued message can coexist
+   with work. A quiet branch alone cannot prove a stall.
+3. In a configured pilot, use `--recovery observe` on the existing tick.
+   To investigate a specific lane, run
+   `ix-board lead recover --program <program> --lane <lane>`.
+   Keep observations separate from interventions. Only use tick recovery
+   `wake` or `lead recover --enforce` under an explicit rollout decision.
+4. Use the shared claim for the selected duty (MIND-R36). Never follow a
+   queued, refused or duplicate result with another reminder or pane input.
+   If the route is unavailable, record the source gap and route it once.
+   Check for progress on the next tick. A relay acknowledgment records
+   transport. Verify uptake from the ticket, workers or PR.
 
 ## 5. Permission dialog
 
