@@ -41,7 +41,9 @@ Check that `ix-board lead recover --help` and `agent-msg work recover --help` ar
    agent-msg work --lead luna:QSL:luna-codex-1 snapshot
    ```
 
-   Match the session and update time to the work you saw. Check whether a review, build or decision can wake the lead.
+   Match the lead session and exact worker ID to the latest harness activity. A native child can have an empty pane and session in the relay report.
+
+   Check whether the child resumed after it finished. If two names could refer to one child, ask the lead to verify both keys. Leave uncertain records in place. A completed review may still need a verdict posted on the ticket.
 
 4. Find the next duty.
 
