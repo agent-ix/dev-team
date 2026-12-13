@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 12
+role_spec_version: 13
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 12. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 13. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -146,77 +146,35 @@ stale slot constant with a new constant. Audit local `coder-rules.md` against
 current repo instructions, toolchain/config and focused-check policy; remove
 stale notices and route corrections through its owner without disrupting builds.
 
-## Lane scope and dashboard work reports (LEAD-R32)
+## Scope and native worker evidence (LEAD-R32)
 
-Every code lead, Claude or Codex, keeps its lane scope and work reports
-current; no monitor assignment or request is needed. Run them in the lead's own
-pane. Check `ix-board scope show --help` and `agent-msg work --help` for the
-installed syntax; [program-setup](../program-setup/SKILL.md#scope) defines a
-scope.
+Read the assigned lane scope on start, resume or reassignment. Verify membership
+against the program. Leave scope intact as work advances. Route a conflicting
+order once to the orchestrator and continue unaffected work. Repair scope only
+with explicit authority under [program setup](../program-setup/SKILL.md#scope).
 
-| When | Report |
-|---|---|
-| Start, resume or assignment change | `ix-board scope show` and verify against the plan and program. Check worker reports for each ticket in flight. |
-| A subagent is dispatched or resumed | `agent` with `running` |
-| A subagent changes stage or finishes | `agent` with `waiting`, `done`, `failed` or `canceled` |
-| Before a handoff or stop, and every 30 minutes during work | Check `agent-msg work show` against current harness evidence. |
+Use the assigned ticket's linked worktree for coding and review. The harness
+records worker lifecycle. ix-board checks structured tool directories against
+the worktree and branch. Leave ambiguous activity unattributed. Never guess
+ownership from a name, prompt, tab or ticket order. Handle each returned
+result, including a later result on a resumed child.
 
-Use the same `<worker-id>` for every update and removal. Choose the native
-child thread ID in Codex or the agent ID in Claude. When Codex only exposes
-a unique full path, keep it exactly as returned, including `/root/`.
-Never shorten it or switch from the path to a thread ID mid-assignment.
-For a worker covering several tickets, use `<worker-id>:<ticket>` for
-each ticket from the start. Preserve existing keys if coverage expands.
-
-```bash
-ix-board scope show
-agent-msg work agent <worker-id> --name <name> --ticket TEAM-12 --role coder --status running
-agent-msg work show
-```
-
-- `fleet assign` sets scope. Leave it intact as work advances. Repair a
-  mismatch only under [program setup](../program-setup/SKILL.md#scope) with
-  explicit authority. If an order conflicts with a live assignment, route it
-  to the orchestrator once and continue unaffected work. Never edit program scope.
-- Report only actual workers. Never enter the lead, a ticket ID, a display
-  name or a wait reason as a stand-in. Keep unstaffed tickets in scope.
-  For a separate Herdr pane worker add `--worker <server:workspace:tab>`.
-  A native child can have a null pane and session in the relay report.
-- Repeat the exact key, name, ticket and current role on each update.
-  Report the result promptly. Keep the result until you handle its duty,
-  such as posting a review. Then use `agent-msg work remove <worker-id>`
-  with the original key, including any ticket suffix. A finished worker
-  leaves the ticket open until all its obligations are settled.
-- A restart starts a new report. Match each row to the verified parent
-  session, child and assignment before correcting it. Check the latest
-  lifecycle event after the report. A later resumption supersedes an
-  earlier completion. Handle any pending result before reusing the key
-  and report a resumed worker as `running` again.
-  If the match is ambiguous or missing, preserve the row and report
-  `UNKNOWN`. Never merge aliases by name or clear a worker because the
-  ticket closed, scope changed or the report aged.
-- Make sure something wakes you for the 30-minute check. Cap each blocking
-  wait on a subagent or gate below the time left. Where the harness wakes you
-  only when work finishes and there is no registered recovery path, keep one
-  `sleep 1500` running as a background command while work is in flight, and
-  make the check each time it ends.
-- Only the lead writes these reports. Give each call a 150-second time limit.
-  If a report fails, surface the error and continue. Verify the worker's
-  latest state before retrying. Never replay a superseded update.
+Do not register, update or remove worker rows. Skip status timers, dashboard
+messages and lifecycle commands. These observations belong to the tools.
 
 ### Before ending a turn (LEAD-R25)
 
-Honor an operator pause or halt immediately. Otherwise check the stored lane
-scope with `ix-board scope status --lane <lane> --json` against fresh program
-membership, tracker outcomes, active workers, builds, PRs and remaining duties.
-Recheck after a dependency, review, merge or assignment changes.
+Honor an operator pause or halt immediately. Otherwise continue authorized
+duties within capacity. The installed lead Stop hook evaluates the assignment.
+A recovery wake requests a fresh decision (LEAD-R31). Neither needs a written
+status line, manual preflight or a progress counter.
 
-On a host with `ix-board lead check --help` available, run
-`ix-board lead check --program <program> --lane <lane>` at a handoff or possible
-stop (LEAD-R31). Verify the returned `next`, `role`, `action` and `subject` against
-the current assignment, exact PR head and worker state. Preserve `gaps` for
-the minder. Older tools may report only new starts. Check existing duties
-independently whenever a source is missing.
+Investigate a gap or disputed recommendation with
+`ix-board lead check --program <program> --lane <lane>`. Check `next`,
+`role`, `action`, `subject`, `worker_reconciliation` and `gaps` against current
+ownership and the relevant revision. When the hook or watcher is absent,
+use the harness completion path and the original assignment to continue.
+Route missing evidence or wake coverage once to the minder.
 
 - `CHECK_REVIEW` means read the verdict and post it on the ticket if outstanding.
   A worker marked done cannot establish approval. Resolve findings, investigate
@@ -230,15 +188,9 @@ independently whenever a source is missing.
 
 - Act on any authorized next step within capacity, including fixes, dispatch,
   review, merge, closure and cleanup. Continue even when another ticket waits.
-- When yielding, give a local status line. Example:
-  `Assigned 2/4 delivered, 2 remaining · IN_FLIGHT · review on TEAM-13 · wake on reviewer completion`.
-  Count unique scoped tickets. Separate authorized cancellations from delivered
-  work. Identify missing evidence explicitly. Never advance scope to change the totals.
-- Use `IN_FLIGHT` with a real wake path, `BLOCKED` with the external owner and
-  release condition, `UNASSIGNED` when no allocation exists or `UNKNOWN` for
-  conflicting or unavailable evidence. Route a missing wake or allocation once.
-  Use the existing scheduled reconciliation as fallback. Do not assume an
-  automatic hook is installed. Avoid progress messages to the coordinator.
+- Yield with a verified wake path when work is in flight. For a genuine
+  external blocker, identify the owner and resumption condition. Use a
+  scheduled reconciliation where configured. Avoid progress messages.
 - Use `COMPLETE` only when outcomes and residual duties are settled. A scoped
   ticket shared across slices remains open until its accountable lead verifies
   every slice. A finished contributor reports its slice and remaining owner.

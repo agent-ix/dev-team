@@ -47,7 +47,7 @@ Coordinator is an accountability role. Bind operational duties explicitly at set
 | Work hierarchy, project status, blockers, ticket state | Linear, resolved by ix-board with freshness and coverage | Planner, assignment and progress |
 | PR revision, checks and merge | GitHub, plus the independent verdict recorded on the ticket | Lead and reviewers |
 | Session, pause and delivery | Verified harness and ix-relay records | Routing and recovery |
-| Worker execution | Session-bound harness events and work reports, with observation times | Activity and capacity |
+| Worker execution | Verified harness graph and structured tool directories | Activity and capacity |
 | Build admission and leases | ix-build | Capacity and wakeups |
 | Derived progress, actionable obligations, exceptions and decisions | One ix-board evaluation shared by hooks, fleet views and coordinator | All clients |
 | Process rules and examples | dev-team role specs and skills | Models and evaluation cases |
@@ -72,7 +72,7 @@ scope:
 3. Prefer explicit tickets for delivery lanes. Broad references define eligibility for specialist services. For a broad delivery scope, resolve and reserve eligible tickets before dispatch. Show membership additions and removals since the prior snapshot separately from completions.
 4. Keep one accountable lead per ticket. When the plan explicitly assigns independent slices of one ticket to multiple lanes, record each slice's owner, output, files, dependencies and acceptance evidence on that ticket. A slice has one implementation owner and uses the same ticket worktree. Reuse the ticket reference in cooperating scopes only where supported. Count the ticket once in program totals and close it only when all slices and residual duties are settled. Review and test requests never transfer implementation ownership. Check overlapping files and shared design decisions before parallel dispatch.
 5. All writers use the same validation and expected revision. The orchestrator owns changes by default. A delegated lead can extend its scope only within explicit authority. Transfer ownership atomically. On conflict, reload and re-evaluate. A rejected reservation never authorizes a manual dispatch.
-6. Persist the assignment and a pending notification together. Send a compact reference with program, lane, revision and delivery ID. Read back the authoritative assignment on receipt. Retry delivery by ID, never reassign because a receipt is missing. Superseded messages have no effect.
+6. A manual assignment persists scope and queues its order together. An approved append persists scope and signals recovery without sending a second order. A manual order carries ticket text within the relay message limit. Read back the authoritative assignment on receipt. Never reassign or send a second order because a receipt is missing. Superseded messages have no effect.
 7. Preserve closed tickets until an explicit scope revision. Record scope reductions, cancellations and transfers separately from delivered work. A reopened ticket restores obligations for its current owner or creates an ownership exception.
 
 For an active transfer, freeze new dispatch on the affected ticket and identify the existing worker, worktree, PR and pending reviews. Keep the original owner accountable until the worker reaches a safe handoff or the recipient can adopt that execution. Commit the change of owner and both scope revisions together. If the handoff fails, retain the original assignment and surface the conflict. Never start a second implementation to recover a transfer.
@@ -93,6 +93,17 @@ The planner checks the Linear project **status** at activation and on plan chang
 
 Evaluate already-owned work before querying fresh starts. An empty ready queue can coexist with reviews, fixes, merges and cleanup. Keep two compatible tickets available per delivery lane where the plan permits. Preserve dependency order, capacity, single-ticket exceptions and coherent Blocks. Never create filler work.
 
+## Fixed approvals
+
+A queue is a planner grant in the revisioned program document. It names an ordered list of ticket IDs, eligible general delivery lanes and an inventory target. Program scope limits the grant. A ready query cannot expand it. A project start has a separate grant.
+
+1. The verified planner approves a fixed list and eligible lanes. Only one grant can cover a given lane or ticket at a time. Default to two actionable tickets per lane. Choose one for serial work.
+2. The verified orchestrator enables replenishment. ix-board reads ownership across lanes and skips blocked, claimed, spent and out-of-scope tickets. A later independent ticket may pass a blocked predecessor.
+3. ix-relay checks the program and scope revisions, live binding, pauses, outstanding mail and competing ownership before reserving tickets and appending to scope. Keep the old order, description and retained ticket assignment times. Recheck the new scope before waking anyone.
+4. Each approved ID can be assigned once under that grant. Removing it from scope cannot replenish it again. Revocation stops future use and preserves work already assigned. Exhaustion calls for one planner decision. Approve a replacement list to admit new work.
+
+The planner may authorize a single project by Linear ID and update stamp. List prerequisite tickets explicitly. Once they complete, the planner's watcher verifies the current project and records a claim before requesting Started. Without prerequisites it can act immediately. A changed project requires fresh approval. Verify the result in Linear before releasing work. Inspect uncertain writes before reauthorization. Revocation cannot undo an in-flight mutation.
+
 ## State and stop decisions
 
 Use independent dimensions so a busy lane can still have spare capacity.
@@ -108,7 +119,7 @@ Use independent dimensions so a busy lane can still have spare capacity.
 
 Within one expansion snapshot, total equals delivered plus canceled plus open plus unresolved. Remaining equals open plus unresolved. Show cancellations explicitly. A required cancellation needs an authorized disposition. Report outstanding post-merge duties separately even after tracker closure. Count tickets and obligations separately. A ticket can have several obligations.
 
-Apply the following rules in order to a verified role and assignment. The hook consumes the decision directly. A model-written status line is optional display text.
+Apply the following rules in order to a verified role and assignment. The hook consumes the decision directly. A model-written status line is unnecessary.
 
 | Decision | Condition | Effect |
 |---|---|---|
@@ -127,15 +138,19 @@ For example, when one chat holds planner, orchestrator and minder duties, a low 
 
 ## Worker evidence
 
-One worker report links the lead's current session, an exact worker key and a ticket. The lead owns the report. A separate pane worker has a Herdr binding. A native child may have no pane or session field in the relay report.
+Claude and Codex supply the parent and child lifecycle. Read the verified graph even when there are no legacy records. With complete native evidence, count each active worker once, including parallel workers on the same ticket. A Started ticket prevents a duplicate start and consumes no worker slot by itself. A resumed child supersedes its previous execution state. A later result can create a new duty.
 
-Use the native child ID when available. A unique full path can identify a Codex child within the verified parent. Keep that path unchanged. A display name, ticket number or lead cannot stand in for a worker. A worker on several tickets needs a separate key for each ticket. Keep each original key through removal.
+Derive a ticket from the structured tool directory of a linked Git worktree whose directory and branch identify the same ticket. Keep ambiguous activity unattributed and preserve coverage gaps. Never parse prompts, infer identity from display names or select the first scoped ticket. Missing or partial evidence cannot authorize another start.
 
-Check the latest assignment on the same child. A completion after the report can resolve a stale running state. A subsequent resumption reopens the work. Leave conflicting, ambiguous or incomplete matches unknown. A finished review can still require the lead to post a verdict. Preserve each result until its duty is handled.
+A fresh complete graph can retire unmatched historical reports from the live view. The compatibility reader leaves the underlying records intact. Completion frees worker capacity but cannot settle a review, merge or cleanup duty. The lead handles results through the harness. No role writes telemetry, removes child rows, maintains progress counts or schedules a status poll for this purpose.
 
 ## Events and recovery
 
-Each event carries a source, stable ID, occurrence and observation times, program, subject, source version and applicable lane, session and assignment revision. Attach evidence references. Resolve current state before acting on delayed events.
+The relay publishes bounded change notices. Each stream ID identifies one observation. The versioned notice carries source, kind, subject, lane or program, capture and observation times, and a revision where available. Omit transcript content, commands and messages. Ordinary tool use creates no coordination notice. A worker tool return triggers inspection and cannot establish the outcome.
+
+The watcher anchors before reading state, groups affected lanes and checks current authority. A program change, reconnect or scheduled reconciliation can require a full pass. The default reconciliation interval is five minutes. External changes can become visible through refresh even without a notification.
+
+Resolve current evidence, including session and assignment revision, before acting on any notice.
 
 | Event | Re-evaluate | Possible effect |
 |---|---|---|
@@ -152,7 +167,7 @@ Subscribe before yielding and recheck the source version after subscribing. This
 
 Use one shared claim per lane, assignment revision, obligation and actionable transition across Stop, relay and minder. Recheck pause, ownership and session immediately before delivery. A queued message, delivery, acknowledgement and observed progress are distinct outcomes. A repeated event cannot consume a second recovery attempt.
 
-The pilot allows one claim per transition and a ten-second lane cooldown. The key covers program, lane, ordered tickets, scope write time, ticket, action and subject. A repeated worker report or a new session cannot renew it. When the first duty already has a claim, check remaining eligible duties. A failed claim read suppresses the attempt.
+The pilot allows one claim per transition and a ten-second lane cooldown. The key covers program, lane, assignment time for this ticket, ticket, action and subject. Delivery still checks the entire current scope. A duplicate observation or a new session cannot renew it. When the first duty already has a claim, check remaining eligible duties. A failed claim read suppresses the attempt.
 
 ## Pilot decision contract
 
@@ -166,7 +181,7 @@ The full state model above describes the roles. The lead guard evaluates a narro
 | Ordered assignment with a free slot | An eligible coding start can follow existing duties | File overlap, build admission and current capacity |
 | Relay and harness observations | Queue depth, delivery and turn boundaries | Progress on the ticket and disposition of the work |
 
-A check or reconciliation can populate the one-minute GitHub cache. The Stop hook reads it without a fleet or GitHub scan. The watcher reconciles the selected roster at startup, after work-event batches and at the fleet tick interval even without events. An explicit reconciliation can handle an external build, dependency or review change sooner. A missed transition remains observable until the source changes or a later check confirms progress.
+A check or reconciliation can populate the one-minute GitHub cache. The Stop hook reads it without a fleet or GitHub scan. The watcher reconciles the selected roster at startup and periodically. Lane events trigger a narrower check. An explicit reconciliation can handle an external build, dependency or review change sooner. A missed transition remains observable until the source changes or a later check confirms progress.
 
 ### Field replays
 
@@ -205,7 +220,7 @@ Use the December QSL incidents as replay cases. Ticket IDs identify historical e
 | QSL-4421 has independent extraction, preparation and test slices | Preserve the accountable lead. Reject overlap. Count one ticket and keep it open while any slice remains. |
 | Scope changes during implementation | Transfer preserves the worktree and PR. Old prompts cannot start a second worker. |
 | One chat holds three coordination roles | One allocation decision, one delivery and no self-directed polling. |
-| Ticket body exceeds 4,096 bytes | Compact reference delivers the full assignment by lookup. |
+| Manual order exceeds 4,096 bytes | Refuse the order and route the size defect. |
 | A dependency lands while six affected leads are asleep | Re-evaluate each. Wake only eligible owners once, respecting pauses. |
 | One coder waits and an independent ticket fits | Continue with that ticket. |
 | Review queue empty, implementation queue full | Reviewer stays available. No unauthorized coding dispatch. |
@@ -213,8 +228,12 @@ Use the December QSL incidents as replay cases. Ticket IDs identify historical e
 | Reopened tracker state arrives behind an older cache response | Preserve the newer state or mark uncertainty. Never silently close the ticket again. |
 | A replacement session inherits a lane and receives a stale wake | Preserve scope, reject the stale wake and recompute duties. |
 | A worker source disappears or the hook repeats without progress | Bound retries, route one exception and continue independent work. |
-| A worker reported under `/root/build` appears as `build` on completion | Keep distinct keys until the owner verifies the exact assignment. |
-| A child completes, resumes, then finishes another review | Check the latest lifecycle and any unposted verdict before removing the original key. |
+| A child has no report and a verified ticket worktree | Discover its activity without a model call. |
+| Nine tickets are Started and two workers are active on a three-slot lane with complete evidence | Show 2/3 occupied. Exclude all nine tickets from new starts. |
+| A child completes, resumes, then finishes another review | Check the latest lifecycle and preserve outstanding verdicts. |
+| A new ticket becomes ready after queue approval | Exclude it until the planner approves its ID. |
+| An approved append races a queued wake | Defer the append until acknowledgement. Preserve the original claim. |
+| Linear times out during activation | Inspect the claimed grant and actual status before any retry. |
 
 ## Consolidation and rollout
 

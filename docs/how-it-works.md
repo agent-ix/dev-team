@@ -19,6 +19,23 @@ The planner chooses the work in the program. The orchestrator allocates part of 
 
 A code lead dispatches workers within its lane. The lead remains responsible for closing the ticket, even when another agent reviews the change.
 
+## Approved queues
+
+A planner can approve an ordered list of tickets for one or more lanes. The list sets a limit on future assignments. New tickets need a new approval.
+
+Suppose the planner approves three tickets for an empty lane. The second needs a library change. The first and third can proceed independently.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/approval-dark.svg">
+  <img alt="A planner approves three tickets. The watcher assigns two and skips the blocked ticket." src="images/approval-light.svg">
+</picture>
+
+The orchestrator's watcher checks the list when work changes. It adds ready tickets to the lane until it reaches the inventory target. The default target is two actionable tickets. The lead still checks available resources before dispatch.
+
+Once the library changes, the second ticket can enter the lane when space opens. Each ticket can enter once per approval. Revoking the list preserves current assignments.
+
+Starting a project requires separate permission. The planner identifies one project in Linear and any tickets that must finish first. A later pause stays in effect.
+
 ## Assignments and activity
 
 A lane can have two assigned tickets, both already in progress. Their order gives priority. A review or build result determines what the lead can do now.
@@ -27,6 +44,14 @@ A lane can have two assigned tickets, both already in progress. Their order give
   <source media="(prefers-color-scheme: dark)" srcset="images/scope-dark.svg">
   <img alt="Two assigned tickets can have different next actions even when the ready queue is empty." src="images/scope-light.svg">
 </picture>
+
+## What wakes a lead
+
+Claude and Codex record which workers start, finish and resume. ix-board can match a worker to a ticket when its linked worktree and branch identify the same ticket. Unclear matches stay visible as gaps.
+
+The watcher checks the lane after a worker event or during scheduled recovery. The watcher verifies the current session, scope and any pause before asking an idle lead to continue. The Stop hook uses the same decision when a turn ends.
+
+An enabled watcher groups related changes and rechecks the program periodically. This catches events missed during a reconnect. The minder investigates persistent gaps.
 
 ## A common misreading
 

@@ -8,7 +8,7 @@ type: readme
 
 dev-team is a plugin that gives coding agents distinct roles in a software project.
 
-You can turn an idea into a plan, assign tickets to a lead and check which changes still need review.
+You can approve a short list of tickets and let the tools assign work as a lane opens up. A code lead handles implementation and review.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/delivery-dark.svg">
@@ -70,7 +70,9 @@ Read the [guides](docs/index.md) to inspect a program or browse the [skill refer
 
 ## Coordination tools
 
-The minder uses each lead's assignment to interpret the changes it sees.
+ix-relay records changes from Claude and Codex. ix-board checks the affected lane against its assignment, open reviews and current worker activity. The minder investigates gaps.
+
+A planner can [approve a fixed queue](docs/how-it-works.md#approved-queues) and authorize individual project starts. The [setup guide](skills/program-setup/SKILL.md#fixed-approvals) explains how to preview each action before enabling it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/evidence-dark.svg">

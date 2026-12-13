@@ -1,7 +1,7 @@
 ---
 name: program-setup
-description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, the 30-minute wakeup, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
-version: 0.4.0
+description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
+version: 0.5.0
 ---
 
 # Program setup
@@ -110,7 +110,7 @@ caller's. More than one match exits 3 and says to pass `--program`. So a
 session that belongs to two programs passes `--program` on every
 program-scoped command (`fleet status`, `fleet tick`, `coordinator check`,
 `coordinator hook`, `next`, `program show`). Each program keeps its own Stop
-hook entry (step 7) and its own 30-minute wakeup (step 8). List the programs a
+hook entry (step 7) and its own recovery coverage (step 8). List the programs a
 session belongs to with:
 
 ```bash
@@ -269,6 +269,52 @@ To withdraw, repeat the binding with only role and domain. Use
 `ix-board program lane unbind P host:workspace:tab` only when restoring
 ordinary delivery authority.
 
+### Fixed approvals
+
+Upgrade every reader before writing a grant. Older readers reject the new
+program fields. Check `ix-board program approve-queue --help` and
+`ix-board lead recover --help`. The verified planner chooses the exact IDs
+and eligible general delivery lanes. A project start is a separate one-time
+decision. Replace sample values with the authorized plan.
+
+```bash
+ix-board program approve-queue P parser --lane host:workspace:tab P-41 P-42
+ix-board program approve-start P PROJECT_UUID --after P-40
+ix-board program show P --json
+ix-board lead recover --program P
+```
+
+Each ticket can be assigned once under the grant. Repeat `--lane` for each
+eligible lane. The default target is two actionable tickets per lane. Use
+`--target-inventory 1` for serial work. New tickets need another approval.
+Repeat `--after` for prerequisites. Omitting it authorizes immediate
+activation when enabled. Check `automation.queues` and `automation.starts`
+in the preview for unavailable items and suppressed actions.
+
+Run one watcher per distinct verified role session. Start in observation
+mode. Enable each effect only within the authorized rollout. The
+orchestrator runs replenishment on the host with its drain ledger. The
+planner runs activation. A combined role may combine the flags.
+
+```bash
+ix-board lead recover --program P --watch
+ix-board lead recover --program P --watch --replenish
+ix-board lead recover --program P --watch --activate-projects
+```
+
+These are alternative invocations. Only `--enforce` on recovery enables
+verified wakes. Assignment alone publishes a scope change. Stop the
+corresponding watcher or restart it without its effect flag to disable it.
+
+```bash
+ix-board program revoke-queue P parser
+ix-board program revoke-start P PROJECT_UUID
+```
+
+Revocation preserves assignments and cannot undo an in-flight start.
+Inspect a claimed grant in Linear before reauthorization. For rollback,
+disable effects and revoke grants before downgrading readers.
+
 ## 7. Add the Stop hook
 
 On a delivery lane, keep the lead hook separate from the coordinator hook.
@@ -310,6 +356,8 @@ The output contains the command once, with timeout 35.
 
 ## 8. Keep one 30-minute wakeup
 
+This fallback applies only to separately authorized coordinator checks.
+Do not add a model wakeup for routine lead recovery under a verified watcher.
 Follow the [scheduling rule](../team-minder/references/coordinator-check.md#scheduling):
 the Stop hook runs `coordinator check`, and one 30-minute wakeup per program
 starts the next check. List scheduled jobs (`CronList` in Claude Code). Keep an

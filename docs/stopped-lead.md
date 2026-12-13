@@ -13,7 +13,7 @@ Check that `ix-board lead recover --help` and `agent-msg work recover --help` ar
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/recovery-dark.svg">
-  <img src="images/recovery-light.svg" alt="The Stop hook and the minder check the same duty before asking a lead to continue.">
+  <img src="images/recovery-light.svg" alt="The Stop hook and the watcher check the same duty before asking a lead to continue.">
 </picture>
 
 ## Check the lane
@@ -35,31 +35,23 @@ Check that `ix-board lead recover --help` and `agent-msg work recover --help` ar
 
    Verify that the ticket belongs to the program and lane. Check the ticket's blockers and open pull requests.
 
-3. Check the worker report.
-
-   ```sh
-   agent-msg work --lead luna:QSL:luna-codex-1 snapshot
-   ```
-
-   Match the lead session and exact worker ID to the latest harness activity. A native child can have an empty pane and session in the relay report.
-
-   Check whether the child resumed after it finished. If two names could refer to one child, ask the lead to verify both keys. Leave uncertain records in place. A completed review may still need a verdict posted on the ticket.
-
-4. Find the next duty.
+3. Check worker activity and the next duty.
 
    ```sh
    ix-board lead check --program QSL --lane luna:QSL:luna-codex-1
    ```
 
+   Read `worker_reconciliation` for each observed worker. Check the parent session and worktree when the ticket is unknown. A worker can resume after finishing. A returned review may still need a verdict on the ticket.
+
    Read `action`, `next` and `subject`. For `CHECK_REVIEW`, verify whether the reviewer posted the verdict on the ticket. For `CHECK_BUILD`, inspect the failure on the named revision. Give the minder any missing or stale evidence from `gaps`.
 
-5. Preview recovery without sending a reminder.
+4. Preview recovery without sending a reminder.
 
    ```sh
    ix-board lead recover --program QSL --lane luna:QSL:luna-codex-1
    ```
 
-   Record the result. A duplicate means the same duty already received a claim. Let the minder verify progress on the next scheduled check. Never send a second prompt to compensate for delayed delivery.
+   A duplicate means the same duty already received a claim. Check the next recorded change for progress. Never send a second prompt to compensate for delayed delivery.
 
 ## Result
 

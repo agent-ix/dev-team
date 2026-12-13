@@ -55,10 +55,10 @@
       "id": "recovery",
       "width": 540,
       "height": 282,
-      "label": "The Stop hook and the minder check the same duty before asking a lead to continue.",
+      "label": "The Stop hook and the watcher check the same duty before asking a lead to continue.",
       "items": [
         {"k":"box","at":[8,6,208,56],"role":"code","title":"Stop hook","subs":["Turn ending"]},
-        {"k":"box","at":[324,6,208,56],"role":"model","title":"{team_minder}","subs":["Lane idle"]},
+        {"k":"box","at":[324,6,208,56],"role":"code","title":"Recovery watcher","subs":["Lane event"]},
         {"k":"line","points":[[112,62],[112,89],[196,89],[196,115]],"role":"code"},
         {"k":"text","at":[155,80],"text":"session","role":"code","anchor":"middle","size":13},
         {"k":"line","points":[[428,62],[428,89],[344,89],[344,115]],"role":"model"},
@@ -102,6 +102,24 @@
       ]
     },
     {
+      "id": "approval",
+      "width": 520,
+      "height": 280,
+      "label": "A planner approves three tickets. The watcher assigns two and skips the blocked ticket.",
+      "items": [
+        {"k":"box","at":[139,5,242,55],"role":"model","title":"{team_planner}","subs":["Approves A, B and C"]},
+        {"k":"line","points":[[260,60],[260,106]],"role":"model"},
+        {"k":"text","at":[308,87],"text":"fixed list","role":"model","anchor":"middle","size":13},
+        {"k":"box","at":[105,109,310,55],"role":"logic","title":"Recovery watcher","subs":["Two open slots in the queue"]},
+        {"k":"line","points":[[180,164],[180,194],[126,194],[126,219]],"role":"logic"},
+        {"k":"line","points":[[340,164],[340,194],[394,194],[394,219]],"role":"logic"},
+        {"k":"text","at":[99,185],"text":"A and C ready","role":"logic","anchor":"middle","size":13},
+        {"k":"text","at":[420,185],"text":"B blocked","role":"logic","anchor":"middle","size":13},
+        {"k":"box","at":[6,222,240,52],"role":"evidence","title":"Lane scope","subs":["Append A and C"]},
+        {"k":"box","at":[274,222,240,52],"role":"evidence","title":"Approved queue","subs":["Keep B for later"]}
+      ]
+    },
+    {
       "id": "scope",
       "width": 616,
       "height": 270,
@@ -130,7 +148,7 @@
       "items": [
         {"k":"box","at":[8,5,165,58],"role":"model","title":"Linear","subs":["Ticket state"]},
         {"k":"box","at":[8,104,165,58],"role":"code","title":"GitHub","subs":["Changes and review"]},
-        {"k":"box","at":[8,203,165,58],"role":"evidence","title":"ix-relay","subs":["Scope and workers"]},
+        {"k":"box","at":[8,203,165,58],"role":"evidence","title":"ix-relay","subs":["Scope and activity"]},
         {"k":"box","at":[279,104,150,58],"role":"logic","title":"Evidence","subs":["Ticket and lane"]},
         {"k":"line","points":[[173,34],[353,34],[353,101]],"role":"model"},
         {"k":"text","at":[248,25],"text":"progress","role":"model","anchor":"middle","size":13},
