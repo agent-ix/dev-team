@@ -32,7 +32,7 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 Follow the shared [loop procedure](../team-minder/references/loops.md) for one loop per team, with these choices:
 
-- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@13#loop-alive` check scores `n/a`.
+- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@14#loop-alive` check scores `n/a`.
 - Create it with the `loop` skill as `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
 - With no loop support, give the user `/loop 3h /team-retro <team>` and run one tick now.
 
@@ -50,7 +50,7 @@ measurements unavailable. Do not substitute hand-computed metrics.
 
 For the QSL program, `/team-retro` is part of the program and runs in an
 independent session. It grades the minder's two-hour assignment and efficiency
-audit with `rubric-minder@13#assignment-efficiency-audit`; the minder does not
+audit with `rubric-minder@14#assignment-efficiency-audit`; the minder does not
 grade its own audit.
 
 1. Read the last retro in `$TEAM_RETRO_HOME/<team>/retros/` and `actions.jsonl`. Re-check every open action first; close it with evidence or carry it forward.
@@ -73,7 +73,7 @@ its condition from raw snapshots. When no flag is raised, send nothing.
 
 ### Full retro
 
-1. Score every rubric: `rubric-planner.md`, `rubric-code-lead.md`, `rubric-coder.md`, `rubric-reviewer.md` and `rubric-minder.md` in `spec/rubrics/` of this plugin installation (the root two directories above this skill), which ships with the same release as this skill. A skills-only install has no `spec/`: read the same files and role specs from the repository at the ref the skills were installed from. Never grade a rubric from a different ref than the skills. Cite each score as `<rubric>@<version>#<check>` with the `version` in that file's frontmatter, for example `rubric-code-lead@10#delivery`; the matching role spec in `spec/roles/` of the same source names the rule each check grades, so a finding names the rule ID. If a rubric cannot be read, its checks score `n/a` with reason `rubric unavailable`. Each score is 0, 1 or 2 with one cited piece of evidence, or `n/a` when the evidence was not read; `n/a` stays out of the 0 to 2 scale and is listed under Data quality. Do not average scores into one number.
+1. Score every rubric: `rubric-planner.md`, `rubric-code-lead.md`, `rubric-coder.md`, `rubric-reviewer.md` and `rubric-minder.md` in `spec/rubrics/` of this plugin installation (the root two directories above this skill), which ships with the same release as this skill. A skills-only install has no `spec/`: read the same files and role specs from the repository at the ref the skills were installed from. Never grade a rubric from a different ref than the skills. Cite each score as `<rubric>@<version>#<check>` with the `version` in that file's frontmatter, for example `rubric-code-lead@11#delivery`; the matching role spec in `spec/roles/` of the same source names the rule each check grades, so a finding names the rule ID. If a rubric cannot be read, its checks score `n/a` with reason `rubric unavailable`. Each score is 0, 1 or 2 with one cited piece of evidence, or `n/a` when the evidence was not read; `n/a` stays out of the 0 to 2 scale and is listed under Data quality. Do not average scores into one number.
 2. Interpret emitted repeating-loop findings, including tag/repin, state bounce
    and order flips. Preserve matching event IDs, ordering, scope and missing
    attribution. Cite a qualitative concern separately when no supported
@@ -92,7 +92,7 @@ assigning by test row caused seven A2 PRs and overlapping work, and proposes a
 cause map before H2. The records through 17:25Z contain later check-ins but no
 later two-hour audit; they do not show all seven assignment-efficiency areas
 being evaluated or each finding having a named owner. Score
-`rubric-minder@13#assignment-efficiency-audit = 1`: the slicing problem and a
+`rubric-minder@14#assignment-efficiency-audit = 1`: the slicing problem and a
 corrective step are evidenced, but the audit coverage and ownership are
 incomplete.
 

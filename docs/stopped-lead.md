@@ -9,13 +9,22 @@ To decide whether a stopped lead needs work, check its assignment and the activi
 
 Use the program key and lane address from [the roster](read-a-program.md#step-2-read-the-roster). Replace `QSL` and `luna:QSL:luna-codex-1` with those values.
 
+Check that `ix-board lead recover --help` and `agent-msg work recover --help` are available. If either command is missing, ask the minder to verify the rollout before using automatic recovery.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/recovery-dark.svg">
+  <img src="images/recovery-light.svg" alt="The Stop hook and the minder check the same duty before asking a lead to continue.">
+</picture>
+
+## Check the lane
+
 1. Open a terminal on the configured host. Run the checks from any directory.
 
    ```sh
    ix-board fleet status --program QSL --json
    ```
 
-   Match the lane address. Respect pauses. If the report lacks evidence for this lane, give the source error to the minder.
+   Match the lane address. Respect pauses. Compare the open turn, relay queue and branch activity separately. Queued input can arrive while the lead works. A quiet branch alone cannot prove the lead stopped.
 
 2. Compare the two assignments in the same terminal.
 
@@ -34,7 +43,21 @@ Use the program key and lane address from [the roster](read-a-program.md#step-2-
 
    Match the session and update time to the work you saw. Check whether a review, build or decision can wake the lead.
 
-4. Give the minder the ticket and evidence if work can continue. Ask the orchestrator for another assignment when all duties have ended.
+4. Find the next duty.
+
+   ```sh
+   ix-board lead check --program QSL --lane luna:QSL:luna-codex-1
+   ```
+
+   Read `action`, `next` and `subject`. For `CHECK_REVIEW`, verify whether the reviewer posted the verdict on the ticket. For `CHECK_BUILD`, inspect the failure on the named revision. Give the minder any missing or stale evidence from `gaps`.
+
+5. Preview recovery without sending a reminder.
+
+   ```sh
+   ix-board lead recover --program QSL --lane luna:QSL:luna-codex-1
+   ```
+
+   Record the result. A duplicate means the same duty already received a claim. Let the minder verify progress on the next scheduled check. Never send a second prompt to compensate for delayed delivery.
 
 ## Result
 

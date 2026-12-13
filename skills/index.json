@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "code-lead",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "files": [
         "SKILL.md",
         "references/briefs.md",
@@ -86,7 +86,7 @@
     },
     {
       "name": "program-setup",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "files": [
         "SKILL.md"
       ]
@@ -121,7 +121,7 @@
     },
     {
       "name": "team-minder",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "files": [
         "SKILL.md",
         "references/tick.md",
@@ -145,7 +145,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "files": [
         "SKILL.md",
         "references/measures.md",

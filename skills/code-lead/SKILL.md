@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 10
+role_spec_version: 11
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 10. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 11. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -171,11 +171,10 @@ agent-msg work remove <subagent-id>
   mismatch only under [program setup](../program-setup/SKILL.md#scope) with
   explicit authority. If an order conflicts with a live assignment, route it
   to the orchestrator once and continue unaffected work. Never edit program scope.
-- The Work tab lists a lead's tickets from `agent` entries only, so each ticket
-  in flight keeps at least one, with its latest status, until the ticket
-  closes, even with no subagent running (use the last subagent's ID; if the
-  ticket has had none, use the ticket ID with `--role lead --status waiting`,
-  and `remove` that entry once a subagent has one for the ticket). A subagent
+- Report real workers only. A ticket without an active worker remains in scope.
+  Never invent a waiting worker to keep a ticket visible. Use the worker's
+  actual stage, such as `reviewer`, `coder` or `build`, and report a returned
+  result promptly. Preserve the result until its duty has been handled. A worker
   covering several tickets gets one entry per ticket, with ID
   `<subagent-id>:<ticket>`.
 - `agent` replaces that subagent's entry, so repeat the ticket, name and role. `<subagent-id>` is the Claude agent ID
@@ -189,7 +188,7 @@ agent-msg work remove <subagent-id>
   Retire stale entries. Do not report a worker as running based on an old report.
 - Make sure something wakes you for the 30-minute check. Cap each blocking
   wait on a subagent or gate below the time left. Where the harness wakes you
-  only when work finishes (a Claude Code background subagent), keep one
+  only when work finishes and there is no registered recovery path, keep one
   `sleep 1500` running as a background command while work is in flight, and
   make the check each time it ends.
 - Only the lead writes these reports. Give each call a 150-second time limit.
@@ -202,6 +201,23 @@ Honor an operator pause or halt immediately. Otherwise check the stored lane
 scope with `ix-board scope status --lane <lane> --json` against fresh program
 membership, tracker outcomes, active workers, builds, PRs and remaining duties.
 Recheck after a dependency, review, merge or assignment changes.
+
+On a host with `ix-board lead check --help` available, run
+`ix-board lead check --program <program> --lane <lane>` at a handoff or possible
+stop (LEAD-R31). Verify the returned `next`, `role`, `action` and `subject` against
+the current assignment, exact PR head and worker state. Preserve `gaps` for
+the minder. Older tools may report only new starts. Check existing duties
+independently whenever a source is missing.
+
+- `CHECK_REVIEW` means read the verdict and post it on the ticket if outstanding.
+  A worker marked done cannot establish approval. Resolve findings, investigate
+  failures and check merge prerequisites before taking the corresponding action.
+- A full lane can still handle a review. Finish a dropped batch item, verify
+  cleanup after merge and take the next eligible assigned row before yielding.
+  READY alone is never a stopping condition.
+- A recovery message asks you to check again. Respect pauses, withdrawals,
+  replacement sessions and changed ownership. Never repeat a completed step or
+  broaden a service request. A queued message alone establishes no progress.
 
 - Act on any authorized next step within capacity, including fixes, dispatch,
   review, merge, closure and cleanup. Continue even when another ticket waits.

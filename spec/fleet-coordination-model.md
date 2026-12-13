@@ -2,7 +2,7 @@
 
 Role contract and implementation target • 12 December 2026 • Claude and Codex
 
-The role decisions below apply today. Automated revision checks, atomic transfers, compact delivery, the code-lead Stop guard and event wakeups are rollout targets. Check installed capabilities before relying on them. [Program setup](../skills/program-setup/SKILL.md#scope) and [assignment](../skills/fleet-orchestrator/SKILL.md#5-select-from-the-plan-and-assign-exact-ticket-chains) describe the operational paths during rollout.
+Check installed capabilities before relying on automatic recovery. [Program setup](../skills/program-setup/SKILL.md#configure-a-request-only-lane) describes role bindings. [Investigate a stopped lead](../docs/stopped-lead.md) covers the evidence and observation steps.
 
 The coordinator should be able to answer three questions from one view. What did we agree to deliver? Which obligations can advance now? Which decisions actually need me?
 
@@ -144,7 +144,34 @@ Subscribe before yielding and recheck the source version after subscribing. This
 
 Use one shared claim per lane, assignment revision, obligation and actionable transition across Stop, relay and minder. Recheck pause, ownership and session immediately before delivery. A queued message, delivery, acknowledgement and observed progress are distinct outcomes. A repeated event cannot consume a second recovery attempt.
 
-Suggested pilot budget is two nudges without progress on the same obligation, followed by one persistent exception. Reset on a meaningful transition such as a worker starting the assigned job, a new review verdict or a merge. A repeated status update does not reset it. Honor harness recursion limits. Keep full fleet scans out of Stop hooks. Use bounded local reads and the existing periodic reconciliation for missed events.
+The pilot allows one claim per transition and a ten-second lane cooldown. The key covers program, lane, ordered tickets, scope write time, ticket, action and subject. A repeated worker report or a new session cannot renew it. When the first duty already has a claim, check remaining eligible duties. A failed claim read suppresses the attempt.
+
+## Pilot decision contract
+
+The full state model above describes the roles. The lead guard evaluates a narrower set of observable duties. It accepts a registered lane with explicit ticket references. It checks assignment membership, session, active workers, project status and dependencies. It reports gaps independently from a next action. A lane with a bound role and repository requires a request for the same ticket and assignment revision. A review request also requires an exact linked PR.
+
+| Source | What it establishes | What still needs verification |
+|---|---|---|
+| Current reviewer or coder returns work | A result on a started ticket warrants inspection | Whether the result is posted and the verdict covers this head |
+| Linked GitHub PR with a fresh head | Changes requested, failed checks, potential merge or cleanup | Independent review, targeted checks, owner and acceptance |
+| Explicit service or slice request | A particular output belongs to this lane | The request still stands and the queue or PR can advance |
+| Ordered assignment with a free slot | An eligible coding start can follow existing duties | File overlap, build admission and current capacity |
+| Relay and harness observations | Queue depth, delivery and turn boundaries | Progress on the ticket and disposition of the work |
+
+A check or reconciliation can populate the one-minute GitHub cache. The Stop hook reads it without a fleet or GitHub scan. The watcher reconciles the selected roster at startup, after work-event batches and at the fleet tick interval even without events. An explicit reconciliation can handle an external build, dependency or review change sooner. A missed transition remains observable until the source changes or a later check confirms progress.
+
+### Field replays
+
+Use the reported incidents as test inputs. Preserve the original ownership boundaries.
+
+| Incident | Expected decision |
+|---|---|
+| QSL-4419 has an unposted result on #5697 and returned work on #5655 | Check the requested PR only. A worker completion cannot authorize a merge. |
+| QSL-4462 has findings and QSL-4428 has a failing check | Prefer the unresolved duty within the assignment. Verify the head before acting. |
+| QSL-4534 dropped from a batch, QSL-4421 preparation remains, or QSL-4540 has a ready integration batch | Check the outstanding assigned slice or service request. Preserve the original ticket scope. |
+| A lane reports READY while a later row is eligible | Select the next authorized row after unfinished work. |
+| Queued input during an active turn or QSL-4469 with a quiet branch | Keep activity and progress separate. Never infer idleness from either signal alone. |
+| A withdrawal, pause or replacement arrives before wake delivery | Recheck the binding and suppress stale effects. |
 
 ## Worked example
 

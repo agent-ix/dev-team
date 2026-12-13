@@ -250,9 +250,36 @@ ix-board coordinator check --program P --json
 `agent-msg whoami` prints the same address as `coordinator` in `ix-board program show P`.
 The check returns a `result` field. A configuration error names the key to fix.
 
+### Configure a request-only lane
+
+Upgrade all readers of a program before writing a binding. Older readers reject
+the additional roster field. Verify `ix-board program lane bind --help` and
+`ix-board lead recover --help`. A binding limits recovery to one repository and
+role. Use a registered repository, a ticket already assigned to the lane and the
+exact `scope_set_at_ms` returned by `ix-board lead check --program P --lane host:workspace:tab`.
+
+```bash
+ix-board program lane bind P host:workspace:tab --role reviewer --domain owner/repo --ticket P-40 --request review-21 --scope-set-at-ms 1797122012965 --pr 21
+ix-board program show P --json
+```
+
+Use a stable request ID for one output. Use `integrator` for a batch,
+`specialist` for a requested service or `code-lead` for an assigned slice.
+To withdraw, repeat the binding with only role and domain. Use
+`ix-board program lane unbind P host:workspace:tab` only when restoring
+ordinary delivery authority.
+
 ## 7. Add the Stop hook
 
-Merge this entry into the `Stop` list of the coordinator project's
+On a delivery lane, keep the lead hook separate from the coordinator hook.
+Start in observation mode with
+`ix-board lead stop --program P --lane host:workspace:tab` as a main Stop
+handler. Allow more than four seconds. Preserve other hooks and running sessions.
+Check `agent-msg work recover --help` on both hosts. Upgrade receiving inbox readers and hooks first, then the watcher that advertises `recovery-v1`. Keep wakes disabled until all three are ready. Verify scoped observations
+and a recovery path before enabling any enforcement. The program's coordinator
+enforcement flag does not enable the lead guard.
+
+On the coordinator, merge this entry into the `Stop` list of the coordinator project's
 `.claude/settings.local.json`. Keep the hooks already there.
 
 ```json
