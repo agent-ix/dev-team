@@ -27,7 +27,7 @@ the harness you're actually running in.
 ## Codex
 
 - Work-class agents: `coder`, `coder-hard` and `reviewer` are defined in
-  `codex-agents/` ([setup](../../../setup.md#install-the-codex-role-agents)).
+  `codex-agents/` ([setup](../../../setup.md#install-the-role-agents)).
   A Codex session spawns a custom agent only when a parent session names it;
   `codex exec` has no flag to select one. A leader running as a Codex session
   may ask for the agent by name. Wherever a named agent cannot be used, which

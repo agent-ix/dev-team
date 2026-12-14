@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLES = ["reviewer", "coder", "coder-hard"]
+ROLE_SKILL = {"reviewer": "reviewer", "coder": "coder", "coder-hard": "coder"}
+ROLES = list(ROLE_SKILL)
 
 
 def claude_skills(role):
@@ -40,6 +41,7 @@ class RoleAgents(unittest.TestCase):
             self.assertEqual(codex["name"], role)
             self.assertEqual(len(skills), 1, role)
             self.assertIn(skills[0], known, role)
+            self.assertEqual(skills[0], ROLE_SKILL[role], role)
             self.assertIn(
                 f"dev-team {skills[0]} skill", codex["developer_instructions"], role
             )
