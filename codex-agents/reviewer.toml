@@ -1,0 +1,5 @@
+name = "reviewer"
+description = "Independent PR reviewer. Dispatch one per PR with the PR number and ticket."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+developer_instructions = "Load the dev-team reviewer skill and follow it; the dispatch message carries the PR, ticket and scratchpad path, and you never edit the repository."

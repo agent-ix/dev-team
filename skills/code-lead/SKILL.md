@@ -334,8 +334,10 @@ universal destination from another team's instructions.
 2. **Brief** the coder from [briefs.md](references/briefs.md), cheap checks
    first. Name the files other live lanes own.
 3. **Dispatch** through your harness's subagent path, in the background
-   ([harness.md](references/harness.md)). Models come from the org: Claude
-   Code example, `sonnet` for coders, `opus` for reviewers. Move the ticket to
+   ([harness.md](references/harness.md)), naming the agent for the work class:
+   `coder` for routine coding, `coder-hard` for work you class as hard,
+   `reviewer` for review. The agent files fix model, effort and tool limits;
+   the dispatch message carries the ticket facts. Move the ticket to
    the in-progress state. Subagent questions go in their report; they keep
    working on what does not depend on the answer.
 4. **Freeze:** the coder opens the PR. Nothing changes on the branch until

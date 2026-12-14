@@ -5,9 +5,11 @@ the harness you're actually running in.
 
 ## Claude Code
 
-- Dispatch a subagent: the `Agent` tool. Pick a `subagent_type` for the role
-  (coder, reviewer): `general-purpose` unless the org defines
-  role agents. A `fork` inherits your full context instead of starting fresh.
+- Dispatch a subagent: the `Agent` tool. Pick the `subagent_type` by work
+  class: `dev-team:coder` (routine coding), `dev-team:coder-hard` (hard
+  coding), `dev-team:reviewer` (review). The plugin ships them in `agents/`;
+  each preloads its role skill. A `fork` inherits your full context instead of
+  starting fresh.
 - Run in background: subagents launched with the `Agent` tool already run in
   the background; you're notified when one finishes. No extra flag needed.
 - Resume the same subagent: `SendMessage` to its agent ID or name. This is how
@@ -24,6 +26,14 @@ the harness you're actually running in.
 
 ## Codex
 
+- Work-class agents: `coder`, `coder-hard` and `reviewer` are defined in
+  `codex-agents/` ([setup](../../../setup.md#install-the-codex-role-agents)).
+  A Codex session spawns a custom agent only when a parent session names it;
+  `codex exec` has no flag to select one. A leader running as a Codex session
+  may ask for the agent by name. Wherever a named agent cannot be used, which
+  includes every detached `codex exec` below, dispatch by skill plus brief: the
+  brief names the role skill (`/coder` or `/reviewer`) and carries the ticket
+  facts, and the model and effort come from the org's Codex config.
 - Dispatch a subagent: run it detached, capturing both a session id and a
   report file:
   `codex exec -C <worktree> -s workspace-write --json -o <worktree>/.report.md "<brief>" > <log>.jsonl &`
