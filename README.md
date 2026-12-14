@@ -63,7 +63,7 @@ Choose the role that owns the next decision.
 
 - **Plan a project.** Ask [team-planner](skills/team-planner/SKILL.md) to define deliverables, dependencies and acceptance criteria.
 - **Deliver a change.** Give [code-lead](skills/code-lead/SKILL.md) a bounded assignment. The lead dispatches a coder and an independent reviewer.
-- **Find stalled work.** Ask [team-minder](skills/team-minder/SKILL.md) to check the evidence for a particular program.
+- **Keep a program moving.** Run [coordinator](skills/coordinator/SKILL.md) for a program to assign its planned work and act on stalled lanes.
 - **Report progress.** Ask [status-report](skills/status-report/SKILL.md) what remains and who owns the next step.
 
 Read the [guides](docs/index.md) to inspect a program or browse the [skill reference](docs/skills.md). The [coordination model](spec/fleet-coordination-model.md) defines roles, scope, events and stop decisions.

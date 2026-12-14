@@ -76,15 +76,12 @@ outcomes go in the comment itself. See
 
 | Code | Do not |
 |---|---|
-| N1 | Report progress: commit, push, build, test run, gate, review step, merge. |
+| N1 | Report progress: a method started, a check run, a comment posted. Report once, when the pass is complete. |
 | N2 | Report a result the ticket or PR already shows: verdict, finding, red test, done. |
 | N3 | Ack, thank, say "noted" or "still working". |
 | N4 | Forward another agent's message, finding or verdict. |
-| N5 | Give new work in reply to a message. Assign in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work. |
+| N5 | Give new work in reply to a message. Work is assigned in the tracker by your code lead. |
 | N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
-| N7 | Poll status. Read git, gh, Linear and `ix-board fleet status`. |
-| N8 | Broadcast, or send an FYI outside the recipient's scope. |
-| N9 | Repeat, re-nudge, send a second message to one recipient in a work cycle, or give steps, commands or fix hints. |
 
 An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most one per sender per hour.
 
@@ -220,11 +217,9 @@ Do not invoke the deprecated `implementation-gap-analysis` skill.
 
 ### Requirement links, related code, and dependency moves
 
-For Agent IX repositories, apply the exact requirements in the session's
-`AGENTS.md` instructions under **Requirement tags and changing untagged code**
-and **Dependency version moves** (on Codex, `~/.codex/AGENTS.md`). Use those
-sections as the shared authority; do not copy or paraphrase their procedure in
-this skill.
+For Agent IX repositories, the [`change-evidence`](../change-evidence/SKILL.md)
+skill holds both rules. It is the shared authority; do not copy or paraphrase
+its procedure here.
 
 When requirement specs and a trace library apply, check the changed functions'
 criterion links, new tests' trace tags, related code examined, and the PR's list
@@ -305,7 +300,7 @@ method's own contract:
   what the posted comment's `scope:` block records (step 5); they should agree.
   A unit listed as `examined` with no finding is a recorded clean unit.
 - **The findings table holds defects only.** No praise rows, no "confirmed"
-  or "verified OK" rows, no observations dressed as low findings. What went
+  or "verified OK" rows, no observations dressed as findings. What went
   right goes in `## Verdict` prose and in `scope` (as `examined`).
 - **Clean review: one placeholder row in the SR file, none in the comment.**
   The `## Findings` table schema requires at least one row (quire CR-010), so
@@ -345,7 +340,8 @@ a fenced code block, never YAML frontmatter.
    for a clean method. Substitute the actual SR and PR numbers. A clean
    method alone cannot approve the PR. Leave design notes without a PR
    outside this convention.
-3. A short human-readable table for findings, when present.
+3. A short human-readable table for findings, when present, then the optional
+   `Notes:` line (see the severity rubric).
 4. The full machine-readable data, as a fenced `yaml` block, wrapped in a
    `+++ [reviewer data] ... +++` collapsible section so the comment stays
    readable — confirmed above to survive read-back unchanged, so there's no
@@ -394,7 +390,7 @@ scope:
   - {id: FR-042, path: "spec/functional/FR-042-....md", role: context_only, excerpt: "<the FR statement>"}
 findings:
   - fnd: FND-001
-    severity: high        # see the rubric below
+    severity: high        # high | medium; see the rubric below
     confidence: high      # low | medium | high: how sure you are it is a defect at this severity
     method: code-review
     check: soundness   # compound | ambiguous | untestable-ac | soundness | exceeds | test-intent | trace | coverage | code-bug | other
@@ -434,9 +430,14 @@ much you dislike it:
   ambiguous term two implementers would read differently, a missing error
   path. Example: an AC says "rejects invalid input" without saying which
   inputs are invalid.
-- `low` — correct but poorer than it should be, with no wrong behaviour: an
-  unclear name, a redundant clause, a nit in wording or layout. Example: an FR
-  restates its title in its first clause.
+Report `high` and `medium` defects as findings. Something that is correct but
+could read better (an unclear name, a redundant clause, a nit in wording or
+layout) is not a finding: it forces a fix round and a disposition for no change
+in behaviour. Put at most a few such observations in a single `Notes:` line
+after the findings table in the comment, outside the data block. Notes need no
+disposition, do not change the verdict and are never routed as fix work. The
+schema's `low` value remains only for the SR file's clean-review placeholder
+row.
 
 If a finding fits none of these it is not a defect; leave it out. Set
 `confidence` to how sure you are of the finding at that severity: `high` when
@@ -660,7 +661,7 @@ dispositions:
     outcome: rejected
     reason: "Tautological only in the fixture; the production path asserts a real value."
 # new_findings:   # only when this pass found a defect; fields as in a review finding
-#   - {fnd: FND-003, severity: low, confidence: high, method: code-review, check: code-bug, artifact_id: "<id>", path: "<path>", lines: "<lines>", excerpt: "<text>", finding: "<text>"}
+#   - {fnd: FND-003, severity: medium, confidence: high, method: code-review, check: code-bug, artifact_id: "<id>", path: "<path>", lines: "<lines>", excerpt: "<text>", finding: "<text>"}
 ```
 
 Every non-`fixed` outcome (`rejected`, `deferred`, `accepted-no-change`,

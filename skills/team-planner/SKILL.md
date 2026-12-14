@@ -6,7 +6,7 @@ role_spec_version: 8
 
 # Team Planner
 
-Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap work assigned. The minder owns delivery and follows through on `UNDER` and `IDLE` capacity; the planner publishes the plan and keeps each lane's next plan items ready, and resolves planning gaps. Determine `FULL` from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives) (coder slots per lane, CPU and memory targets per host); missing values remain unknown.
+Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap work assigned. The coordinator owns delivery and follows through on `UNDER` and `IDLE` capacity; the planner publishes the plan and keeps each lane's next plan items ready, and resolves planning gaps. Determine `FULL` from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives) (coder slots per lane, CPU and memory targets per host); missing values remain unknown.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
@@ -26,7 +26,7 @@ Plan and coordinate work. Do not change code, start a coder subagent or merge pu
 | S2 | Needs the user's authority | `agent-msg escalate` to the user. |
 | S3 | Coordination: your work touches another lane | Lane or repo, what must line up (ownership, order, interface), what you propose. |
 | S4 | Handoff: the recipient must act (PR ready for review, lane released, ticket handed over) | Ticket or PR link. |
-| S6 | A lane is idle with no remaining assigned ticket | Lane, to the orchestrator (fleet-orchestrator step 5). |
+| S6 | A lane is idle with no remaining assigned ticket | Lane, to the [coordinator](../coordinator/SKILL.md#assigning-work). |
 | S7 | Shared tool defect | Evidence, to the tooling lead. |
 
 **Never send** (silence is normal):
@@ -168,10 +168,10 @@ At each layer gate and on the agreed cadence (proposed default: every two weeks)
 - Keep two compatible items ready per delivery lane where eligible supply permits. Answer the orchestrator's plan-exhausted notice, plan defect or ready-buffer request by revising the plan in your next work cycle (PLAN-R14).
 - Reconcile each stale, gated or merged-but-open claim against tracker evidence (PLAN-R07).
 - Decide in-lane questions yourself. For a silent peer repo, have your lane draft a PR there for its owner to review; never re-nudge.
-- The orchestrator assigns an idle code lead the next eligible plan item ([fleet-orchestrator](../fleet-orchestrator/SKILL.md) step 5). The code lead assigns workers. When the plan runs out, check outstanding obligations before revising it.
+- The [coordinator](../coordinator/SKILL.md#assigning-work), as orchestrator, assigns an idle code lead the next eligible plan item. The code lead assigns workers. When the plan runs out, check outstanding obligations before revising it.
 - Never invent merge gates. Never list already-authorized actions (commit, push, PR, admin merge) as owner decisions: tell the lead to proceed, and tell the user which allow-rule is missing.
 - Handle actionable relay deliveries at the next safe boundary.
-- Do not poll workers for status; `/team-minder` observes them.
+- Do not poll workers for status; the coordinator observes them.
 
 ## Output
 

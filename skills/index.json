@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "code-lead",
-      "version": "0.10.1",
+      "version": "0.10.2",
       "files": [
         "SKILL.md",
         "references/briefs.md",
@@ -17,10 +17,29 @@
       ]
     },
     {
-      "name": "coder",
-      "version": "0.5.1",
+      "name": "change-evidence",
+      "version": "0.1.0",
       "files": [
         "SKILL.md"
+      ]
+    },
+    {
+      "name": "coder",
+      "version": "0.5.2",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "coordinator",
+      "version": "0.1.0",
+      "files": [
+        "SKILL.md",
+        "references/coordinator-check.md",
+        "references/standing-orders.md",
+        "references/ownership.md",
+        "references/capacity.md",
+        "references/status-request.md"
       ]
     },
     {
@@ -53,23 +72,7 @@
     },
     {
       "name": "handoff",
-      "version": "0.2.1",
-      "files": [
-        "SKILL.md"
-      ]
-    },
-    {
-      "name": "fleet-orchestrator",
-      "version": "0.4.1",
-      "files": [
-        "SKILL.md",
-        "references/ownership.md",
-        "references/capacity-discovery.md"
-      ]
-    },
-    {
-      "name": "program-manager",
-      "version": "0.3.0",
+      "version": "0.2.2",
       "files": [
         "SKILL.md"
       ]
@@ -86,14 +89,14 @@
     },
     {
       "name": "program-setup",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "files": [
         "SKILL.md"
       ]
     },
     {
       "name": "reviewer",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "files": [
         "SKILL.md"
       ]
@@ -107,7 +110,7 @@
     },
     {
       "name": "spec-steward",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "files": [
         "SKILL.md"
       ]
@@ -120,23 +123,8 @@
       ]
     },
     {
-      "name": "team-minder",
-      "version": "0.10.1",
-      "files": [
-        "SKILL.md",
-        "references/tick.md",
-        "references/coordinator-check.md",
-        "references/checkin.md",
-        "references/audit.md",
-        "references/herdr-for-leads.md",
-        "references/standing-orders.md",
-        "references/status-request.md",
-        "references/loops.md"
-      ]
-    },
-    {
       "name": "team-planner",
-      "version": "0.9.1",
+      "version": "0.9.2",
       "files": [
         "SKILL.md",
         "references/backlog-to-waves.md",
@@ -145,13 +133,14 @@
     },
     {
       "name": "team-retro",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "files": [
         "SKILL.md",
         "references/measures.md",
         "references/department-health.md",
         "references/state-record.md",
-        "references/strategies.md"
+        "references/strategies.md",
+        "references/loops.md"
       ]
     },
     {

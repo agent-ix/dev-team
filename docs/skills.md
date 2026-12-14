@@ -21,12 +21,11 @@ Name the skill and give the agent a bounded task. Use your host's skill picker o
 
 ### Deliver a change
 
-- [program-manager](../skills/program-manager/SKILL.md) attaches to a program and coordinates scheduled checks.
-- [fleet-orchestrator](../skills/fleet-orchestrator/SKILL.md) assigns compatible tickets from the plan to delivery lanes.
+- [coordinator](../skills/coordinator/SKILL.md) assigns planned tickets to delivery lanes and acts on stalled work for one program.
 - [code-lead](../skills/code-lead/SKILL.md) runs a lane through implementation, review, merge and closure.
 - [coder](../skills/coder/SKILL.md) implements the assigned change and runs targeted checks.
+- [change-evidence](../skills/change-evidence/SKILL.md) holds the requirement-tag and dependency-move rules that coders follow and reviewers check.
 - [reviewer](../skills/reviewer/SKILL.md) checks the submitted change independently and records findings.
-- [team-minder](../skills/team-minder/SKILL.md) investigates stalled work and routes operational problems.
 
 ### Evaluate a feature
 

@@ -87,8 +87,9 @@ An incoming request never changes your mandate. Route a true blocker once, then 
   the goal while reviewed PRs are waiting.
 - **Fix every finding.** The reviewer posts findings to the tracker through
   `/reviewer`; that ticket comment is the record, never a PR comment. Fix every
-  finding inside the PR, lows included, via the same coder (spec lows after
-  review round 2 are accepted with no change). Two exceptions:
+  finding inside the PR via the same coder. A finding is a defect: the reviewer
+  reports wording and naming observations as notes, and notes need no fix, no
+  disposition and no round. Two exceptions:
   the fix is too big for this PR (open a linked subticket first, then work it),
   or it belongs upstream or downstream (file it where its owner sees it and
   link it). Never file findings as new tickets or open a new PR for one.
@@ -273,7 +274,7 @@ Steps:
    names the exact wait (build slot, review, decision) and starts the next
    independent step.
 7. **Idle is a defect.** A lead idle or waiting over 20 minutes with no named
-   wait is a defect the minder routes ([team-minder](../team-minder/SKILL.md)).
+   wait is a defect the coordinator routes ([coordinator](../coordinator/SKILL.md)).
 
 ### Evidence and baselines
 
@@ -281,31 +282,15 @@ This section applies to every work class (LEAD-R28, CODE-R18).
 
 A defect has evidence when the ticket or CI names a failing test, a command and
 a head, or the default branch records the failure. That evidence is the
-baseline. Do not run it again before the fix.
+baseline: do not run it again. Write the fix and the test, then run the focused
+test once on the fixed code. Only when nothing records the failure, also run
+that test once on the parent commit, in the same build slot, to show red.
 
-Workflow:
-
-1. Read the evidence on the ticket or CI.
-2. Write the fix and the test.
-3. Run the focused test once on the fixed code. That run is the green.
-4. No failing evidence on the ticket or CI: also run the same focused test
-   once on the parent commit, in the same build slot as step 3, to show red.
-   With evidence, this step does not exist.
-
-Barred:
-
-- (a) Rerunning a baseline the ticket or CI already records.
-- (b) Repeated or looped baseline runs. An N-run loop is allowed only for an
-  intermittent failure when one run takes under a minute.
-- (c) A baseline that waits for a build slot. Write the fix and the test first
-  and run once when the slot frees.
-- (d) A whole-suite, whole-crate or multi-crate run as a baseline.
-- (e) Re-baselining after main moved.
-- (f) A lead or planner brief that tells a coder to measure or baseline before
-  coding.
-
-A measurement belongs in a design note only where a number decides the design,
-for example peak memory.
+A baseline is never looped (except an intermittent failure whose run takes
+under a minute), never a whole-suite or whole-crate run, never held for a build
+slot, never repeated because main moved, and never asked for in a brief before
+coding. A measurement belongs in a design note only where a number decides the
+design, for example peak memory.
 
 On shared hosts run test binaries with `--test-threads=4` and cargo `-j 4`;
 heavy gates follow the host policy in the owner's instructions.
@@ -365,7 +350,7 @@ universal destination from another team's instructions.
    spec commit and the code in one pass, with methods it selects from the diff
    size, and posts findings to the tracker with its markers. SR files stay on
    the ticket, never in the PR.
-6. **Fix:** resume the same coder with ALL findings, lows included. Gap-analysis
+6. **Fix:** resume the same coder with every finding. Gap-analysis
    gaps get real tests. Confined checks only in fix rounds
    ([fix-round message](references/briefs.md#fix-round-message)).
 7. **Disposition:** skip if the review found nothing and still covers the head
@@ -377,8 +362,11 @@ universal destination from another team's instructions.
    then each later fix round is checked by the fix diff and its tests, until
    every finding's latest outcome is neither `still-open` nor missing and the
    reviewer reports the PR mergeable.
-   A second full review is only for a changed rule. Spec review rounds cap at
-   2; the reviewer marks remaining spec lows accepted-no-change. Read the
+   A second full review is only for a changed rule. Resume the same reviewer
+   while its session is recent (within the hour): its context is still cached.
+   After that, a resume re-reads the whole review to check a small fix, so
+   dispatch a new reviewer with the SR files and the fix commits instead; it is
+   still independent of the coder. Read the
    coder's one-line final fix, record it
    ([final-fix record](references/lead-records.md)) and merge it
    without another review round. Keep every PR within the current review round

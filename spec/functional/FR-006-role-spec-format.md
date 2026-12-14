@@ -66,7 +66,10 @@ evaluations are judgement is flagged, not rejected.
 Each session records the skill version and the role spec version it ran under
 (session start hook, ix-relay SWM-224 and SWM-202). A skill that cites rules
 records the role spec version it was derived from in its frontmatter
-(`role_spec_version`), so a citation can be checked against that version.
+(`role_spec_version`), so a citation can be checked against that version. A
+skill that fulfils more than one role spec records a mapping from each role
+spec `id` to its version (for example `role_spec_version: {MIND: 22, ORCH: 18}`);
+each cited rule ID is checked against the spec its prefix names.
 
 ## Acceptance Criteria
 

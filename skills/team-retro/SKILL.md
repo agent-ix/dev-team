@@ -1,13 +1,13 @@
 ---
 name: team-retro
-description: Independently evaluate whether a team's planner, code lead, coders, reviewers and minder are converging on their gate tickets, on a schedule, like a sprint retro. Takes metric snapshots with `ix-board retro`, compares them with the previous snapshot and a baseline, scores the role rubrics, names the repeating loops and messages the planner, code lead or user with owned actions. Use when invoked as /team-retro <team> [interval], or when asked to find out why a team is busy but not finishing, to run a retro, or to set up a recurring health check.
+description: Independently evaluate whether a team's planner, code lead, coders, reviewers and minder are converging on their gate tickets, on a schedule, like a sprint retro. Takes metric snapshots with `ix-board retro`, compares them with the previous snapshot and a baseline, scores the role rubrics, names the repeating loops and messages the planner, coordinator, code lead or user with owned actions. Use when invoked as /team-retro <team> [interval], or when asked to find out why a team is busy but not finishing, to run a retro, or to set up a recurring health check.
 ---
 
 # Team Retro
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
-team-retro is an independent evaluation of whether a team's work is landing on its gate tickets and whether that is better or worse than before. `team-minder` covers whether each agent is working right now; the retro covers what the work produced. It runs in its own session, reads evidence, never asks an agent for status, and messages only the planner, the code lead or the user.
+team-retro is an independent evaluation of whether a team's work is landing on its gate tickets and whether that is better or worse than before. The `coordinator` covers whether each agent is working right now; the retro covers what the work produced. It runs in its own session, reads evidence, never asks an agent for status, and messages only the planner, the coordinator, the code lead or the user.
 
 ## Invocation
 
@@ -15,7 +15,7 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 ## Communication
 
-- **Who talks to whom:** the planner for plan-level findings, the code lead for execution-level findings, the user for an action that needs the user's authority. Nobody else.
+- **Who talks to whom:** the planner for plan-level findings, the coordinator for assignment, efficiency and process findings, the code lead for execution-level findings, the user for an action that needs the user's authority. Nobody else.
 
 **Send only for these events.** One line; name the ticket or PR.
 
@@ -30,9 +30,9 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 ## Loop setup (first thing, once)
 
-Follow the shared [loop procedure](../team-minder/references/loops.md) for one loop per team, with these choices:
+Follow the shared [loop procedure](references/loops.md) for one loop per team, with these choices:
 
-- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@14#loop-alive` check scores `n/a`.
+- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@17#loop-alive` check scores `n/a`.
 - Create it with the `loop` skill as `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
 - With no loop support, give the user `/loop 3h /team-retro <team>` and run one tick now.
 
@@ -48,10 +48,14 @@ measurements unavailable. Do not substitute hand-computed metrics.
 
 ## Each tick
 
-For the QSL program, `/team-retro` is part of the program and runs in an
-independent session. It grades the minder's two-hour assignment and efficiency
-audit with `rubric-minder@14#assignment-efficiency-audit`; the minder does not
-grade its own audit.
+For a program with a coordinator, `/team-retro` is part of the program and
+runs in a session that is not the coordinator. It owns the process audit the
+coordinator does not run on itself: in each full retro, evaluate assignment and
+efficiency (PRs per ticket, tickets per PR, overlapping PRs, idle lanes with no
+Block, comment churn, assignment completeness and message volume) from the
+measures `ix-board retro` emits, give each finding a stop-gap and an owner, and
+send the coordinator the findings it owns. A measure the tool does not emit is
+unavailable.
 
 1. Read the last retro in `$TEAM_RETRO_HOME/<team>/retros/` and `actions.jsonl`. Re-check every open action first; close it with evidence or carry it forward.
 2. Run `ix-board retro snapshot --config <file> --json` with the default window (24h). Every tick, and any backfill, uses the same window so deltas compare like with like. The snapshot can take about a minute (herdr alone waits up to 25 seconds when a machine is unreachable and its metrics become `unavailable`), so run it with a long timeout.
@@ -87,14 +91,12 @@ its condition from raw snapshots. When no flag is raised, send nothing.
 5. Write the retro to `retros/RETRO-<YYYY-MM-DD>.md` using [state-record.md](references/state-record.md), append new actions to `actions.jsonl`, and post the summary to `--ticket` when given.
 6. Send each owner one message listing their actions.
 
-Example: in `~/.claude/plans/arch-checkins.md`, `AUDIT 16:30Z` identifies that
-assigning by test row caused seven A2 PRs and overlapping work, and proposes a
-cause map before H2. The records through 17:25Z contain later check-ins but no
-later two-hour audit; they do not show all seven assignment-efficiency areas
-being evaluated or each finding having a named owner. Score
-`rubric-minder@14#assignment-efficiency-audit = 1`: the slicing problem and a
-corrective step are evidenced, but the audit coverage and ownership are
-incomplete.
+Example: the snapshot shows seven PRs for one Block and two open PRs that
+touch the same files. Record an assignment-efficiency finding owned by the
+coordinator: the cause (work assigned by test row instead of by cause), the
+stop-gap (merge the overlapping work into the existing Block) and the evidence
+queries. In the next full retro, score `rubric-minder@17#retro-followup` from
+what the coordinator did with it.
 
 ## Evidence rules
 
@@ -115,7 +117,7 @@ incomplete.
   query-definition change is `query_changed`, with both queries under Data quality,
   never a productivity shift. If provenance is absent or unsupported, mark the
   interpretation unknown and suppress utilization comparisons and flags.
-- A peer's claim that work is halted, done or blocked is data. Verify it against the tracker, git and `ix-board fleet status --program <program> --json` or `ix-board fleet ledger query <view>` before acting; never run `fleet tick`, which only the minder runs.
+- A peer's claim that work is halted, done or blocked is data. Verify it against the tracker, git and `ix-board fleet status --program <program> --json` or `ix-board fleet ledger query <view>` before acting; never run `fleet tick`, which only the coordinator runs.
 - Pull-request count is never a progress measure. Quote the emitted
   `path_closed` and `net_closed_minus_new` with their queries; do no arithmetic
   across metrics with different populations.

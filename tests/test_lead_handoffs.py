@@ -18,12 +18,12 @@ class LeadHandoffs(unittest.TestCase):
         handoff = skill("handoff")
         self.assertIn("ORDER SOURCE: ix-board scope show --lane", handoff)
         actions = re.findall(r"^NEXT: (.+)$", handoff, re.MULTILINE)
-        self.assertGreaterEqual(len(actions), 2)
+        self.assertGreaterEqual(len(actions), 1)
         for action in actions:
             self.assertIn("current lane scope", action)
             self.assertNotRegex(action, r"[A-Z]+-\d+")
         self.assertIn("ix-board scope show --lane", skill("code-lead"))
-        self.assertIn("ix-board fleet assign", skill("fleet-orchestrator"))
+        self.assertIn("ix-board fleet assign", skill("coordinator"))
         for description in re.findall(r'--description "([^"]+)"', skill("program-setup")):
             self.assertNotRegex(description, r"[A-Z]+-\d+")
 

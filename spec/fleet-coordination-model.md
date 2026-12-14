@@ -28,7 +28,7 @@ One lead can act as planner, orchestrator and minder. A single event still produ
 | Role | Owns | When it needs help |
 |---|---|---|
 | Operator | Program mandate, explicit pauses, exceptions and policy changes | Receives decisions requiring human authority |
-| Program manager or coordinator | Roster, role bindings, unresolved cross-role decisions and recovery ownership | Routes a missing owner once |
+| Coordinator | Roster, role bindings, unresolved cross-role decisions and recovery ownership | Routes a missing owner once |
 | Planner | Authorized program scope, project activation, plan order, blockers, acceptance and ready inventory | Escalates choices beyond the mandate |
 | Orchestrator | Assign, replenish, transfer and release lane scopes within the plan | Requests eligible work from planner when supply runs out |
 | Minder | Interprets persistent exceptions, resolves operational blockers and verifies recovery | Routes evidence defects to their source owner |
