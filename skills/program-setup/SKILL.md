@@ -1,7 +1,7 @@
 ---
 name: program-setup
 description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a coordinator runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
-version: 0.6.0
+version: 0.7.0
 ---
 
 # Program setup
@@ -55,13 +55,14 @@ there is refused).
 | Lane scope | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
 | Program a command reads | `--program P`, else the default resolution (step 1) | none | `ix-board program list --mine --json` |
 | Enforcement | Program record, `enforce` | Step 9 (`ix-board program set P --enforce`) | `ix-board program show P --json` |
+| Feedback project (`problem report`) | Program record, `feedback_project` | `ix-board program set P --feedback-project <name>` | `ix-board program show P` |
 | Coordinator state database | ix-board file, `[coordinator] state_path` | Step 6 | Step 6 |
 | Build slots, lane limit, memory reserve per host | ix-board file, `[fleet.capacity_limits.<host>]` | Edit the file | `ix-board fleet saturation --program P` |
 | Busy-ratio targets, standing-order file, tick timers | ix-board file, `[fleet_tick]` | Edit the file | Read the file |
 | Recurring program jobs | `cadence.json` beside the ix-board file | Edit the file | `ix-board cadence due --program P` |
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 | Step 10 |
 | Build admission, memory budget, disk floor | ix-build host policy on each host | ix-build | `ix-build policy show` |
-| Plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 | Read the file |
+| Plan file, tooling lead, owner | Setup record `setup.toml` | Step 11 | Read the file |
 | Setup log and coordinator records | The dev-team state directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
@@ -70,7 +71,9 @@ read by `fleet saturation` and `fleet tick`; `[fleet_tick] lane_capacity` is
 refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 `busy_targets`, `stale_pr_after_secs`, `drain_build_window_secs` and
 `drain_cap_secs`. Roles, repositories, the Linear team, the scope, the lanes
-and enforcement live only in the program record.
+and enforcement live only in the program record. A `fleet tick` run outside
+`cadence run` (a timer, cron or ssh) passes `--scheduled-job <id>` naming a
+`fleet_tick` job of the cadence manifest.
 
 A command that takes `--program` and gets none resolves the program as step 1
 says. When no program matches it exits 2 (with `--json`:
@@ -135,8 +138,8 @@ address; bind the orchestrator role to the same address:
 ix-board program set P --orchestrator host:workspace:coordinator-tab --planner host:workspace:planner-tab
 ```
 
-`program set` also changes `--coordinator`, `--workspace` and `--linear-team`
-and `--enforce` later, and rewrites only the keys it is given.
+`program set` also changes `--coordinator`, `--workspace`, `--linear-team`,
+`--feedback-project` and `--enforce` later, and rewrites only the keys it is given.
 
 Roles are not worker lanes; never add them to `lanes`. Only the coordinator,
 as orchestrator, runs `ix-board fleet assign` for the program's lanes.
@@ -469,7 +472,6 @@ Write values no tool stores to the setup record,
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
 tooling_lead = "host:workspace:tab"
-feedback_project = "Linear project for tool defects"
 ```
 
 Append each step's verification result, with its UTC time, to the setup log,

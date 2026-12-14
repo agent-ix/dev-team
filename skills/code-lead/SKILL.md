@@ -357,7 +357,7 @@ universal destination from another team's instructions.
    ([fix-round message](references/briefs.md#fix-round-message)).
 7. **Disposition:** skip if the review found nothing and still covers the head
    you will merge ([verification](references/briefs.md#verify-before-merge) item
-   7). A change it does not cover, such as a targeted-check failure fixed after a clean
+   4). A change it does not cover, such as a targeted-check failure fixed after a clean
    review, goes back to the same reviewer, which reviews it and records the new
    head (LEAD-R09). For findings, resume the same reviewer for a disposition
    pass ([message](references/briefs.md#disposition-pass-message)): one pass,

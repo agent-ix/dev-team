@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "code-lead",
-      "version": "0.10.3",
+      "version": "0.10.4",
       "files": [
         "SKILL.md",
         "references/briefs.md",
@@ -32,7 +32,7 @@
     },
     {
       "name": "coordinator",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "files": [
         "SKILL.md",
         "references/coordinator-check.md",
@@ -89,14 +89,14 @@
     },
     {
       "name": "program-setup",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "files": [
         "SKILL.md"
       ]
     },
     {
       "name": "reviewer",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "files": [
         "SKILL.md"
       ]
@@ -133,7 +133,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "files": [
         "SKILL.md",
         "references/measures.md",
