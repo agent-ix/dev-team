@@ -30,6 +30,11 @@ Targets are initial values. The evaluator's role rows (dev-team FR-008) show
 whether a target is met and whether a rule moves its objective; the director
 proposes changes through a role spec version bump.
 
+Use the [review heading](../functional/FR-017-role-evaluation-records.md#review-data)
+in the existing comment on a PR's ticket so the lead can match a verdict
+to the reviewed head. Preserve the reviewer's existing privacy and posting
+rules. A heading does not authorize a merge.
+
 ## Query sources and producers
 
 A query reference is `<source>.<name>`, an evaluator query that

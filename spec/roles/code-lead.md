@@ -47,6 +47,10 @@ Targets are initial values. The evaluator's role rows (dev-team FR-008) show
 whether a target is met and whether a rule moves its objective; the director
 proposes changes through a role spec version bump.
 
+For a resumed assignment, apply the [current scope order](../fleet-coordination-model.md#one-assignment-order).
+A claim consumes a reminder. The lead still checks the named duty against
+the current head and outstanding obligations.
+
 ## Query sources and producers
 
 A query reference is `<source>.<name>`, an evaluator query that

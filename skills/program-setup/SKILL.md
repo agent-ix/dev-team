@@ -1,7 +1,7 @@
 ---
 name: program-setup
 description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
-version: 0.5.0
+version: 0.5.1
 ---
 
 # Program setup
@@ -197,15 +197,17 @@ order. Three commands set it; each replaces the lane's scope.
 
 | Who | Command | Sends a message |
 |---|---|---|
-| The orchestrator, assigning work | `ix-board fleet assign host:workspace:tab "Parser project" TEAM-123 --description "Parser block"` | Yes: the lane gets the order and the ticket text |
+| The orchestrator, assigning delivery tickets | `ix-board fleet assign host:workspace:tab TEAM-123 TEAM-124 --description "Parser block"` | Yes, the lane gets the order and the ticket text |
 | Anyone with the program's authority (a code lead, the minder), for another lane | `ix-board scope set --lane host:workspace:tab project:<uuid> --description "Parser block"` | No |
-| A lane, for itself, when its block changes | `ix-board scope set TEAM-123 TEAM-124 --description "Parser block: TEAM-123, then TEAM-124"` | No |
+| A delegated lane repairing its own scope | `ix-board scope set TEAM-123 TEAM-124 --description "Parser block"` | No |
 
 With no `--program` or `--lane`, `scope set`, `show` and `clear` act on the
 caller's own lane. Record each lane's role, domain and permitted duties in the
 plan. Reference order is plan order. The optional description names the outcome.
 Never reorder or shorten the scope to report activity. A broad scope defines
-eligibility. Confirm ticket ownership before dispatch.
+eligibility. For lead recovery, assign explicit ticket IDs. Keep the
+description to the outcome. A handoff references the current lane scope.
+Do not duplicate its order in Linear or maintain a NEXT list in chat.
 
 For combined roles, act once per condition under the responsible role. A
 planner who also orchestrates work applies the membership check before
@@ -268,6 +270,49 @@ Use a stable request ID for one output. Use `integrator` for a batch,
 To withdraw, repeat the binding with only role and domain. Use
 `ix-board program lane unbind P host:workspace:tab` only when restoring
 ordinary delivery authority.
+
+### Train intake
+
+A train lane needs an `integrator` binding. A name like `train` grants no
+authority. Assign the train ticket to the integrator and keep member tickets
+with their delivery leads. Use the current assignment timestamp. If the lane
+scope changes, revalidate the request against the new scope before renewing it.
+
+Use ix-board 0.22.0 or later on every recovery host before configuring
+this binding. An older release can interpret a queue as a one-shot request.
+For automatic train intake, use the literal request ID `train-queue` on the
+train ticket without `--pr`. Other request IDs stay one-shot. An
+explicit PR restricts the request to that PR. Never substitute the draft
+batch PR for the queue. Example for a registered repository and started
+train ticket, using sample values to replace with the verified assignment.
+
+```bash
+ix-board program lane bind P host:workspace:train --role integrator --domain owner/repo --ticket P-80 --request train-queue --scope-set-at-ms 1797122012965
+ix-board program show P --json
+```
+
+When the program uses a train, link the member PR to its own in-scope
+ticket. Once review and targeted checks pass and the PR is out of draft,
+the delivery lead posts one READY line per head on the train ticket, then
+continues eligible work. Use the full 40-character Git SHA. The integrator
+records dispositions on the same ticket. Examples of separate comments,
+each beginning on line one, with placeholders to replace.
+
+```text
+READY #42 <head-sha> risk=normal tests=<focused filters>
+RETURNED #42 <head-sha> <reason>
+WITHDRAWN #42 <head-sha> <reason>
+DROPPED #42 <head-sha> <reason>
+LANDED train 1: #42 <merge-sha>
+```
+
+Use `risk=high` when the program requires it. Verify the current head, queue,
+review, tests and applicable merge rules before staging. An old READY line
+cannot clear a withdrawal, drop, return or landing. Recheck a changed head
+and post its own READY line when qualified. Never infer merge authority from
+a reminder. Confirm the installed board supports Linear verdict and train
+recovery and the program has verified wakes enabled before relying on them.
+Otherwise keep the configured handoff or reconciliation path.
 
 ### Fixed approvals
 

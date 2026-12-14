@@ -25,6 +25,13 @@ and the exit status and `complete` value. `ix-board fleet tick` is minder-only:
 it commits actions and ladder rungs the minder must deliver, so never run it to
 look at the fleet.
 
+A closed turn can still own a pull request or await a verdict. Treat
+`turn_closed_no_owned_work` as execution evidence only. Check current lane
+scope and duties before declaring availability. A reviewer without a request
+can remain idle. A lead waiting on one result should advance other eligible
+work. Follow [stopped-lead diagnosis](https://github.com/agent-ix/dev-team/blob/main/docs/stopped-lead.md) when a
+verdict or READY record fails to produce a matching duty.
+
 ## Inputs
 
 Read the program key, scope, lanes, addresses, capacity targets, host policy and tooling lead from the [program settings table](../program-setup/SKILL.md#where-each-setting-lives). A missing value is a named blocker; never guess it. Records live in `~/.local/state/dev-team/<program>/`: `checkins.md`, `answers.jsonl`, `escalations.md`, `tools.md` (audit §1) and `process.md`.
