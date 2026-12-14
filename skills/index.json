@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "code-lead",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "files": [
         "SKILL.md",
         "references/briefs.md",

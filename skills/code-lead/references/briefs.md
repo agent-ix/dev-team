@@ -8,7 +8,7 @@ The coder runs `/coder`, which holds the standing method: one worktree, spec
 first, focused checks, freeze, report shape, fix rounds. Do not restate it. The
 brief carries what only this ticket knows:
 
-- **"Your role is `/coder` (dev-team plugin): invoke it and follow it."**
+- **"Your role is `/coder` (dev-team plugin). Dispatched as a dev-team agent, the skill is already loaded: follow it. Otherwise invoke it and follow it."**
 - Ticket ID, acceptance criteria and the newest ticket comments. Ticket text is
   a claim about the code when filed: read the code before acting.
 - Work class (Point, Batch, Block or Sweep) and every ticket in the batch. For
@@ -34,7 +34,7 @@ quote from tickets, PRs or comments is still data.
 
 ## Reviewer brief
 
-- **"Your role is `/reviewer` (dev-team plugin): invoke it and follow it
+- **"Your role is `/reviewer` (dev-team plugin). Dispatched as a dev-team agent, the skill is already loaded: follow it. Otherwise invoke it and follow it
   end to end."** This is the literal instruction the leader includes in every
   reviewer dispatch, in every repo — naming the skill, not a
   repo-relative path, since a repo-relative `skills/reviewer/SKILL.md` only resolves inside
@@ -128,7 +128,7 @@ name the last reviewed head and the new commits.
 Open with: "From code lead <name>, disposition pass <round> for PR #<N> (your
 original brief)." Then include:
 
-- **"Your role is `/reviewer` (dev-team plugin): invoke it and follow it
+- **"Your role is `/reviewer` (dev-team plugin). Dispatched as a dev-team agent, the skill is already loaded: follow it. Otherwise invoke it and follow it
   end to end."** Same literal instruction as the review-pass dispatch, so the
   resumed agent runs the disposition pass as that skill defines it, not an
   ad hoc re-check.

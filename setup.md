@@ -38,6 +38,19 @@ To diagnose a missing skill or command, check your agent host and the tools requ
 
 5. For review and specification methods, check the companion plugin named by the skill. [dev-tools](https://github.com/agent-ix/dev-tools) supplies review methods. [Quoin](https://github.com/agent-ix/quoin) supplies specification methods.
 
+## Install the role agents
+
+Claude Code gets the `coder`, `coder-hard` and `reviewer` agents from the plugin; nothing else to install.
+
+Codex plugins do not ship agents. Copy the files in `codex-agents/` into the project-scope agents directory, `.codex/agents/`, of the directory your lanes start from.
+
+```sh
+mkdir -p .codex/agents
+cp <path-to-dev-team>/codex-agents/*.toml .codex/agents/
+```
+
+Start a fresh Codex session there and ask it to list its agents. Each agent loads the matching dev-team skill, so the plugin must also be installed.
+
 ## Department monitoring
 
 For a retrospective, run the help command in the same terminal.
