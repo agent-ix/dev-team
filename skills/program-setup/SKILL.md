@@ -278,7 +278,7 @@ authority. Assign the train ticket to the integrator and keep member tickets
 with their delivery leads. Use the current assignment timestamp. If the lane
 scope changes, revalidate the request against the new scope before renewing it.
 
-Verify the installed board supports Linear train recovery before configuring
+Use ix-board 0.22.0 or later on every recovery host before configuring
 this binding. An older release can interpret a queue as a one-shot request.
 For automatic train intake, use the literal request ID `train-queue` on the
 train ticket without `--pr`. Other request IDs stay one-shot. An
