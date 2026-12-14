@@ -129,7 +129,7 @@ all hosts. Ground liveness in `ix-board fleet tick` lane classes, PR/worktree
 movement and token evidence; reconcile disagreement and report unknowns.
 `live_subagents` totals and relay `seen` never prove work, and a pane is never
 a state input. Assignments follow
-[fleet-orchestrator step 6](../skills/fleet-orchestrator/SKILL.md#6-after-fleet-assign):
+[after an assignment](../skills/coordinator/SKILL.md#after-an-assignment):
 no ack, confirmation or re-send. Confirm delivered work by PR head or SHA. Scope
 violations and authentication blockers go to owner.
 

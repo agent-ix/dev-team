@@ -1,7 +1,7 @@
 ---
 name: program-setup
-description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a minder, orchestrator or program manager runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
-version: 0.5.1
+description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a coordinator runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
+version: 0.6.0
 ---
 
 # Program setup
@@ -24,10 +24,10 @@ tickets) plus an optional description. It has one owner:
 - a **program scope** lives in the program record and is set with
   `ix-board scope set --program P`;
 - a **lane scope** lives in the relay and has three setters (step 5):
-  `ix-board fleet assign` (the orchestrator; also sends the lane a message),
+  `ix-board fleet assign` (the coordinator; also sends the lane a message),
   `ix-board scope set --lane L` and `ix-board scope set` for one's own lane.
   Reserve direct writes for setup, authorized scope changes and repair of a
-  known failed write. The orchestrator owns assignment changes by default.
+  known failed write. The coordinator owns assignment changes by default.
 
 `ix-board scope show`, `scope status`, `scope plan`, `scope hygiene` and
 `scope expand` read either one with `--program P` or `--lane host:workspace:tab`.
@@ -48,7 +48,7 @@ there is refused).
 | Setting | Where it lives | Set with | Read or check with |
 |---|---|---|---|
 | Program, Linear team, Herdr workspace, coordinator | Program record | Steps 1, 2 | `ix-board program show P` |
-| Orchestrator and planner addresses | Program record, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
+| Orchestrator (the coordinator's address) and planner addresses | Program record, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
 | Program scope | Program record, `scope` | Step 3 | `ix-board scope show --program P` |
 | Repositories | Program record, `repos` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
 | Lane roster | Program record, `lanes` | Step 4 | `ix-board program lane list P` |
@@ -62,7 +62,7 @@ there is refused).
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 | Step 10 |
 | Build admission, memory budget, disk floor | ix-build host policy on each host | ix-build | `ix-build policy show` |
 | Plan file, tooling lead, feedback project, owner | Setup record `setup.toml` | Step 11 | Read the file |
-| Setup log and minder records | The dev-team state directory | Step 11 | List the directory |
+| Setup log and coordinator records | The dev-team state directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
 `memory_reserve_bytes`; `lane_capacity` there is the only per-host lane limit,
@@ -127,17 +127,22 @@ It prints the program, Linear team, Herdr workspace and coordinator.
 
 ## 2. Set the roles
 
+One [coordinator](../coordinator/SKILL.md) session holds both the minder and
+the orchestrator role. The program record's `coordinator` is the minder
+address; bind the orchestrator role to the same address:
+
 ```bash
-ix-board program set P --orchestrator host:workspace:orchestrator-tab --planner host:workspace:planner-tab
+ix-board program set P --orchestrator host:workspace:coordinator-tab --planner host:workspace:planner-tab
 ```
 
 `program set` also changes `--coordinator`, `--workspace` and `--linear-team`
 and `--enforce` later, and rewrites only the keys it is given.
 
-Roles are not worker lanes; never add them to `lanes`. Only the
-orchestrator may run `ix-board fleet assign` for the program's lanes.
+Roles are not worker lanes; never add them to `lanes`. Only the coordinator,
+as orchestrator, runs `ix-board fleet assign` for the program's lanes.
 
-Verify: `ix-board program show P` lists both addresses.
+Verify: `ix-board program show P` lists the planner address and the same
+address for `coordinator` and `orchestrator`.
 
 ## 3. Set the program scope and repositories
 
@@ -177,7 +182,7 @@ applies at the next check.
 - Add a lane when it starts: `ix-board program lane add P host:workspace:tab [--slots N]`.
 - Remove a lane only when it is retired: `ix-board program lane remove P host:workspace:tab`.
 - A paused lane stays listed. A lane on a host that is down also stays:
-  `fleet status` shows it as `UNREACHABLE` or `DEAD`, and the minder routes it.
+  `fleet status` shows it as `UNREACHABLE` or `DEAD`, and the coordinator routes it.
 
 Verify:
 
@@ -197,8 +202,8 @@ order. Three commands set it; each replaces the lane's scope.
 
 | Who | Command | Sends a message |
 |---|---|---|
-| The orchestrator, assigning delivery tickets | `ix-board fleet assign host:workspace:tab TEAM-123 TEAM-124 --description "Parser block"` | Yes, the lane gets the order and the ticket text |
-| Anyone with the program's authority (a code lead, the minder), for another lane | `ix-board scope set --lane host:workspace:tab project:<uuid> --description "Parser block"` | No |
+| The coordinator, assigning delivery tickets | `ix-board fleet assign host:workspace:tab TEAM-123 TEAM-124 --description "Parser block"` | Yes, the lane gets the order and the ticket text |
+| Anyone with the program's authority (a code lead, the coordinator), for another lane | `ix-board scope set --lane host:workspace:tab project:<uuid> --description "Parser block"` | No |
 | A delegated lane repairing its own scope | `ix-board scope set TEAM-123 TEAM-124 --description "Parser block"` | No |
 
 With no `--program` or `--lane`, `scope set`, `show` and `clear` act on the
@@ -217,7 +222,7 @@ for the distinction between current procedures and proposed automation.
 
 What follows an assignment (no ack, confirmation or re-send, and the
 legacy `sent, scope not stored` case) is
-[fleet-orchestrator step 6](../fleet-orchestrator/SKILL.md#6-after-fleet-assign).
+[coordinator: after an assignment](../coordinator/SKILL.md#after-an-assignment).
 
 Verify, for each lane:
 
@@ -338,7 +343,7 @@ in the preview for unavailable items and suppressed actions.
 
 Run one watcher per distinct verified role session. Start in observation
 mode. Enable each effect only within the authorized rollout. The
-orchestrator runs replenishment on the host with its drain ledger. The
+coordinator, as orchestrator, runs replenishment on the host with its drain ledger. The
 planner runs activation. A combined role may combine the flags.
 
 ```bash
@@ -403,18 +408,18 @@ The output contains the command once, with timeout 35.
 
 This fallback applies only to separately authorized coordinator checks.
 Do not add a model wakeup for routine lead recovery under a verified watcher.
-Follow the [scheduling rule](../team-minder/references/coordinator-check.md#scheduling):
+Follow the [scheduling rule](../coordinator/references/coordinator-check.md#scheduling):
 the Stop hook runs `coordinator check`, and one 30-minute wakeup per program
 starts the next check. List scheduled jobs (`CronList` in Claude Code). Keep an
 existing job that runs this program's check every 30 minutes, whatever its
 name; create one only when none exists:
 
 ```text
-7,37 * * * *  Run /coordinator-guard P. Scheduled wakeup: do not create another scheduler job.
+7,37 * * * *  Run /coordinator P. Scheduled wakeup: do not create another scheduler job.
 ```
 
-`/coordinator-guard` is the ix-board plugin's skill; a minder's 30-minute
-check-in job also counts.
+Without a coordinator session, the job runs `/coordinator-guard P`, the
+ix-board plugin's skill, instead.
 
 Verify: list the jobs again. Exactly one job wakes the coordinator for this
 program every 30 minutes.
@@ -478,6 +483,4 @@ supply it.
 
 Report one line per step: step, PASS or BLOCKED, and the evidence. A setup is
 complete when steps 1 to 11 pass. Hand the program to
-[team-minder](../team-minder/SKILL.md),
-[fleet-orchestrator](../fleet-orchestrator/SKILL.md) or
-[program-manager](../program-manager/SKILL.md).
+its [coordinator](../coordinator/SKILL.md).

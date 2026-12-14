@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 17
+version: 18
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -47,9 +47,16 @@ each delivery lane's queue deep enough that no lane waits for work, fixes the fl
 number of lanes each host can sustain. It does not code, review, merge or plan
 projects; planners create ready tickets and code leads land them. Build slots
 belong to the build scheduler (dev-team FR-009, FR-010), not to the
-orchestrator. The [minder](minder.md) runs `fleet tick`, executes the per-tick
-actions and sends the orchestrator every action addressed to it (see Action
-delivery). The orchestrator never runs `fleet tick`.
+orchestrator. The [minder](minder.md) runs `fleet tick` and executes the per-tick actions
+(see Action delivery). An orchestrator that is not also the minder never runs
+`fleet tick`.
+
+The [coordinator skill](../../skills/coordinator/SKILL.md) implements this
+role together with the minder role, and program setup binds the program
+record's `orchestrator` and `coordinator` to that one address. One agent then
+holds both roles: it assigns work, runs the tick and acts on every action this
+spec addresses to the orchestrator in the same pass, without relay messages to
+itself.
 
 The rules come from the 2026-11-23/24 overnight loss: terra idle about 12h50m,
 terra lanes idle 6 to 10 hours, titan lanes idle 2 hours or more, a ready perf
@@ -67,7 +74,8 @@ Refer to that scope in handoffs, including after approved replenishment.
 ## Cycle
 
 A cycle is one orchestrator tick: the orchestrator's loop interval,
-configurable, default 10 minutes. Each cycle start and end is recorded in the
+configurable, default 10 minutes. When the coordinator holds both roles, each
+coordinator wake is one cycle. Each cycle start and end is recorded in the
 ledger as a cycle event (SWM-255). "In the cycle it appears" means by the end
 of the first cycle that ends after the condition was first recorded; cycle
 counts in evaluations are counted from these events.
@@ -83,7 +91,9 @@ each cycle. A view of open actions over this kind list is not in FR-039 today (t
 `orchestrator_rungs_emitted` view covers rungs only); SWM-288 owns the
 `orchestrator_addressed_actions` view, which selects by the kind list above and
 not by target role, and until it exists the backstop is the rung view and the
-relay messages.
+relay messages. When one agent holds the minder and orchestrator roles, it
+reads these actions from its own tick output and acts on them in that pass; no
+relay message is sent and the backstop is not needed.
 
 For a configured coordinator program, each wake first runs the shared
 `ix-board coordinator check --program <program> --json --timeout 30s`.
@@ -149,6 +159,8 @@ naming the role and its lane address (`server:workspace:tab`). Addresses come
 from the program record in the relay: `orchestrator`, `coordinator` (the minder,
 and the lead of every lane in `lanes`), `planner` and `lanes`. The relay lane
 registry supplies only a host or session the program record does not name.
+When one coordinator holds both roles, the orchestrator and minder rows name
+the same address.
 
 | Thing | Owner |
 |---|---|
@@ -427,7 +439,7 @@ samples do not erase earlier misses.
   owner stops is a gap for SWM-221, the evaluator, to close.
 - ORCH-R32-E1 and ORCH-R32-E2 are transcript pattern queries (SWM-221), since
   relay receipts carry no message kind. The allowed sends are the S codes of
-  the fleet-orchestrator skill's Communication section; a message for an N-code
+  the coordinator skill's Communication table; a message for an N-code
   reason is a violation, and a `fleet assign` order is not counted.
 - ORCH-R32 serves ORCH-O03: status polls and FYIs crowd out the routes the
   orchestrator must act on, which delays the next WORKING run of a stopped lane

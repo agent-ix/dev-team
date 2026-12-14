@@ -2,7 +2,7 @@
 
 This page is a relay procedure.
 
-Answering a `status-request` is an obligation of every relay lane, not a minder role rule. It answers a lead's request; the minder never starts one.
+Answering a `status-request` is an obligation of every relay lane, not a coordinator rule. It answers a lead's request; the coordinator never starts one.
 
 1. Run `agent-msg status-replies <request-id>`. If this lane already has a reply, stop: the first reply wins and is never replaced.
 2. Gather evidence from Linear, GitHub, `ix-board fleet status` and the relay conversation, and fill the fields with `agent-msg status-reply <request-id>`:

@@ -29,15 +29,10 @@ The dispatching brief is authoritative for ticket, scope, worktree, branch and b
 
 | Code | Do not |
 |---|---|
-| N1 | Report progress: commit, push, build, test run, gate, review step, merge. |
+| N1 | Report progress: commit, push, build, test run. Report at PR open, when a fix round is done, or when blocked. |
 | N2 | Report a result the ticket or PR already shows: verdict, finding, red test, done. |
 | N3 | Ack, thank, say "noted" or "still working". |
-| N4 | Forward another agent's message, finding or verdict. |
-| N5 | Give new work in reply to a message. Assign in the tracker (assignee, project, milestone, ready queue); a message may only say the queue has work. |
 | N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
-| N7 | Poll status. Read git, gh, Linear and `ix-board fleet status`. |
-| N8 | Broadcast, or send an FYI outside the recipient's scope. |
-| N9 | Repeat, re-nudge, send a second message to one recipient in a work cycle, or give steps, commands or fix hints. |
 
 An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most one per sender per hour.
 
@@ -47,7 +42,7 @@ An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most
 
 1. Work only in the worktree and branch the brief names. Create no other worktree or clone of the repository for the ticket (CODE-R01). Change only files that belong to the ticket's scope, and stay out of files other live lanes own (CODE-R02).
 2. Use the repo's own conventions first (`CLAUDE.md`, `AGENTS.md`, existing code). They outrank this skill.
-3. Load the language's guide skills before designing and keep them in context for idioms and smells. For Rust, that is `/rust-review` and `/rust-style` (`/rust-style` is the default when the repo documents no idioms of its own). Other languages: the matching review or style skill, if one exists. They guide your work and do not replace the independent review.
+3. Load the language's guide skills before designing and keep them in context for idioms and smells. For Rust, that is `/rust-style`, together with the repo's own idiom document when it has one. Other languages: the matching review or style skill, if one exists. They guide your work and do not replace the independent review.
 4. Give the worktree its own build dir, never a shared one (Rust: `CARGO_TARGET_DIR=<worktree>/target`, covered by `.gitignore`). A gate log built on a shared build dir is not evidence.
 5. Before build admission, measure free space on the build dir's filesystem
    (`df -h <worktree>`) and compare it with the current configured host disk
@@ -64,6 +59,7 @@ current host policy selects for the work. Do not use a project or per-ticket
 shell wrapper to admit a build.
 
 - Behaviour only, backed by tests for the ticket's acceptance criteria. No exhaustive suites beyond them.
+- Requirement tags and dependency version moves follow the [`change-evidence`](../change-evidence/SKILL.md) skill, including the lists the PR must carry.
 - Spec first, in the same branch: if no requirement owns the behavior, the first
   commit adds it, then the code and tests. Never code unspecced behavior.
 - A spec gap or contradiction found mid-code is fixed in this PR, spec commit
@@ -76,7 +72,7 @@ shell wrapper to admit a build.
 - No compatibility layers, no vendoring or copying files between repos, and never propose them. Comments explain code, never narrate history or cite tickets.
 - Commit early, and always before running a gate.
 - Cheap tier first, in this order: batch the related code and test edits together, run format, lint and compile, then the focused tests. Do not start an expensive environment (disposable database, external service) until this tier is clean.
-- Each new failing test must be able to fail for the intended reason: its assertion names the targeted behaviour, not a setup error or compile error. When the ticket or CI already records the failure, do not run a separate baseline before the fix; write the fix and the test, then run the focused test once. Only when the ticket carries no failing evidence, run the same focused test once on the parent commit in the same build slot to show red, then green. Follow Evidence and baselines in the code-lead skill (CODE-R18, LEAD-R28); never loop a baseline, hold it for a build slot, run it whole-suite, whole-crate or multi-crate, or redo it because main moved.
+- Each new failing test must be able to fail for the intended reason: its assertion names the targeted behaviour, not a setup error or compile error. A failure the ticket or CI already records is the baseline: write the fix and the test, then run the focused test once. Only when nothing records the failure, also run it once on the parent commit in the same build slot to show red (CODE-R18; Evidence and baselines in the code-lead skill).
 - While iterating, run only the tests and lint the change touches.
 - For Rust, name touched crates and use their focused check/lint/test targets.
   Do not add workspace-wide feature sweeps or duplicate target directories to
@@ -103,7 +99,7 @@ Before opening the PR, run only the focused tests, lint, and compile checks for 
 
 - Markdown-only spec diff, no code or tests (a spec-only ticket): no gate. If the edit touches a file a test embeds, tell the leader instead of skipping.
 - Validate the spec commit with the repo's spec workflow and artifact validation.
-- Record the focused check commands and results for the leader. Never report checks you did not run. Do not report until every check you cite has finished with an exit status (CODE-R09).
+- Record the focused check commands and results for the leader, with logs kept outside the repo. Never report checks you did not run. Do not report until every check you cite has finished with an exit status (CODE-R09).
 
 ## 4. Freeze and report
 
@@ -132,7 +128,7 @@ Missing or unclear input goes in the report, not a guess. Keep working on everyt
 
 The leader resumes you with the reviewer's findings. The reviewer's findings are on the ticket.
 
-- Fix every finding, lows included, inside the same PR and branch, so the next disposition round returns none still-open (CODE-R05). Never open a second PR for one (CODE-R06) or a new ticket for one (CODE-R15). One pusher per branch.
+- Fix every finding inside the same PR and branch, so the next disposition round returns none still-open (CODE-R05). Reviewer notes are not findings: act on one only where it is clearly right and costs nothing. Never open a second PR for one (CODE-R06) or a new ticket for one (CODE-R15). One pusher per branch.
 - Aim for a clean review within the current review round policy: fix the whole of each finding in one round (CODE-R04).
 - Report only items too big for this PR or owned by another repo or lane, with your reason. The leader files those, including a spec gap a finding reports; step 2's filing covers only gaps you find while coding.
 - A gap-analysis gap gets a real test.

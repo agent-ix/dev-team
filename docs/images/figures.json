@@ -9,12 +9,12 @@
       "equals": "team-planner",
       "field": "/name"
     },
-    "fleet_orchestrator": {
+    "coordinator": {
       "from": "find",
       "path": "skills/index.json",
       "pointer": "/skills",
       "key": "name",
-      "equals": "fleet-orchestrator",
+      "equals": "coordinator",
       "field": "/name"
     },
     "code_lead": {
@@ -39,14 +39,6 @@
       "pointer": "/skills",
       "key": "name",
       "equals": "reviewer",
-      "field": "/name"
-    },
-    "team_minder": {
-      "from": "find",
-      "path": "skills/index.json",
-      "pointer": "/skills",
-      "key": "name",
-      "equals": "team-minder",
       "field": "/name"
     }
   },
@@ -79,7 +71,7 @@
       "label": "The planner defines the work, the orchestrator assigns it, and the code lead coordinates coding and independent review.",
       "items": [
         {"k":"box","at":[4,8,190,60],"role":"model","title":"{team_planner}","subs":["Selects projects"]},
-        {"k":"box","at":[248,8,180,60],"role":"logic","title":"{fleet_orchestrator}","subs":["Allocates work"]},
+        {"k":"box","at":[248,8,180,60],"role":"logic","title":"{coordinator}","subs":["Allocates work"]},
         {"k":"box","at":[482,8,190,60],"role":"logic","title":"{code_lead}","subs":["Owns delivery"]},
         {"k":"line","points":[[194,38],[245,38]],"role":"ink"},
         {"k":"text","at":[221,28],"text":"plan","role":"ink","anchor":"middle","size":13},
@@ -95,7 +87,7 @@
         {"k":"text","at":[411,91],"text":"review request","role":"logic","anchor":"middle","size":13},
         {"k":"line","points":[[382,178],[382,143],[516,143],[516,71]],"role":"evidence"},
         {"k":"text","at":[435,134],"text":"verdict","role":"evidence","anchor":"middle","size":13},
-        {"k":"box","at":[4,178,190,60],"role":"evidence","title":"{team_minder}","subs":["Checks open duties"]},
+        {"k":"box","at":[4,178,190,60],"role":"evidence","title":"{coordinator}","subs":["Checks open duties"]},
         {"k":"box","at":[4,92,190,38],"role":"code","title":"GitHub","subs":[]},
         {"k":"line","points":[[99,130],[99,175]],"role":"code"},
         {"k":"text","at":[153,157],"text":"pull requests","role":"code","anchor":"middle","size":13}
@@ -156,7 +148,7 @@
         {"k":"text","at":[225,121],"text":"artifacts","role":"code","anchor":"middle","size":13},
         {"k":"line","points":[[173,232],[353,232],[353,165]],"role":"evidence"},
         {"k":"text","at":[249,222],"text":"activity","role":"evidence","anchor":"middle","size":13},
-        {"k":"box","at":[499,104,168,58],"role":"logic","title":"{team_minder}","subs":["Checks evidence"]},
+        {"k":"box","at":[499,104,168,58],"role":"logic","title":"{coordinator}","subs":["Checks evidence"]},
         {"k":"line","points":[[429,133],[496,133]],"role":"logic"},
         {"k":"text","at":[464,121],"text":"report","role":"logic","anchor":"middle","size":13}
       ]
