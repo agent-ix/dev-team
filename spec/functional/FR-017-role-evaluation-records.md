@@ -44,16 +44,20 @@ block.
 | Marker | Producer | Required fields |
 |---|---|---|
 | `reviewer` | reviewer, one comment per method per run | `repo`, `id`, `method`, `pr`, `run`, `head` (the commit reviewed) |
-| `reviewer-dispositions` | reviewer, per round, one comment for each review artifact that has findings; when none has, one on the first review artifact posted | `repo`, `id`, `round`, `run`, `head` (the commit checked), `mergeable` (`yes` or `no`, for the whole pull request after the pass) |
+| `reviewer-dispositions` | reviewer, per round, one comment for each review artifact that has findings; when none has, one on the first review artifact posted | `repo`, `id`, `round`, `run`, `head` (the commit checked), `mergeable` (`yes` or `no`, for the whole pull request after the pass); `pr` on records `ix-board review post` writes |
 | `lead-record` with `kind=gate` | historical code lead aggregate-gate records | `repo`, `pr`, `kind`, `head` (the commit gated), `exit` (the gate command's exit status), `started` and `finished` (the `started_at` and `finished_at` of the gate log line) |
 | `lead-record` with `kind=rebase` | code lead, after the confined check after resolving a real conflict | `repo`, `pr`, `kind`, `from` (the head before the rebase), `head`, `exit` (the confined check's exit status) |
 | `lead-record` with `kind=final-fix` | code lead, after reading a one-line final fix | `repo`, `pr`, `kind`, `from` (the head before the fix), `head`, `fnd` (the closed findings as `SR-NNN/FND-NNN`, comma separated) |
 | `lead-record` with `kind=waiver` | code lead, when a repository, organization or direct user rule differs from a role rule for one pull request | `repo`, `pr`, `kind`, `covers` (the rule id), `ref` (the file or message that states the differing rule) |
 
-A commit field holds the full commit hash. Gate records describe historical
-runs; current pull requests require neither a gate record nor a waiver for
-omitting an aggregate gate. Rebase records apply to real-conflict resolution,
-not file overlap alone.
+A commit field holds the full commit hash. A `reviewer` comment carrying the
+`repo` and `id` of an earlier `reviewer` comment on the same ticket lost that id
+in a collision and is not a record. While such a loser exists, a
+`reviewer-dispositions` comment without `pr` carrying that `repo` and `id` is
+attached to no review, as ix-board FR-067-AC-7 reads it. Gate records describe
+historical runs; current pull requests require neither a gate record nor a
+waiver for omitting an aggregate gate. Rebase records apply to real-conflict
+resolution, not file overlap alone.
 
 ### Review data
 
@@ -82,7 +86,8 @@ finding to re-check, as when it reviews a change made after a clean review.
 
 - The **findings** of a pull request are each pair of review id and `fnd` in the
   `findings` of its `reviewer` comments, and in the `new_findings` of a
-  `reviewer-dispositions` comment whose `repo` and `id` match one of them.
+  `reviewer-dispositions` comment whose `repo` and `id`, and `pr` when it
+  carries one, match one of them.
 - The **latest outcome** of a finding at a time is its row in the dispositions
   comment of the highest round that has a row for it, among those created at or
   before that time.
@@ -162,7 +167,7 @@ command reads the file. The queries name a key as `eval.<key>`.
 | FR-017-AC-4 | A waiver record naming one rule removes its pull request from that rule's queries that exclude waived pull requests and from no other query, and each such result lists the pull request and the waiver comment as evidence. | Test |
 | FR-017-AC-5 | Fixture transcripts yield the expected command matches, dispatcher, sends and coder reports, and an unreadable transcript yields `unavailable`. | Test |
 | FR-017-AC-6 | Settings are read from `eval.json` with `config.json` unchanged; an absent file or unset `review_age_limit_hours` evaluates with a limit of one hour, and an unset `ready_state` makes the queries that read it `unavailable`. | Test |
-| FR-017-AC-7 | The reviewer and code lead skills instruct each producer to post each marker with its required fields. | Inspection |
+| FR-017-AC-7 | The reviewer and code lead skills instruct each producer to post each marker with its required fields, the reviewer through `ix-board review post`. | Inspection |
 
 ## Dependencies
 

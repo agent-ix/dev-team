@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- The skills now require ix-board 0.23.0 or later.
+- Reviewers record each review and disposition round with
+  `ix-board review post`, which allocates the SR id, builds and posts the
+  comment, adds `has-review` and reads it back. SR files carry a
+  `## Review data` section and one `## Dispositions (round N)` section per
+  round.
+- Code leads check the review record before a merge with
+  `ix-board review merge-ready`.
+- Coordinators report tool, credential and host problems with
+  `ix-board problem report`. Set each program's feedback project first:
+  `ix-board program set <program> --feedback-project <name>`. Without it the
+  command files nothing.
+- A `fleet tick` run outside `cadence run` passes `--scheduled-job <id>`
+  naming a `fleet_tick` job of the cadence manifest.
+
 ## 0.12.0
 
 - The `team-minder`, `fleet-orchestrator` and `program-manager` skills are

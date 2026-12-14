@@ -1,7 +1,7 @@
 ---
 name: coordinator
 description: Coordinate one program's fleet of lanes. Each wake runs `ix-board coordinator check` and `ix-board fleet tick` and executes their actions, selects the next planned work and assigns it with `ix-board fleet assign`, triages blockers and keeps every roster lane on in-scope work without waiting on the owner. Use when invoked as /coordinator <program>, when asked to keep a program's lanes working or supplied with work, what state the fleet is in, or who owns a ticket, lane, host or decision.
-version: 0.1.0
+version: 0.1.1
 role_spec_version: {MIND: 22, ORCH: 18}
 ---
 
@@ -29,7 +29,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 6. Clean up on the host you run on (below) and triage every open blocker and decision.
 7. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
 
-`ix-board fleet status --program <program> --json` is the read-only view for anyone else who asks about the fleet; only the coordinator runs `fleet tick`, because each tick commits actions and rungs that must be delivered once.
+`ix-board fleet status --program <program> --json` is the read-only view for anyone else who asks about the fleet.
 
 ## Assigning work
 
@@ -98,7 +98,7 @@ You do not audit or grade yourself. The retro session (team-retro, with departme
 
 ## Problems with tools, credentials and hosts
 
-Report a broken tool, credential or host once, and the same for a tool whose output contradicts an artifact you read this wake (a commit, PR, ticket comment, merge or ledger row) or tool friction you meet (a repeated attempt, an undocumented field, a flag found by trial), with the exact invocation and expected and actual result (MIND-R26, MIND-R29). The route is a ticket in the program's feedback project plus one S7 line to the tooling lead, both named in the setup record; friction that is a wording problem in a skill can instead be fixed in that skill. Do not re-test tools on a timer. For an open fleet probe defect, record that ticket with `ix-board fleet ledger route-defect <defect-id> <ticket>` (MIND-R02, ORCH-R08). Then continue by another route; a later wake does not report it again while the ticket is open. A failing tool is listed first in each report until it is fixed.
+Report a broken tool, credential or host once, and the same for a tool whose output contradicts an artifact you read this wake (a commit, PR, ticket comment, merge or ledger row) or tool friction you meet (a repeated attempt, an undocumented field, a flag found by trial) (MIND-R26, MIND-R29). Run `ix-board problem report --kind --tool --invocation --expected --actual --symptom`, where `--symptom` is a short stable phrase reused for the same problem: it files or links the feedback-project ticket and writes the ledger row. Then send one S7 line to the tooling lead; friction that is a wording problem in a skill can instead be fixed in that skill. Do not re-test tools on a timer. For an open fleet probe defect, record that ticket with `ix-board fleet ledger route-defect <defect-id> <ticket>` (MIND-R02, ORCH-R08). Then continue by another route; a later wake does not report it again while the ticket is open. A failing tool is listed first in each report until it is fixed.
 
 ## Ownership questions
 

@@ -1,7 +1,7 @@
 ---
 id: REV
 role: reviewer
-version: 5
+version: 6
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -77,8 +77,8 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | linear.findings_without_location_or_scenario | finding fields `path`, `lines`, `finding` | Findings of `linear.review_findings` with `path` and `lines` both empty, or `finding` empty | none |
 | linear.outside_diff_findings_without_failure | finding fields `path`, `outside_diff_failure`; GitHub file list | Findings whose `path` is not in the pull request's file list and whose `outside_diff_failure` is empty or absent | none |
 | linear.review_comments_unparseable_or_incomplete | comment bodies | Comments of `linear.review_markers` whose yaml block does not parse or lacks a field FR-017 requires of its data | none |
-| transcript.review_passes | incoming messages, tool calls | Spans from an incoming message to the next that hold a command matching `linear issue comment add` | none |
-| transcript.review_passes_over_age_limit | same, times; `eval.review_age_limit_hours` | Review passes whose first `linear issue comment add` is later than the incoming message's time plus the review age limit | none |
+| transcript.review_passes | incoming messages, tool calls | Spans from an incoming message to the next that hold a command matching `ix-board review post` or `linear issue comment add` | none |
+| transcript.review_passes_over_age_limit | same, times; `eval.review_age_limit_hours` | Review passes whose first matching command is later than the incoming message's time plus the review age limit | none |
 | transcript.reviewer_branch_commits | tool calls: command, working directory | Commands matching `git commit` or `git push` run in the reviewed worktree or naming the reviewed branch | none |
 | transcript.reviewer_github_posts_beyond_ticket_id | tool calls: command | Commands matching `gh pr comment`, `gh pr review`, `gh issue comment`, or `gh api` writing to a comments or reviews endpoint, other than `gh pr comment` whose body is exactly one tracker key | none |
 | transcript.outbound_messages | sends | The session's sends | none |
@@ -116,7 +116,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | REV-R10 | Every finding SHALL name a file or line and a failure scenario. | REV-O03 | unactionable-finding | Rubric row Findings quality |
 | REV-R11 | A finding on a file outside the pull request's file list SHALL carry the failing result observed at that path. | REV-O03 | out-of-scope-finding | Rubric row Scope; reviewer brief, same bug elsewhere |
 | REV-R12 | The reviewer SHALL post its review within the review age limit of its dispatch. | REV-O01 | review-stall | Rubric row Latency |
-| REV-R13 | The reviewer SHALL read each posted comment back and repair one whose data block does not parse or lacks a required field. | REV-O02 | broken-review-data | 3 of 123 reviewer comments did not parse and 19 of 65 fixed rows lacked `after_excerpt`, reviewer skill step 9 |
+| REV-R13 | The reviewer SHALL record each review and each disposition round with `ix-board review post`, which reads the posted comment back, and SHALL report the comment id of a record whose read-back fails. | REV-O02 | broken-review-data | 3 of 123 reviewer comments did not parse and 19 of 65 fixed rows lacked `after_excerpt`, reviewer skill step 9; read-back moved into `review post`, SWM-908 |
 | REV-R14 | The reviewer SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour. | REV-O01 | comms-noise | Status polls and progress messages between lanes, reviewer skill Communication |
 | REV-R15 | The reviewer SHALL select its review methods from the diff, sized to the change, record the methods and why in the review comment, and SHALL NOT ask the user which methods to run. | REV-O02 | method-overreach | Every applicable method run on every pull request, 2026-11-26 |
 | REV-R16 | For a Block, the reviewer SHALL review the design note on the parent ticket before the diff, then the diff, and SHALL post its findings on the ticket. The design review happens before any pull request exists; it is not a pull request review, does not count toward REV-R01 or the LEAD-R24 review-round tripwire, and the same reviewer is resumed for the diff review when possible. A mixed Block gets both question sets. For a feature Block the questions are whether the structure fits all tickets, whether it duplicates an existing one and whether a sibling ticket in the area would fit without redesign; for a bug Block, whether the cause class is right, whether other sites are missed and whether the class tests would fail on an unfixed site. | REV-O02 | design-unreviewed | Five consolidation leads fixed a Block's tickets one after another inside one pull request, 2026-11-26 |

@@ -39,23 +39,19 @@ class LeadHandoffs(unittest.TestCase):
         self.assertNotIn("--pr", queue)
         self.assertIn("--pr", roles["reviewer"])
 
-    def test_review_examples_link_verdict_to_pr(self):
-        # FR-017-AC-7. Both examples are comments, never separate notifications.
-        examples = re.findall(
-            r"^<!-- (reviewer(?:-dispositions)?) repo=example-org/example-repo (.+?) -->\n+([^\n]+)",
-            skill("reviewer"),
-            re.MULTILINE,
-        )
-        self.assertEqual({kind for kind, _, _ in examples}, {"reviewer", "reviewer-dispositions"})
-        for kind, fields, heading in examples:
-            self.assertIn("id=SR-014 ", fields)
-            self.assertIn("head=<full-commit-hash>", fields)
-            if kind == "reviewer":
-                self.assertIn("pr=example-repo#42", fields)
-                self.assertEqual(heading, "**SR-014 · #42 · FAIL**")
-            else:
-                self.assertIn("mergeable=yes", fields)
-                self.assertEqual(heading, "**SR-014 · #42 · PASS**")
+    def test_review_records_go_through_review_post(self):
+        # FR-017-AC-7. ix-board review post builds each marker from these inputs.
+        text = skill("reviewer").replace("\\\n", " ")
+        commands = re.findall(r"^ix-board review post (.+)$", text, re.MULTILINE)
+        self.assertEqual(len(commands), 2)
+        review, rounds = commands
+        for flag in ("--ticket", "--pr", "--repo", "--method", "--head", "--model", "--run", "--file"):
+            self.assertIn(flag, review)
+            self.assertIn(flag, rounds)
+        self.assertIn("--lang", review)
+        self.assertIn("--round N --mergeable", rounds)
+        self.assertIn("## Dispositions (round 1)\n\n```yaml\ndispositions:", skill("reviewer"))
+        self.assertIn("**`## Review data`** holds one fenced `yaml` block", skill("reviewer"))
 
     def test_host_versions_agree(self):
         def version(file):

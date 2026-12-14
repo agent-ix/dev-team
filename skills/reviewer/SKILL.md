@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Run a PR's review stage as the dedicated reviewer role — select review methods from the diff and its size (code-review, rust-review, quoin gap-analysis, quoin spec-review and its sub-analyses), run them in one pass, let each write its own quire-validated SpecReview artifact, and post findings and later dispositions to the project's ticket tracker (Linear by default) with machine-readable markers so review data survives outside chat and each comment can be mined on its own, with no git join needed. Use when invoked as /reviewer, when dispatched as the reviewer subagent for a PR (for example from `/code-lead`), or when a review needs to be logged to the tracker instead of only the PR.
-role_spec_version: 5
+role_spec_version: 6
 ---
 
 # Reviewer
@@ -10,7 +10,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 reviewer is the reviewer role of the
 [reviewer role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/reviewer.md),
-version 5. Instructions below cite the rule they implement as `REV-Rnn`;
+version 6. Instructions below cite the rule they implement as `REV-Rnn`;
 evaluations and feedback point at those ids. A tracked PR gets one reviewer,
 resumed for disposition passes. Each method is reviewed by one reviewer run
 only (REV-R01): a retried or replacement dispatch posts the methods not yet on
@@ -41,7 +41,7 @@ supply.
 Two passes, run as separate invocations of this skill:
 
 1. **Review pass** — before any fix lands. Run the methods, let each write its
-   artifact, post one marked comment per method, add the `has-review` label.
+   artifact, and record each with `ix-board review post`.
 2. **Disposition pass** — after the coder's fix round lands, or after any later
    change the leader sends you. Re-check each finding against the current code,
    record an explicit outcome for every one, and post one dispositions comment
@@ -57,8 +57,8 @@ that claims its own findings are already resolved.
 **Each comment must stand on its own as a training record.** Nobody mining
 review data later should need to `git blame`, `git show`, or join against the
 repo to make sense of one comment: the artifact ids, paths, excerpts, and
-outcomes go in the comment itself. See
-[the comment formats](#5-post-one-marked-comment-per-method) below.
+outcomes go in the SR file's data block, which the command posts. See
+[the data block](#5-record-each-method-with-ix-board-review-post) below.
 
 ## Communication
 
@@ -170,8 +170,10 @@ tests fail on an unfixed site. For a mixed Block ask both sets. The design
 review is of the note on the parent ticket, before any PR exists. It is not a PR
 review and does not count toward REV-R01 or the LEAD-R24 round tripwire.
 Resume the same reviewer for the diff review when possible. FR-017 has no
-pr-less `reviewer` marker; post the design review as a `reviewer` marker with
-`method=design-note`, `pr=none`, `head=none` (open question).
+pr-less `reviewer` marker and `review post` needs a PR and a full head, so post
+the design review with `linear issue comment add` under the first line
+`<!-- reviewer repo=<owner>/<repo> id=SR-NNN method=design-note pr=none head=none model=<model-id> run=<run-id> -->`,
+taking the next unused SR id on the ticket for that repo (open question).
 
 Scope the diff to what the PR actually changed. A finding on a file outside the
 PR's file list, such as the same bug elsewhere or a stale reference the change
@@ -197,13 +199,11 @@ review` for domain-object edits, `spec-dependency-analysis` for new
 `relationships:` edges, and the rest of the `quoin:spec-*` family as their own
 scope applies.
 
-A mixed PR (code + spec) runs both branches. `lang=` in the marker (below) is
+A mixed PR (code + spec) runs both branches. `--lang` (step 5) is
 the primary language reviewed by that method: `rust`, `ts`, `py`, or `spec`.
 
 If a method is unavailable (for example criterion-strength analysis without a
 Jev client), record the skip in the SR artifact and continue with the rest.
-Allocate one SR id per applicable method, from the range the brief gives, in
-order, with no padding for methods that do not run.
 
 `quoin:gap-analysis` is an agent skill, not the shell command `quoin gap-analysis`.
 Load its instructions and execute its matrix, reverse-gap, stub, and artifact
@@ -227,18 +227,15 @@ of criteria and tests. For a dependency version move, check the old and new
 revisions, changed files and public items, local references, focused tests, and
 the PR's comparison of those results.
 
-## 3. One artifact per method — allocate or reuse its id
+## 3. One artifact per method
 
 The `spec-artifacts-process` skeleton is explicit: "One SpecReview document per
 analysis skill (parallel-safe)." Follow that literally — `code-review` (with
 any `rust-review`/`review-react` lane folded into the *same* file, per those
 skills' own Output sections), `gap-analysis`, and each `spec-review/<sub-
-analysis>` each get their **own** file and their **own** `SR-NNN` id. This
-also matches a precedent: `example-repo#16` got `SR-002` for its
-code-review and a separate `SR-003` for its gap-analysis, not one shared id.
+analysis>` each get their **own** file and their **own** `SR-NNN` id.
 
-The tracker comment is the record, so ids come from the ticket, not from the
-repo. Name each method's scratchpad file `<ticket>-<method>.md` (lowercase
+Name each method's scratchpad file `<ticket>-<method>.md` (lowercase
 ticket, `/` in the method as `-`, no date prefix) so a retry or a later
 disposition pass finds it in the brief's scratchpad path:
 
@@ -246,33 +243,24 @@ disposition pass finds it in the brief's scratchpad path:
 SLUG="$(tr '[:upper:]' '[:lower:]' <<<"$TICKET")-$(tr '/' '-' <<<"$METHOD")"
 ```
 
-- **Reuse:** list the ticket's comments and look for a `reviewer` marker whose
-  `method=` is this method and `pr=` is this PR. If one exists, this method
-  already has an artifact: **reuse its `id=`**, do not allocate a new id.
-- **Allocate:** otherwise take the highest `id=SR-NNN` across the ticket's
-  `reviewer` and `reviewer-dispositions` markers, add one, and format it with at
-  least three digits (`SR-004`, not `SR-4`). A ticket with no markers starts at
-  the first id of the range the brief gives, or `SR-001`.
+Write the file with any `SR-NNN` id. `ix-board review post` allocates the
+ticket's next id (pass the first id of the brief's range as `--first-id`) and
+writes it into the file's frontmatter, where the disposition rounds read it.
 
-**No dates typed by the agent.** Never type a date into a file name, a marker,
-or a comment. The date of a review is the Linear comment's own timestamp. If
+**No dates typed by the agent.** Never type a date into a file name or the SR
+file. The date of a review is the Linear comment's own timestamp. If
 quire's schema requires a frontmatter `date:`, take it from the system clock
 (`date -u +%F`); do not write it from memory.
-
-**This check-then-post is not atomic across parallel runs.** Two reviewer runs
-on one ticket started at the same moment can pick the same id. Accept the
-duplicate and key any later mining on `(tracker issue, marker id, run)`, not on
-the id alone being globally unique.
 
 ## 4. Let each method write its own SpecReview artifact
 
 Run the method (`code-review`, `quoin:gap-analysis`, `quoin:spec-review` +
 sub-analysis, …) and let it author `<slug>.md` (no date prefix) per its own Output
-section, using the id from step 3. This skill runs reviewer-only and never
+section. This skill runs reviewer-only and never
 pushes to the frozen branch, so the file is written under
 `$SCRATCHPAD_REVIEWS_DIR` (the dispatching brief's scratchpad path), not
 directly under `reviews/` and never committed (see
-[step 6](#6-label-and-keep-the-artifact)). Validate it at its actual, explicit
+[step 6](#6-keep-the-artifact)). Validate it at its actual, explicit
 path, since a glob over `reviews/**/*.md` never reaches a scratchpad file:
 
 ```bash
@@ -297,88 +285,53 @@ method's own contract:
   actually examined — not only the ones with findings — each marked
   `role: examined` (you checked it) or `role: context_only` (you read it to
   understand something else) and each with its text as `excerpt`. This is also
-  what the posted comment's `scope:` block records (step 5); they should agree.
+  what the `## Review data` `scope:` block records (step 5); they should agree.
   A unit listed as `examined` with no finding is a recorded clean unit.
 - **The findings table holds defects only.** No praise rows, no "confirmed"
   or "verified OK" rows, no observations dressed as findings. What went
   right goes in `## Verdict` prose and in `scope` (as `examined`).
-- **Clean review: one placeholder row in the SR file, none in the comment.**
-  The `## Findings` table schema requires at least one row (quire CR-010), so
-  the SR *file* of a method that found nothing carries a single
-  `FND-001 | low | No findings (placeholder) | -` row (the `Severity` enum is
-  `low | medium | high` only). One per file, never one per clean sub-check.
-  The posted *comment* does not carry it: it sets `clean: true` in the yaml,
-  with `findings: []` and no table rows.
+- **Clean review: one placeholder row.** The `## Findings` table schema
+  requires at least one row (quire CR-010), so the SR file of a method that
+  found nothing carries a single `FND-001 | low | No findings (placeholder) | -`
+  row (the `Severity` enum is `low | medium | high` only). One per file, never
+  one per clean sub-check. Its `## Review data` sets `clean: true` and
+  `findings: []`.
+- **`## Summary` names the methods chosen and why** (REV-R15); the command
+  posts it after the verdict heading.
+- **`## Review data`** holds one fenced `yaml` block: the data block of
+  step 5, exactly as it is to be posted. Its finding ids and severities equal
+  the `## Findings` table's non-placeholder rows.
 - **Every finding gets an explicit outcome eventually** (`fixed` /
   `rejected: <reason>` / `deferred: <reason>` / `accepted-no-change`) —
   recorded in step 8, never in this file's `## Findings` table.
 - **Never rewrite a finding after it's fixed.** The row that named the defect
-  stays exactly as written; the outcome lives only in `## Dispositions`,
-  appended later, never edited into the original row.
+  stays exactly as written; the outcome lives only in the `## Dispositions
+  (round N)` sections, appended later, never edited into the original row.
+- **No bare `---` line, `+++` line or `yaml` fence in prose sections**
+  (`## Summary`, `## Notes`): the command refuses them.
 
-## 5. Post one marked comment per method
+## 5. Record each method with `ix-board review post`
 
-For each method that ran, post one comment to the ticket (REV-R04), within the
+For each method that ran, record the review on the ticket (REV-R04), within the
 review age limit of your dispatch (REV-R12): one hour, unless
 `review_age_limit_hours` in the team's
 `$TEAM_RETRO_HOME/<team>/eval.json` (default root `~/.local/state/team-retro`)
-sets another. The Linear command is shown; see
-[Other trackers](#10-other-trackers) for a different backend.
-Round-tripped through `linear issue comment list --json` and compared
-byte-for-byte, a first line reading `<!-- reviewer ... -->`, a Markdown table,
-a fenced ` ```yaml ` block, and a `+++ [title] ... +++` collapsible section
-all come back **exactly as sent** — nothing here gets stripped or reflowed.
-The one thing that *does* get mangled is a bare `---` line: Linear renders it
-as a horizontal rule and reflows whatever follows, so the data block below is
-a fenced code block, never YAML frontmatter.
-
-**Layout, in order:**
-
-1. The marker line (first line, always).
-2. For a PR, put the verdict on the first nonblank line after the marker.
-   Use `**SR-014 · #42 · FAIL**` for findings or `**SR-014 · #42 · PASS**`
-   for a clean method. Substitute the actual SR and PR numbers. A clean
-   method alone cannot approve the PR. Leave design notes without a PR
-   outside this convention.
-3. A short human-readable table for findings, when present, then the optional
-   `Notes:` line (see the severity rubric).
-4. The full machine-readable data, as a fenced `yaml` block, wrapped in a
-   `+++ [reviewer data] ... +++` collapsible section so the comment stays
-   readable — confirmed above to survive read-back unchanged, so there's no
-   reason to leave it expanded.
-
-**Marker** (one line, exactly these fields; `repo=`, `id=`, `method=`, `pr=`,
-`run=` and `head=` are never omitted, REV-R05):
-
-```
-<!-- reviewer repo=<owner>/<repo> visibility=<public|private> quoin=<quoin --version output> module=<module>@<ref> id=SR-NNN method=<rust-review|code-review|gap-analysis|spec-review/<sub-analysis>|review-react> lang=<rust|ts|py|spec> pr=<repo>#<n> head=<full commit hash reviewed> model=<model-id> run=<run-id> -->
-```
-
-`head=` is the full hash of the commit you reviewed (`git rev-parse HEAD` in the
-review worktree). The code lead's merge check reads it.
-
-There is no `date=`: the date is the comment's own timestamp. `model=` is your
-exact model id (for example `claude-opus-5-5`); `run=` is an id for this
-reviewer invocation (the dispatching brief's run id if it gives one, otherwise
-a fresh `uuidgen`). Both let mining separate one reviewer's habits from
-another's. Use the same `run=` on every comment of one invocation.
-
-Resolve the fields:
+sets another. The command allocates the SR id, builds the marker
+(REV-R05), the verdict heading, the findings table and the data block from the
+SR file, refuses duplicates and GitHub targets, posts the comment, adds
+`has-review` and reads the comment back:
 
 ```bash
-QUOIN_VERSION=$(quoin --version)
-MODULE=$(quoin module list | python3 -c "import json,sys;p=json.load(sys.stdin)['plugins'];m=[x for x in p if x['name']=='spec-artifacts-process'][0];print(f\"{m['name']}@{m['ref']}\")")
-REPO_NAME=$(gh repo view --json name -q .name)
-REPO_OWNER=$(gh repo view --json owner -q .owner.login)
-VISIBILITY=$(gh repo view --json visibility -q .visibility | tr '[:upper:]' '[:lower:]')
-PR_N=$(gh pr view --json number -q .number)
+ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
+  --method <method> --lang <rust|ts|py|spec> --head "$(git rev-parse HEAD)" \
+  --model <model-id> --run <run-id> [--first-id SR-NNN] \
+  --file "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
 ```
 
-`quoin module list` already prints JSON — do not pass `--json`; that flag
-doesn't exist on this subcommand and the command errors.
-
-`pr=` is `<repo>#<n>` (`example-repo#42`), not `owner/repo#n` — that's what the
-marker field is for; `repo=` above already carries the owner.
+`--head` is the full hash of the commit you reviewed. `--model` is your exact
+model id; `--run` is the dispatching brief's run id, or a fresh `uuidgen`, the
+same on every record of one invocation. Then act on its outcome
+([step 9](#9-act-on-the-outcome)).
 
 **Data block schema.** `scope` lists every unit examined, clean ones included,
 each with its text, so a clean unit reads as deliberate, not skipped.
@@ -433,8 +386,9 @@ much you dislike it:
 Report `high` and `medium` defects as findings. Something that is correct but
 could read better (an unclear name, a redundant clause, a nit in wording or
 layout) is not a finding: it forces a fix round and a disposition for no change
-in behaviour. Put at most a few such observations in a single `Notes:` line
-after the findings table in the comment, outside the data block. Notes need no
+in behaviour. Put at most a few such observations in the SR file's `## Notes`
+section; the command posts it as one `Notes:` line after the findings table,
+outside the data block. Notes need no
 disposition, do not change the verdict and are never routed as fix work. The
 schema's `low` value remains only for the SR file's clean-review placeholder
 row.
@@ -458,70 +412,7 @@ bindings:
 
 Every `trace: wrong` binding has a matching `check: trace` finding.
 
-**Compact example — review comment:**
-
-````
-<!-- reviewer repo=example-org/example-repo visibility=private quoin=<version> module=<module>@<version> id=SR-014 method=code-review lang=py pr=example-repo#42 head=<full-commit-hash> model=<model-id> run=<run-id> -->
-
-**SR-014 · #42 · FAIL**
-
-| FND | Severity | Check | Summary |
-| --- | --- | --- | --- |
-| FND-001 | high | soundness | Ticket regex is case-sensitive; never matches a lowercase branch name |
-
-+++ [reviewer data]
-
-```yaml
-clean: false
-scope:
-  - {id: skills/reviewer/SKILL.md, path: skills/reviewer/SKILL.md, role: examined, excerpt: "TICKET=$(printf '%s\\n%s\\n' \"$BRANCH\" \"$TITLE\" | grep -oE '[A-Z]{2,10}-[0-9]+' | head -1)"}
-findings:
-  - fnd: FND-001
-    severity: high
-    confidence: high
-    method: code-review
-    check: soundness
-    artifact_id: skills/reviewer/SKILL.md
-    related_ids: []
-    path: skills/reviewer/SKILL.md
-    lines: "32"
-    excerpt: |-
-      TICKET=$(printf '%s\n%s\n' "$BRANCH" "$TITLE" | grep -oE '[A-Z]{2,10}-[0-9]+' | head -1)
-    finding: "grep -oE '[A-Z]{2,10}-[0-9]+' only matches uppercase, so it never
-      matches a conventional lowercase branch name like age-2035-reviewer-skill."
-bindings: []
-```
-
-+++
-````
-
-A clean PR review posts the marker and PASS heading, no table rows, and `clean: true` with
-`findings: []` (still listing every unit in `scope` as `examined`).
-
-Post it:
-
-```bash
-linear issue comment add "$TICKET" --body-file "<method-comment>.md"
-```
-
-**Dedup before posting** — a retried dispatch must not double-post. List
-existing comments and skip any method whose marker (`id=SR-NNN
-method=<this method>`) is already present in a comment body:
-
-```bash
-linear issue comment list "$TICKET" --json
-```
-
-## 6. Label and keep the artifact
-
-Check both workspace- and team-level labels before creating one — `has-
-review` may already exist at either scope:
-
-```bash
-linear label list --all
-linear label create --name has-review --team "${TICKET%%-*}"   # only if the check above found none at all
-linear issue update "$TICKET" --add-label has-review
-```
+## 6. Keep the artifact
 
 **SR files stay off the PR.** Posting to the tracker ticket is the durable
 record. The SR file is written at the scratchpad path the dispatching brief
@@ -542,7 +433,7 @@ tracker-linked branch), the only thing this skill adds there is the bare
 ticket id:
 
 ```bash
-gh pr comment "$PR_N" --body "$TICKET"
+gh pr comment <n> --body "$TICKET"
 ```
 
 Skip even that when the PR title or body already contains the ticket id.
@@ -558,14 +449,14 @@ against the code and the fix commit yourself.
 
 **The disposition pass checks the fixes, not the whole PR again.** Read the fix
 diff and run its tests; judge each finding against that. A second full review
-happens only if a fix changed a rule, in which case say so in the comment
+happens only if a fix changed a rule, in which case say so in your report
 (REV-R07). Never wait for a full re-review to report mergeable.
 
 This pass may run more than once — a coder's fix can itself introduce a
 regression, and a leader may resume the same reviewer for a second, third,
 … disposition round. Track the round number `N` (1 for the first disposition
-pass after the first fix round, 2 after the second, and so on); it goes in
-the marker below. Report everything you can see in each pass, so the PR reaches
+pass after the first fix round, 2 after the second, and so on); it is the
+command's `--round`. Report everything you can see in each pass, so the PR reaches
 a clean disposition within the current review round policy (REV-R09).
 
 If this pass finds a defect that isn't an existing `FND-NNN` row — a
@@ -580,8 +471,7 @@ finding, and gets its own outcome in a later disposition pass.
 
 A finding is judged by its **latest** disposition row, not its first (REV-R07): decide
 an outcome for every `FND-NNN` — from `## Findings` and from any
-`## New findings` section, including one added by this round or a previous
-round — whose latest outcome is `still-open`, plus every one that has no
+`## New findings` section of an earlier round — whose latest outcome is `still-open`, plus every one that has no
 outcome yet at all. A finding whose latest row already reads `fixed`,
 `rejected`, `deferred` or `accepted-no-change` needs no new row this round.
 Choose one outcome per finding checked:
@@ -609,47 +499,20 @@ Choose one outcome per finding checked:
   is just no longer the latest. Never report the PR mergeable while any
   finding's latest outcome is `still-open` or missing (REV-R08).
 
-The comment's `mergeable=` field records that statement, `yes` or `no` for the
-whole pull request after this pass, with the same value on every comment of the
-pass.
+`--mergeable` records that statement, `yes` or `no` for the whole pull request
+after this pass, with the same value on every record of the pass.
 
-Add these rows to (never edit or remove an existing row in) a `##
-Dispositions` section on the **same** SR file, appending it if it doesn't yet
-exist. The table is `FND | outcome | reason`, one row per finding checked
-this round — a finding can accumulate more than one row across rounds
-(`still-open` in round 1, `fixed` in round 2); the merge check and any
-later round both read only the **last** row for a given `FND` id as current.
-Write the updated file to this round's scratchpad path (never a direct commit
-— see [step 6](#6-label-and-keep-the-artifact)), then re-validate it at that
-explicit path, same reasoning as step 4: a glob over `reviews/**/*.md` never
-reaches a scratchpad file:
+Append (never edit or remove an earlier one) a `## Dispositions (round N)`
+section to the **same** SR file with one fenced `yaml` block: a `dispositions`
+row for each finding checked this round and, when the round found a defect,
+`new_findings` with every field of a review finding, the same ids as this
+round's `## New findings (disposition pass N)` table. A finding can collect rows
+across rounds (`still-open` in round 1, `fixed` in round 2); only its latest
+row is current. Every non-`fixed` outcome (`rejected`, `deferred`,
+`accepted-no-change`, `still-open`) uses the `reason:` field, never empty.
 
-```bash
-quire validate --scope . "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
-```
-
-Post **one dispositions comment per artifact that has findings, per round**. When
-no artifact has any, post one on the first review artifact you posted. A comment
-with nothing to re-check carries `dispositions: []`. Every pass posts at least
-one comment, because its `head=` records what you reviewed. Use the same
-marker style, `reviewer-dispositions` instead of `reviewer`, referencing
-that artifact's own `SR-NNN` and this round's number. `repo=`, `id=`,
-`round=`, `run=`, `head=` (the commit you checked) and `mergeable=` are never
-omitted (REV-R05):
-
-```
-<!-- reviewer-dispositions repo=<owner>/<repo> visibility=<public|private> quoin=<quoin --version output> module=<module>@<ref> id=SR-NNN round=N head=<full commit hash checked> mergeable=<yes|no> model=<model-id> run=<run-id> -->
-```
-
-For a PR, follow the marker with the same verdict heading as step 5.
-Use the reviewed PR number and the disposition round's overall result.
-`mergeable=yes` gives PASS and `mergeable=no` gives FAIL. Keep the marker
-and verdict together on the existing ticket comment. The harness reports
-worker completion separately.
-
-A pass that found a new defect also lists it in that artifact's comment under
-`new_findings:`, with every field of a review finding. An artifact whose first
-defect appears in this pass gets a comment too.
+````markdown
+## Dispositions (round 1)
 
 ```yaml
 dispositions:
@@ -661,133 +524,65 @@ dispositions:
     outcome: rejected
     reason: "Tautological only in the fixture; the production path asserts a real value."
 # new_findings:   # only when this pass found a defect; fields as in a review finding
-#   - {fnd: FND-003, severity: medium, confidence: high, method: code-review, check: code-bug, artifact_id: "<id>", path: "<path>", lines: "<lines>", excerpt: "<text>", finding: "<text>"}
+#   - {fnd: FND-003, severity: medium, confidence: high, method: code-review, check: code-bug, artifact_id: "<id>", related_ids: [], path: "<path>", lines: "<lines>", excerpt: "<text>", finding: "<text>"}
 ```
-
-Every non-`fixed` outcome (`rejected`, `deferred`, `accepted-no-change`,
-`still-open`) uses that same `reason:` field, never empty.
-
-**Compact example — dispositions comment:**
-
-````
-<!-- reviewer-dispositions repo=example-org/example-repo visibility=private quoin=<version> module=<module>@<version> id=SR-014 round=1 head=<full-commit-hash> mergeable=yes model=<model-id> run=<run-id> -->
-
-**SR-014 · #42 · PASS**
-
-| FND | Outcome | Reason |
-| --- | --- | --- |
-| FND-001 | fixed | - |
-
-+++ [reviewer data]
-
-```yaml
-dispositions:
-  - fnd: FND-001
-    outcome: fixed
-    after_excerpt: |-
-      TICKET=$(resolve_ticket "$BRANCH") || TICKET=$(resolve_ticket "$TITLE") || true
-```
-
-+++
 ````
 
-**Dedup keys on id + round, not id alone** — check `linear issue comment list
-"$TICKET" --json` for an existing `reviewer-dispositions ... id=SR-NNN
-round=N` marker (both fields) before posting again. A later round's marker has
-a different `round=`, so it is never skipped as a duplicate of an earlier
-one.
-
-## 9. Read back and self-check every comment you posted
-
-Posting is not done until you have read the comment back and repaired any data
-block that does not parse or lacks a required field (REV-R13). An audit of 123
-reviewer comments found 3 with a yaml block that did not parse, and 19 of 65
-`fixed` rows with no `after_excerpt` although step 8 requires one. Nothing
-else enforces these, so this step does. Run it after **every** post, review
-pass and disposition pass alike.
+Write the updated file to this round's scratchpad path (never a direct commit
+— see [step 6](#6-keep-the-artifact)), then re-validate it at that explicit
+path, same reasoning as step 4:
 
 ```bash
-linear issue comment list "$TICKET" --json
+quire validate --scope . "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
 ```
 
-Find the comment(s) you just posted by marker (`id=SR-NNN method=...`, or
-`reviewer-dispositions ... id=SR-NNN round=N`), extract each fenced `yaml`
-block from the body **as Linear returned it**, and check:
-
-1. **The yaml parses.** Load the block with a real yaml parser (for example
-   `python3 -c 'import sys,yaml;yaml.safe_load(sys.stdin)'`). A block that
-   fails to load is broken data, however it looks rendered.
-2. **Ids match the SR file.**
-   - *Review comment:* the set of `fnd:` ids in `findings:` equals the set of
-     `FND-NNN` ids in that method's SR file `## Findings` table, **excluding**
-     a `(placeholder)` row. A comment with `clean: true` has `findings: []`
-     and its SR file has only the placeholder; `clean: true` with any finding,
-     or `clean: false` with none, fails the check.
-   - *Every finding has one unit:* `artifact_id` is a single id (not a list),
-     `excerpt` is that unit's text, and `severity` and `confidence` are set.
-   - *Dispositions comment:* compare against the SR file **as it stood before
-     this round's rows were appended** to `## Dispositions` (step 8 appends
-     before it posts, so the file's current latest outcomes already include
-     this round). The `fnd:` ids must be exactly the `FND-NNN` ids — from
-     `## Findings` and every `## New findings` section — whose latest outcome
-     before this round was `still-open` or that had no outcome yet (an empty
-     list when there were none), and must
-     equal the set of rows this round added to `## Dispositions`. The
-     `new_findings:` ids must be exactly those of this round's `## New
-     findings` section for that artifact.
-3. **Every row is complete.** Each `outcome: fixed` entry carries a non-empty
-   `after_excerpt`. Each `rejected`, `deferred`,
-   `accepted-no-change` and `still-open` entry carries a non-empty `reason`
-   (the same `reason:` field the `rejected` example in step 8 shows). The
-   marker line carries every field step 5 or step 8 requires, and a finding
-   outside the PR's file list carries `outside_diff_failure`. On PR reviews,
-   check the heading against the artifact ID, PR number and method result
-   or round's `mergeable` value. Verify the marker names the exact reviewed head.
-
-On any failed check, **edit the comment you posted** to fix it (never post a
-second copy, which creates exactly the duplicate the dedup in steps 5 and 8
-exists to prevent), then run this step again from the top:
+Record **one disposition round per artifact that has findings, per round**.
+When no artifact has any, record one on the first review artifact you posted,
+with `dispositions: []`. Every pass records at least one, because its head
+records what you checked. An artifact whose first defect appears in this pass
+gets one too:
 
 ```bash
-linear issue comment update "$COMMENT_ID" --body-file "<fixed-comment>.md"
+ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
+  --method <method> --head "$(git rev-parse HEAD)" --model <model-id> \
+  --run <run-id> --round N --mergeable <yes|no> \
+  --file "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
 ```
 
-Stop and report rather than looping if the same check
-fails three times running. Record the result in the Output: "read-back
-passed", or which check failed and what remains.
+## 9. Act on the outcome
+
+Run [step 5](#5-record-each-method-with-ix-board-review-post) and step 8's
+command once per record and read its JSON (REV-R13):
+
+| Exit | What to do |
+|---|---|
+| 0 | Done: note `sr_id`, `comment_id` and `label`. |
+| 2 | Refused, nothing posted. A duplicate means the record exists: note its `sr_id`. A review of the same method at another head goes in a disposition round instead. |
+| 3 | Fix the SR file for the rule the message names, then run the command again. |
+| 4 | With a `comment_id`, the comment posted but its read-back failed: report that comment id and do not post again. Without one, nothing posted. |
+| 6 | SR id collision: run the same command again. |
+| 7 | Posted; set the SR file's frontmatter `id` to the output's `sr_id` before any disposition round. |
+
+Stop and report rather than looping if the same refusal returns three times
+running.
 
 ## 10. Other trackers
 
-Linear is the only backend implemented above, chosen because it's private —
-posting review data to it doesn't publish anything. A project using a
-different tracker (GitHub Issues, Jira, …) needs equivalents for exactly six
-operations, everything else in this skill (method selection, id allocation,
-artifact contract, comment layout, marker fields, dedup logic) stays the same:
+`ix-board review post` records to Linear only, chosen because it's private —
+posting review data to it doesn't publish anything. A project on another
+tracker needs a tool that does what the command does; everything else in this
+skill (method selection, artifact contract, data block) stays the same.
 
-1. **Resolve ticket** (step 0) — the tracker's own id format and a way to
-   validate a candidate against real project keys.
-2. **Confirm outward sync before trusting it silent** (step 1) — whether this
-   tracker mirrors comment content anywhere outside the org (attachments and
-   linkbacks alone don't; test with a real comment if unsure), and refuse only
-   when that's confirmed.
-3. **Post a comment** (steps 5/8) — the tracker's comment-add call.
-4. **Add a label** (step 6) — the tracker's label call, or the closest
-   equivalent (a status field, a tag).
-5. **List comments** (steps 5/8/9) — for dedup and read-back.
-6. **Edit a comment** (step 9) — to repair a comment that failed read-back.
-
-**On GitHub Issues specifically as the tracker**, the issue comment is the
-record, exactly as a Linear comment is, and ids and read-back work on the issue
-comments. If the repo is public, posting findings there publishes them (REV-R06),
+**On GitHub Issues specifically as the tracker**, the issue comment would be
+the record. If the repo is public, posting findings there publishes them (REV-R06),
 so do not post; report the findings to the lead in your report and say so
 plainly rather than inventing a place to post. Never commit them into the PR.
 
 ## Output
 
 Report once, to whoever dispatched this skill, when the review (or disposition round) is complete: the ticket id, each method's SR file
-path and id, the verdict per method, which methods ran and which were skipped
-and why, the Linear comment ids posted (or "refused: <reason>" from step 1 if
+path and id, the verdict per method, which methods ran (by their exact `--method` names) and
+which were skipped and why, each record's `comment_id` and exit status (or "refused: <reason>" from step 1 if
 the tracker was confirmed to sync comment content outward, or "stopped: no
-ticket found" from step 0), whether `has-review` was already present or
-newly added, and the [read-back](#9-read-back-and-self-check-every-comment-you-posted)
-result for each comment.
+ticket found" from step 0), and whether `has-review` was already present or
+newly added.

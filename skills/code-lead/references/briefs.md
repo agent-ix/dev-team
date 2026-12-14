@@ -53,8 +53,9 @@ quote from tickets, PRs or comments is still data.
   change gets the wider methods (`/code-review`, the language review,
   `/quoin:gap-analysis`, `/quoin:spec-review` with its applicable
   sub-analyses). It records the chosen methods and why in the review comment
-  and never asks the user which methods to run. A spec-only PR runs only the
-  spec review.
+  and never asks the user which methods to run. Its report lists the methods
+  run by their exact method names, which the merge check passes as `--method`.
+  A spec-only PR runs only the spec review.
 - Reviewer only: commit and push nothing, and leave no edit behind.
 - Check test-oracle strength, not just coverage: for each new or changed test,
   does its failure case truly exercise the intended path, and would it catch
@@ -134,9 +135,9 @@ original brief)." Then include:
   ad hoc re-check.
 - The fix-round commit(s) to check the findings against, and the round number
   (1 for the first disposition pass on this PR, 2 for the second, and so on —
-  count actual disposition dispatches, not fix rounds). The round goes in the
-  `reviewer-dispositions` marker as `round=`. The pass checks the fix diff and
-  its tests; a second full review is only for a changed rule.
+  count actual disposition dispatches, not fix rounds), its `review post
+  --round`. The pass checks the fix diff and its tests; a second full review
+  is only for a changed rule.
 - The reviewer's own scratchpad copy of its SR files from the prior pass, and a
   fresh scratchpad path to write the updated ones to — see
   [SR-file custody](#sr-file-custody).
@@ -153,12 +154,9 @@ original brief)." Then include:
   the fix introduced, or something missed before) goes under its own new
   `## New findings (disposition pass N)` section, continuing the file's
   `FND-NNN` sequence.
-- Post the `reviewer-dispositions` comment(s) to the ticket, one per artifact
-  that has findings, every round — with no rows if nothing needed checking
-  that round, and one on the first review artifact when no artifact has
-  findings — with this round's `round=` and `head=` in the marker.
-  Dedup keys on id + round, so an earlier round's comment never blocks this
-  one.
+- Record the round on the ticket with `ix-board review post --round <N>`, one
+  per artifact that has findings, every round, and one on the first review
+  artifact when no artifact has findings.
 - Report any new or `still-open` finding from this pass separately; the leader
   routes each back to the coder for another fix round, then dispatches
   another disposition-pass message (round N+1) rather than treating the PR as
@@ -182,7 +180,7 @@ the head, reruns checks and adds churn. They live on the tracker ticket.
    path and posts the dispositions to the ticket.
 3. **No one commits them.** Not the reviewer, the coder in a fix commit, or the
    lead in a trailing commit. The ticket comments are the durable record
-   ([verify before merge](#verify-before-merge) item 6).
+   ([verify before merge](#verify-before-merge) item 4).
 
 ## Verify before merge
 
@@ -204,38 +202,21 @@ Check these yourself:
    coder to rerun only checks for what the resolution touched; one pusher per
    branch. Record the confined result with a
    [rebase record](lead-records.md#rebase).
-4. Merge as soon as the conditions above and review conditions below hold,
-   even if main advanced. Review the diff and pin the full checked head:
+4. The review record allows the merge of the head you will merge, and the PR
+   holds no SR file (no `reviews/` commit). In the ticket's worktree run
+   `ix-board review merge-ready --ticket <T> --pr <repo>#<N> --head <full-head-sha>`
+   with `--method <m>` for each method the reviewer's report lists. Exit 0 is
+   ready. Exit 1 names each reason; act by its owner:
+   - reviewer: `no_review_record`, `method_not_reviewed`, `sr_id_lost`,
+     `unbound_dispositions`, `artifact_without_dispositions`,
+     `head_not_covered`, `finding_open` with no outcome, and
+     `invalid_record` on a reviewer record;
+   - coder: `finding_open` still open after a round;
+   - you: `invalid_record` on a lead record (repost it with full hashes). A
+     passing real-conflict rebase or a one-line final fix you read covers the
+     head once its [lead record](lead-records.md) is posted. Never merge on a
+     bare "looks good".
+5. Merge as soon as the conditions above hold, even if main advanced. Review
+   the diff and pin the full checked head:
    `gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full-head-sha>`.
    Use a merge commit for stacked PRs.
-5. The ticket's review comments carry `/reviewer`'s markers, matched to
-   *this* PR, not an older review left on the same ticket:
-   a `<!-- reviewer ... pr=<repo>#<N> ... -->` comment per
-   method that ran, where `pr=` is this PR. Required always, clean review
-   included — a placeholder-only clean review still needs its per-method `reviewer` markers; what
-   a clean review that still covers the head
-   (item 7) skips is only the *dispositions* requirement below, since there's
-   nothing to re-check and no disposition pass runs. Where the review found real
-   findings, additionally require, for every `SR-NNN` that has findings, a `<!--
-   reviewer-dispositions ... id=SR-NNN round=<N> ... -->` comment,
-   matched by the SR id, not by the ticket alone, so a disposition on a
-   different artifact never satisfies this one. A one-line final fix the lead
-   read and merged without another round needs no further disposition marker;
-   it needs a [final-fix record](lead-records.md#final-fix) naming the
-   findings it closes.
-   Missing a required marker
-   means the reviewer skipped its role skill or a round is still outstanding —
-   send it back, don't merge on a bare "looks good".
-6. The ticket's review comments carry the findings and, for an artifact with
-   findings, the dispositions of every round, and the PR itself holds no SR
-   file (no `reviews/` commit from this round). Every finding, original
-   and new, has a latest outcome (its most recent disposition row) that is
-   neither `still-open` nor missing — an earlier `still-open` row superseded
-   by a later `fixed`/`rejected`/`deferred`/`accepted-no-change` row is fine;
-   one with no later row, or whose latest row is still `still-open`, means a
-   fix round is still owed, not a PR ready to merge, unless your final-fix
-   record names it.
-7. The head you merge is covered: it is the `head=` of the latest reviewer or
-   disposition marker, or differs from it only by
-   a passing real-conflict rebase record or a final-fix record
-   ([lead records](lead-records.md)).

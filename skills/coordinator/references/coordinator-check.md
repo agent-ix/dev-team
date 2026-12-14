@@ -83,9 +83,8 @@ There is one wake path per program:
 - One 30-minute wakeup per program starts the next wake when no turn ends
   sooner: the single job of
   [program-setup step 8](../../program-setup/SKILL.md#8-keep-one-30-minute-wakeup).
-- `ix-board fleet tick --program <program>` is run only by the coordinator,
-  once per wake. It commits actions and ladder rungs to the ledger, so any
-  other caller would consume rungs the coordinator must deliver.
+- The coordinator runs `ix-board fleet tick --program <program>` once per
+  wake.
 - Reuse an existing wake that checks the same program, whatever its name. Add
   no faster or duplicate job; a scheduled prompt never creates another loop.
 - Scheduled cadence jobs never message agents; a failed job appears in the tick
