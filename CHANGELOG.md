@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
-- The skills now require ix-board 0.23.0 or later.
+- The skills require ix-board 0.23.1 or later.
 - Reviewers record each review and disposition round with
   `ix-board review post`, which allocates the SR id, builds and posts the
   comment, adds `has-review` and reads it back. SR files carry a
