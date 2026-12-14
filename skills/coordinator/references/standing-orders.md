@@ -20,7 +20,7 @@ The owner's user instructions are the source of these authorizations; this table
 
 ## Send the answer
 
-Pane control needs a verified Herdr context (`HERDR_ENV=1`); without it, escalate to the lead instead. Find the lane's agent by its exact configured name with `herdr agent list`, then send the order's keys once with `herdr agent send-keys <agent>`, or a one-line answer with `herdr agent prompt <agent> '<text>'`. Never guess a pane id, target the focused pane or read pane text to confirm. The installed `herdr --help` is authoritative.
+Pane control needs a verified Herdr context (`HERDR_ENV=1`); without it, escalate to the lead instead. For a lane on another host, pass that host's Herdr machine as `herdr --machine <machine>` on every command; omit it only for the current server. Find the lane's agent by its exact configured name with `herdr --machine <machine> agent list` (or `agent get <agent>`), then on that same machine send the order's keys once with `herdr --machine <machine> agent send-keys <agent>`, or a one-line answer with `herdr --machine <machine> agent prompt <agent> '<text>'`. A missing or ambiguous match is a blocker: escalate to the lead. Never guess a pane id, target the focused pane or read pane text to confirm. The installed `herdr --help` is authoritative.
 
 ## Answer log
 

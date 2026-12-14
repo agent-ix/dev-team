@@ -10,7 +10,8 @@ This table answers the owner's "who owns X" questions. Name the role and its lan
 | The plan: scope, order, priority, Blocks, lane map and chunks | that team's planner |
 | Lanes per host, and lane capacity discovery | coordinator (orchestrator role), through `ix-board fleet capacity` |
 | Build slots per host | build scheduler (ix-build) |
-| Cleanup of merged-PR worktrees and stale build output on the program's hosts | coordinator (minder role) |
+| Stale build output on the program's hosts | coordinator (minder role), or the coordinator or lane session on each host |
+| Removing a ticket's worktree at close-out | the lane's code lead; the coordinator only when the ticket is closed, every PR merged, the tree clean and pushed, and no live process uses it |
 | Build queues and admission on a host | ix-build, shared by every program on the host |
 | Fleet probes and source defects (`fix_source`) | coordinator, until routed by ticket to the owning repository |
 | Executing tick actions, dialog answers, in-fleet ladder sends | coordinator (minder role) |

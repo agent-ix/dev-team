@@ -220,8 +220,7 @@ allocating and avoids messaging itself. A specialist with no eligible requests
 remains available. Check the [coordination model](../../spec/fleet-coordination-model.md)
 for the distinction between current procedures and proposed automation.
 
-What follows an assignment (no ack, confirmation or re-send, and the
-legacy `sent, scope not stored` case) is
+What follows an assignment (no ack, confirmation or re-send) is
 [coordinator: after an assignment](../coordinator/SKILL.md#after-an-assignment).
 
 Verify, for each lane:

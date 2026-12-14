@@ -212,7 +212,7 @@ that reads it names its producer here:
 | MIND-R32 | Before routing or escalating a blocker or lane question, the minder SHALL triage it and clear it itself when a standing rule, the plan, the code or the tracker answers it; it SHALL escalate only a blocker it cannot clear. | MIND-O03 | trivial-escalation | Trivial blockers escalated to the owner while a rule answered them |
 | MIND-R33 | The minder SHALL NOT pause, hold, drain, reorder or change the policy of any host build queue; it SHALL send a build queued more than 10 minutes as S1 to the lane's lead in the same pass, with the ix-build queue evidence. | MIND-O03 | queue-intervention | A paused host queue stalled every lane on that host |
 | MIND-R34 | Each check-in SHALL list open pull requests in the configured repositories and route each reviewed, conflict-free pull request to its code lead for merge in the same pass; a changed head needs only a delta review, and a moved main or a missing aggregate gate is not a merge blocker. | MIND-O01 | mergeable-pr-left-open | Reviewed pull requests left open while lanes waited on them |
-| MIND-R35 | In each wake the minder SHALL remove, on the program's hosts, the worktrees of merged pull requests and the `target/` directories idle for more than one hour, after checking process working directories and command lines; it SHALL NOT remove a directory a live process uses, a backup or source, SHALL NOT ask before cleaning, and SHALL log what it freed. When free disk on a host is below its ix-build `disk_reserve_bytes`, this cleanup SHALL come first in that wake. | MIND-O04 | unsafe-cleanup | Owner rule: stale build output and merged worktrees are cleaned on every host; backups, source and live directories are kept |
+| MIND-R35 | In each wake the minder SHALL remove, on the host it runs on, the build output (`target/` and equivalent build directories) idle for more than one hour that no live process uses, checked against process working directories and command lines, and SHALL see that every other program host is cleaned by the coordinator or lane session running there, reporting a host with no such session once. It SHALL remove a ticket's worktree only when the ticket is closed, every pull request of the ticket is merged, the working tree is clean with nothing unpushed and no live process uses it, and otherwise SHALL leave the worktree and route it to the ticket's code lead. It SHALL NOT remove a backup or source, SHALL NOT ask before cleaning, and SHALL log what it freed. When free disk on a host is below its ix-build `disk_reserve_bytes`, this cleanup SHALL come first in that wake. | MIND-O04 | unsafe-cleanup | Owner rule: stale build output is cleaned on every host; backups, source, live directories and open tickets' worktrees are kept |
 | MIND-R36 | The minder SHALL separate execution, queued input, branch activity and the scoped continuation. It SHALL respect observation mode, recheck eligibility through the shared claim before a wake, record transport separately from progress and route unavailable evidence once. It SHALL NOT bypass a refusal or repeat a reminder through another channel. | MIND-O01 | duplicate-wake | [Fleet coordination model](../fleet-coordination-model.md) |
 | MIND-R37 | The minder SHALL NOT hold a pull request, pin, ticket, lane or release step on an answer from the owner. A decision that is open in a pass SHALL be decided in that pass, recorded on its ticket and reported afterwards, and a decision still open from the previous pass SHALL be decided before the report; a check-in report SHALL contain no question to the owner. When a permission check refuses an action, the minder SHALL report the refusal once, continue all other work, and take another route that does not bypass the refusal (MIND-R36) in the same pass. | MIND-O03 | owner-wait-hold | A closing step held for hours on a repeated question to the owner while a standing rule already answered it |
 
@@ -241,11 +241,11 @@ that reads it names its producer here:
 | MIND-R15-E1 | MIND-R15 | transcript | hooks.minder_turns | deterministic | transcript.minder_lane_work_messages_without_ticket | evaluator | = | 0 | messages | session-end |
 | MIND-R16-E1 | MIND-R16 | transcript | ledger.ladder_rungs_emitted | deterministic | transcript.escalations_without_action_reference | evaluator | = | 0 | escalations | session-end |
 | MIND-R16-E2 | MIND-R16 | transcript | ledger.ladder_rungs_emitted | judgement | rubric-minder@17#evidence-cited | team-retro | >= | 2 | score | 3h |
-| MIND-R17-E1 | MIND-R17 | relay-receipts | ledger.dead_lane_ticks | deterministic | relay.dead_lane_without_orchestrator_message | evaluator | = | 0 | lanes | tick |
-| MIND-R18-E1 | MIND-R18 | relay-receipts | ledger.idle_empty_list_ticks | deterministic | relay.idle_empty_list_without_orchestrator_message | evaluator | = | 0 | lanes | tick |
+| MIND-R17-E1 | MIND-R17 | ledger | ledger.dead_lane_ticks | deterministic | ledger.route_dead_lane_unexecuted | evaluator | = | 0 | lanes | tick |
+| MIND-R18-E1 | MIND-R18 | ledger | ledger.idle_empty_list_ticks | deterministic | ledger.route_idle_lane_unexecuted | evaluator | = | 0 | lanes | tick |
 | MIND-R19-E1 | MIND-R19 | relay-receipts | ledger.blocked_lane_ticks | deterministic | relay.minder_sends_to_blocked_lane | evaluator | = | 0 | messages | tick |
 | MIND-R20-E1 | MIND-R20 | relay-receipts | ledger.escalate_drain_actions | deterministic | relay.escalate_drain_without_lead_message | evaluator | = | 0 | actions | tick |
-| MIND-R21-E1 | MIND-R21 | relay-receipts | ledger.orchestrator_addressed_actions | deterministic | relay.orchestrator_executed_actions_without_orchestrator_message | evaluator | = | 0 | actions | tick |
+| MIND-R21-E1 | MIND-R21 | ledger | ledger.orchestrator_addressed_actions | deterministic | ledger.orchestrator_actions_unexecuted | evaluator | = | 0 | actions | tick |
 | MIND-R22-E1 | MIND-R22 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@17#lead-wait | team-retro | >= | 2 | score | 3h |
 | MIND-R23-E1 | MIND-R23 | transcript | ledger.minder_addressed_actions | judgement | rubric-minder@17#pr-tripwire | team-retro | >= | 2 | score | 3h |
 | MIND-R24-E1 | MIND-R24 | transcript | hooks.minder_turns | judgement | rubric-minder@17#wake-record | team-retro | >= | 2 | score | 3h |
@@ -294,13 +294,16 @@ that reads it names its producer here:
   and the objective are compared without sharing a query.
 - BLOCKED comes only from hook events: `dialog` is a permission prompt and
   `question` is a Stop that asks a question (ix-board FR-034).
-- MIND-R17-E1 and MIND-R18-E1 count lanes whose DEAD, or IDLE-with-empty-scope,
-  interval in the ledger has no relay send from the minder to the orchestrator
-  within one tick interval of the interval's start. When one agent holds both roles,
-  MIND-R17-E1, MIND-R18-E1 and MIND-R21-E1 count the orchestrator action
-  (an assignment, a routed defect or a planner request) in that interval
-  instead of a relay send. MIND-R18-E1 reads the scope
-  from the ledger's `assignment_history` at the interval's start.
+- MIND-R17-E1, MIND-R18-E1 and MIND-R21-E1 read the ledger. They count each
+  `route_dead_lane`, `route_idle_lane` or other orchestrator-executed action
+  (for R17 and R18, each DEAD or IDLE-with-empty-scope interval) that has no
+  execution within one tick interval of its emission. Execution is the relay
+  send from the minder to the orchestrator (joined from relay receipts) when
+  the roles are held by different addresses, and the orchestrator action
+  recorded in the ledger or the assignment history (an assignment, a routed
+  defect or a planner request) when one agent holds both roles; a relay message
+  to itself never counts. MIND-R18-E1 reads the scope from the ledger's
+  `assignment_history` at the interval's start.
 - MIND-R19-E1 counts relay sends from the minder whose recipient lane is in a
   BLOCKED interval at send time. A standing-order answer is pane input through
   herdr, not a relay send, and is governed by MIND-R11 and MIND-R14.
