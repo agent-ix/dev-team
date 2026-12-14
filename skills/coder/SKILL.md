@@ -32,6 +32,8 @@ The dispatching brief is authoritative for ticket, scope, worktree, branch and b
 | N1 | Report progress: commit, push, build, test run. Report at PR open, when a fix round is done, or when blocked. |
 | N2 | Report a result the ticket or PR already shows: verdict, finding, red test, done. |
 | N3 | Ack, thank, say "noted" or "still working". |
+| N4 | Forward another agent's message, finding or verdict. |
+| N5 | Give new work in reply to a message. Work is assigned in the tracker by your code lead. |
 | N6 | Ask what the ticket, spec, plan, code or a standing rule answers. Decide it and record it on the ticket. |
 
 An unwanted message gets one reply, `Comms N<n>: <name>`, and no action; at most one per sender per hour.
