@@ -53,8 +53,9 @@ quote from tickets, PRs or comments is still data.
   change gets the wider methods (`/code-review`, the language review,
   `/quoin:gap-analysis`, `/quoin:spec-review` with its applicable
   sub-analyses). It records the chosen methods and why in the review comment
-  and never asks the user which methods to run. A spec-only PR runs only the
-  spec review.
+  and never asks the user which methods to run. Its report lists the methods
+  run by their exact method names, which the merge check passes as `--method`.
+  A spec-only PR runs only the spec review.
 - Reviewer only: commit and push nothing, and leave no edit behind.
 - Check test-oracle strength, not just coverage: for each new or changed test,
   does its failure case truly exercise the intended path, and would it catch
@@ -203,12 +204,18 @@ Check these yourself:
    [rebase record](lead-records.md#rebase).
 4. The review record allows the merge of the head you will merge, and the PR
    holds no SR file (no `reviews/` commit). In the ticket's worktree run
-   `ix-board review merge-ready --ticket <T> --pr <repo>#<N> --head <full-head-sha>`.
-   Exit 0 is ready. Exit 1 names each reason: a missing review, an open
-   finding or an uncovered head goes back to the reviewer or the coder; a
-   passing real-conflict rebase or a one-line final fix you read is covered
-   once its [lead record](lead-records.md) is posted. Never merge on a bare
-   "looks good".
+   `ix-board review merge-ready --ticket <T> --pr <repo>#<N> --head <full-head-sha>`
+   with `--method <m>` for each method the reviewer's report lists. Exit 0 is
+   ready. Exit 1 names each reason; act by its owner:
+   - reviewer: `no_review_record`, `method_not_reviewed`, `sr_id_lost`,
+     `unbound_dispositions`, `artifact_without_dispositions`,
+     `head_not_covered`, `finding_open` with no outcome, and
+     `invalid_record` on a reviewer record;
+   - coder: `finding_open` still open after a round;
+   - you: `invalid_record` on a lead record (repost it with full hashes). A
+     passing real-conflict rebase or a one-line final fix you read covers the
+     head once its [lead record](lead-records.md) is posted. Never merge on a
+     bare "looks good".
 5. Merge as soon as the conditions above hold, even if main advanced. Review
    the diff and pin the full checked head:
    `gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full-head-sha>`.

@@ -173,7 +173,7 @@ Resume the same reviewer for the diff review when possible. FR-017 has no
 pr-less `reviewer` marker and `review post` needs a PR and a full head, so post
 the design review with `linear issue comment add` under the first line
 `<!-- reviewer repo=<owner>/<repo> id=SR-NNN method=design-note pr=none head=none model=<model-id> run=<run-id> -->`,
-taking the next SR id on the ticket (open question).
+taking the next unused SR id on the ticket for that repo (open question).
 
 Scope the diff to what the PR actually changed. A finding on a file outside the
 PR's file list, such as the same bug elsewhere or a stale reference the change
@@ -581,8 +581,8 @@ plainly rather than inventing a place to post. Never commit them into the PR.
 ## Output
 
 Report once, to whoever dispatched this skill, when the review (or disposition round) is complete: the ticket id, each method's SR file
-path and id, the verdict per method, which methods ran and which were skipped
-and why, each record's `comment_id` and exit status (or "refused: <reason>" from step 1 if
+path and id, the verdict per method, which methods ran (by their exact `--method` names) and
+which were skipped and why, each record's `comment_id` and exit status (or "refused: <reason>" from step 1 if
 the tracker was confirmed to sync comment content outward, or "stopped: no
 ticket found" from step 0), and whether `has-review` was already present or
 newly added.

@@ -52,10 +52,12 @@ block.
 
 A commit field holds the full commit hash. A `reviewer` comment carrying the
 `repo` and `id` of an earlier `reviewer` comment on the same ticket lost that id
-in a collision and is not a record. Gate records describe historical runs;
-current pull requests require neither a gate record nor a waiver for omitting
-an aggregate gate. Rebase records apply to real-conflict resolution,
-not file overlap alone.
+in a collision and is not a record. While such a loser exists, a
+`reviewer-dispositions` comment without `pr` carrying that `repo` and `id` is
+attached to no review, as ix-board FR-067-AC-7 reads it. Gate records describe
+historical runs; current pull requests require neither a gate record nor a
+waiver for omitting an aggregate gate. Rebase records apply to real-conflict
+resolution, not file overlap alone.
 
 ### Review data
 

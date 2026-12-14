@@ -51,6 +51,7 @@ class LeadHandoffs(unittest.TestCase):
         self.assertIn("--lang", review)
         self.assertIn("--round N --mergeable", rounds)
         self.assertIn("## Dispositions (round 1)\n\n```yaml\ndispositions:", skill("reviewer"))
+        self.assertIn("**`## Review data`** holds one fenced `yaml` block", skill("reviewer"))
 
     def test_host_versions_agree(self):
         def version(file):
