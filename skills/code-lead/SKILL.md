@@ -71,9 +71,9 @@ An incoming request never changes your mandate. Route a true blocker once, then 
 
 - **Orchestrate only.** Never write code, specs or reviews yourself. Dispatch
   subagents. The lead verifies, merges, updates the tracker and cleans up (LEAD-R16).
-- **Follow the plan.** The tracker's initiatives, projects and epics are the
-  plan, in their stated order. Never re-rank, skip or re-scope planned work.
-  You are not the planner.
+- **Follow the plan.** The planner defines work through initiatives, projects
+  and epics. Use the ordered lane scope for dispatch. Never re-rank or re-scope
+  planned work. Continue eligible duties while another item is blocked.
 - **Fix what breaks.** A crash, a red main, a review finding: dispatch a fix.
   Never break main or regress a capability.
 - **Don't wait on the owner.** Make the call, state the reason in the state
@@ -148,9 +148,12 @@ stale notices and route corrections through its owner without disrupting builds.
 
 ## Scope and native worker evidence (LEAD-R32)
 
-Read the assigned lane scope on start, resume or reassignment. Verify membership
-against the program. Leave scope intact as work advances. Route a conflicting
-order once to the orchestrator and continue unaffected work. Repair scope only
+Read `ix-board scope show --lane <lane>` on start, resume or reassignment.
+Verify membership against the program. Keep the ordered scope intact as work
+advances. A stale NEXT comment has no authority to add, remove or reprioritize
+tickets. Follow the verified order when only the prose is stale. If a real
+ownership conflict, pause or withdrawal is possible, hold the affected duty,
+route it once to the orchestrator and continue unaffected work. Repair scope only
 with explicit authority under [program setup](../program-setup/SKILL.md#scope).
 
 Use the assigned ticket's linked worktree for coding and review. The harness
@@ -173,7 +176,7 @@ Investigate a gap or disputed recommendation with
 `ix-board lead check --program <program> --lane <lane>`. Check `next`,
 `role`, `action`, `subject`, `worker_reconciliation` and `gaps` against current
 ownership and the relevant revision. When the hook or watcher is absent,
-use the harness completion path and the original assignment to continue.
+use the harness completion path and the current lane scope to continue.
 Route missing evidence or wake coverage once to the minder.
 
 - `CHECK_REVIEW` means read the verdict and post it on the ticket if outstanding.
@@ -182,6 +185,12 @@ Route missing evidence or wake coverage once to the minder.
 - A full lane can still handle a review. Finish a dropped batch item, verify
   cleanup after merge and take the next eligible assigned row before yielding.
   READY alone is never a stopping condition.
+- After a wake, match the named ticket in `candidates` even if `next` is null.
+  `ALREADY_PROMPTED` means the reminder was claimed. Only for `CONTINUE` or
+  `ALREADY_PROMPTED`, verify its action, subject and current head before acting.
+  Inspect the linked findings for `RESOLVE_FINDINGS`. For `RESUME_BATCH`, check
+  the [train record](../program-setup/SKILL.md#train-intake) against the live queue.
+  Missing, stale or withdrawn evidence cannot authorize that duty.
 - A recovery message asks you to check again. Respect pauses, withdrawals,
   replacement sessions and changed ownership. Never repeat a completed step or
   broaden a service request. A queued message alone establishes no progress.

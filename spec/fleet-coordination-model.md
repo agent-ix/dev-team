@@ -77,6 +77,16 @@ scope:
 
 For an active transfer, freeze new dispatch on the affected ticket and identify the existing worker, worktree, PR and pending reviews. Keep the original owner accountable until the worker reaches a safe handoff or the recipient can adopt that execution. Commit the change of owner and both scope revisions together. If the handoff fails, retain the original assignment and surface the conflict. Never start a second implementation to recover a transfer.
 
+### One assignment order
+
+The planner defines priorities and the orchestrator commits the lane's
+ordered ticket references. Use the current scope for every start, including
+the first start after a review, transfer or approved append. The delivery
+message is a snapshot. A handoff links the scope and describes one block's
+boundaries. Its list of tickets closed by the PR describes acceptance only.
+An old comment cannot reorder work. A possible competing claim or withdrawal
+needs reconciliation before the affected duty can proceed.
+
 ## Operating cycle
 
 | Trigger | Deterministic work | Decision left to a person or model |
@@ -183,12 +193,30 @@ The full state model above describes the roles. The lead guard evaluates a narro
 
 A check or reconciliation can populate the one-minute GitHub cache. The Stop hook reads it without a fleet or GitHub scan. The watcher reconciles the selected roster at startup and periodically. Lane events trigger a narrower check. An explicit reconciliation can handle an external build, dependency or review change sooner. A missed transition remains observable until the source changes or a later check confirms progress.
 
+### Review and train evidence
+
+A session's execution state and its remaining responsibility can change
+independently. An idle lead with a PR awaiting a verdict still owns the
+review outcome. An available review lane has no duty until it receives a
+matching request. Compare time in the current state with the time of last
+verified progress separately. Neither clock alone proves that work stopped.
+
+Use the [existing review comment](functional/FR-017-role-evaluation-records.md#review-data)
+and [train intake record](../skills/program-setup/SKILL.md#train-intake).
+Reconcile those records against the current assignment and GitHub evidence.
+The reviewer and integrator produce the artifacts required by their jobs.
+The tools derive changes and handle wake delivery. No extra model-authored
+event, duplicate queue or acknowledgement is required.
+
 ### Field replays
 
 Use the reported incidents as test inputs. Preserve the original ownership boundaries.
 
 | Incident | Expected decision |
 |---|---|
+| QSL-4473 receives FAIL on the current head of #5769 while its owner is idle | Check findings for that head, subject to the current assignment and execution guards. A different head or an unmarked comment cannot authorize recovery. |
+| QSL-4559 receives READY for draft #5756 | Withhold staging. Only a current, qualified member of a bound train queue can prompt intake. |
+| Settle or fix-1 receives a stale NEXT list | Preserve the current lane scope. Recheck contested ownership and continue other eligible duties. |
 | QSL-4419 has an unposted result on #5697 and returned work on #5655 | Check the requested PR only. A worker completion cannot authorize a merge. |
 | QSL-4462 has findings and QSL-4428 has a failing check | Prefer the unresolved duty within the assignment. Verify the head before acting. |
 | QSL-4534 dropped from a batch, QSL-4421 preparation remains, or QSL-4540 has a ready integration batch | Check the outstanding assigned slice or service request. Preserve the original ticket scope. |

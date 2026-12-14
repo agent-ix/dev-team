@@ -139,6 +139,14 @@ For manual assignments, follow both steps in order (ORCH-R02):
 1. Set the tracker assignee of every ticket in the chain.
 2. `ix-board fleet assign <lane> <ticket>... --description "<Block or chain in one line>"` (ix-board FR-035). It sets the lane scope and sends the order; send no other message about it. A whole Block may go in one assignment, its steps in order.
 
+Read the committed order with `ix-board scope show --lane <lane>`. The
+assignment message is generated from this write. Keep the description to
+the outcome and use the [handoff template](../handoff/SKILL.md#assignment-template)
+for constraints. Never maintain a second lane queue in a comment or brief.
+To change priorities, revalidate ownership and replace the full assignment.
+Use [role bindings](../program-setup/SKILL.md#configure-a-request-only-lane)
+for review and train requests. A request cannot transfer an author's tickets.
+
 A failed tracker write is a defect; route it (ORCH-R08). For each manual assignment:
 
 1. An assignment is a block of references (tickets, projects or initiatives) in plan order with a `--description` naming the block. Order indicates priority only (ORCH-R01). Keep all existing duties in any replacement assignment.

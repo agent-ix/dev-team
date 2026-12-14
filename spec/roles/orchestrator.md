@@ -60,6 +60,10 @@ Targets are initial values. The evaluator's role rows (dev-team FR-008) show
 whether a target is met and whether a rule moves its objective; the director
 proposes changes through a role spec version bump.
 
+The [current lane scope](../fleet-coordination-model.md#one-assignment-order)
+is the only dispatch order. Generate the manual order with `fleet assign`.
+Refer to that scope in handoffs, including after approved replenishment.
+
 ## Cycle
 
 A cycle is one orchestrator tick: the orchestrator's loop interval,
@@ -120,8 +124,8 @@ that cannot be recorded would breach ORCH-R19.
 The plan, its modes, a lane's next item, plan exhausted and assign are the plan
 terms of the [master spec](../spec.md) section 8.1. The plan location comes
 from site configuration, the same entry the minder reads. The plan alone sets
-scope, order, priority and ownership; the orchestrator never reorders, skips,
-adds or re-scopes plan items.
+priorities and intended ownership. The orchestrator commits lane scope in
+plan order. It never reorders, skips, adds or re-scopes plan items on its own.
 
 | Plan mode | Selection |
 |---|---|

@@ -57,6 +57,14 @@ not file overlap alone.
 
 ### Review data
 
+For PR recovery, the first nonblank line following a reviewer or disposition
+marker carries the SR identifier, PR number and verdict, for example
+`**SR-014 · #42 · FAIL**`. An initial PASS means this method is clean. On
+dispositions, PASS matches `mergeable=yes` for the checked head and FAIL
+matches `mergeable=no`. A single heading cannot establish final approval.
+An older comment without this heading remains evaluation evidence. Do not
+rewrite history or infer a verdict from free text.
+
 A `reviewer` data block holds `clean`, `scope` and `findings`. Each finding
 holds `fnd`, `severity`, `confidence`, `method`, `check`, `artifact_id`,
 `path`, `lines`, `excerpt` and `finding`. A finding whose `path` is not in the

@@ -57,10 +57,18 @@ unavailable: name the gap and do not claim the check passed.
 
 ## Assignment template
 
+The orchestrator commits the ordered lane scope through
+`ix-board fleet assign <lane> <ticket>... --description "<outcome>"`.
+Use this brief for the block's decisions and acceptance evidence. Link the
+live scope instead of copying a NEXT queue into a ticket, chat or handoff.
+A proposed brief has no dispatch authority until the assignment is stored.
+When the scope changes, the reader uses the current order.
+
 Fill every field with a concrete value before emitting:
 
 ```text
-PROGRAM AND LANE: <program, verified address, role, scope references in order>
+PROGRAM AND LANE: <program, verified address and role>
+ORDER SOURCE: ix-board scope show --lane <verified address>
 OWNERSHIP: <accountable lead, assigned slice and evidence of claim>
 BLOCK: <name and the ONE outcome>
 TICKETS: <every existing ticket this block closes, or None with reason>
@@ -73,7 +81,7 @@ DONE: <exact named test filters or targets, run once at the PR head; ix-build ow
 REVIEW: <named person, address or configured reviewer role; one independent reviewer; no second full pass>
 MERGE: gh pr merge <N> -R agent-ix/<repo> --squash --admin --match-head-commit <full head sha>
 CLOSE: <accountable lead verifies every slice and closure obligation, records PR evidence, then closes the ticket>
-NEXT: <the next block when this closes, or None with reason>
+NEXT: read the current lane scope and take its next eligible duty within capacity
 BLOCKED: <the concrete action instead of waiting, including where to record the blocker>
 OUT: <work not included in this block>
 ```
@@ -109,8 +117,9 @@ and route the gap. Existing review or test requests confer no implementation
 ownership. A handoff file alone never changes scope.
 
 An item blocked by a wait still needs an owner and a next action. State which
-ticket, PR or lease records the wait. Do not leave a lane idle: name its next
-block or the owner who must assign it.
+ticket, PR or lease records the wait. Continue eligible work in the current
+lane scope. If nothing qualifies, identify the wait or the owner of the next
+assignment.
 
 ## Worked overlap example: QSL-4268 cohort
 
@@ -165,7 +174,7 @@ DONE: once at frozen PR head via `ix-build run --owner peter@terra:tc7 --ticket 
 REVIEW: not recorded in the source; resolve one named independent reviewer before dispatch; no second full pass
 MERGE: gh pr merge <N> -R agent-ix/filament-spec-language --squash --admin --match-head-commit <full head sha>
 CLOSE: set QSL-4297, QSL-4253 and QSL-4291 Done with the PR link; keep QSL-4268 open until Codegen #980 merges
-NEXT: the next unblocked block in the plan
+NEXT: read the current lane scope and take its next eligible duty within capacity
 BLOCKED: record the owner, conflicting PR and required decision on QSL-4268, then take the next unblocked block
 OUT: adopting the later FSpec #1024 pin and the separate bare-Message regressions owned by #5087
 ```

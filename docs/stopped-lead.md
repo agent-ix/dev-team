@@ -26,14 +26,22 @@ Check that `ix-board lead recover --help` and `agent-msg work recover --help` ar
 
    Match the lane address. Respect pauses. Compare the open turn, relay queue and branch activity separately. Queued input can arrive while the lead works. A quiet branch alone cannot prove the lead stopped.
 
-2. Compare the two assignments in the same terminal.
+   An idle session may still own open PRs. For example, a reviewer can
+   finish after the lead ends its turn. Check for new evidence on every
+   assigned ticket before treating a lead as available.
+
+2. Compare the program and the ordered assignment in the same terminal.
 
    ```sh
    ix-board scope status --program QSL --json
    ix-board scope status --lane luna:QSL:luna-codex-1 --json
    ```
 
-   Verify that the ticket belongs to the program and lane. Check the ticket's blockers and open pull requests.
+   Verify that the ticket belongs to the program and lane. Check the ticket's
+   blockers and open pull requests. The current lane scope supplies the order.
+   When a handoff comment lists different tickets, use the verified scope and
+   route unresolved ownership conflicts to the orchestrator. Continue unrelated
+   duties. Never add an unassigned ticket because a comment says NEXT.
 
 3. Check worker activity and the next duty.
 
@@ -44,6 +52,16 @@ Check that `ix-board lead recover --help` and `agent-msg work recover --help` ar
    Read `worker_reconciliation` for each observed worker. Check the parent session and worktree when the ticket is unknown. A worker can resume after finishing. A returned review may still need a verdict on the ticket.
 
    Read `action`, `next` and `subject`. For `CHECK_REVIEW`, verify whether the reviewer posted the verdict on the ticket. For `CHECK_BUILD`, inspect the failure on the named revision. Give the minder any missing or stale evidence from `gaps`.
+
+   After a wake, look up the named ticket in `candidates`. When the watcher
+   already claimed a reminder, `next` can be null and the status can be
+   `ALREADY_PROMPTED`. Confirm the action still applies.
+
+   | Evidence | What to check |
+   |---|---|
+   | A reviewer posted FAIL | Match the marked comment to the linked PR and its current head. A stale review cannot request changes on a newer head. |
+   | The train has a READY line | Check the [train binding](../skills/program-setup/SKILL.md#train-intake), the source ticket, the exact PR head and later dispositions. A draft cannot enter the train. |
+   | A reviewer has no request | Leave the seat available. Check the coordinator's request binding if work was expected. |
 
 4. Preview recovery without sending a reminder.
 

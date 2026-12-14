@@ -340,8 +340,13 @@ a fenced code block, never YAML frontmatter.
 **Layout, in order:**
 
 1. The marker line (first line, always).
-2. A short human-readable table — what a person skimming the ticket needs.
-3. The full machine-readable data, as a fenced `yaml` block, wrapped in a
+2. For a PR, put the verdict on the first nonblank line after the marker.
+   Use `**SR-014 · #42 · FAIL**` for findings or `**SR-014 · #42 · PASS**`
+   for a clean method. Substitute the actual SR and PR numbers. A clean
+   method alone cannot approve the PR. Leave design notes without a PR
+   outside this convention.
+3. A short human-readable table for findings, when present.
+4. The full machine-readable data, as a fenced `yaml` block, wrapped in a
    `+++ [reviewer data] ... +++` collapsible section so the comment stays
    readable — confirmed above to survive read-back unchanged, so there's no
    reason to leave it expanded.
@@ -457,6 +462,8 @@ Every `trace: wrong` binding has a matching `check: trace` finding.
 ````
 <!-- reviewer repo=example-org/example-repo visibility=private quoin=<version> module=<module>@<version> id=SR-014 method=code-review lang=py pr=example-repo#42 head=<full-commit-hash> model=<model-id> run=<run-id> -->
 
+**SR-014 · #42 · FAIL**
+
 | FND | Severity | Check | Summary |
 | --- | --- | --- | --- |
 | FND-001 | high | soundness | Ticket regex is case-sensitive; never matches a lowercase branch name |
@@ -487,7 +494,7 @@ bindings: []
 +++
 ````
 
-A clean review posts the marker, no table rows, and `clean: true` with
+A clean PR review posts the marker and PASS heading, no table rows, and `clean: true` with
 `findings: []` (still listing every unit in `scope` as `examined`).
 
 Post it:
@@ -633,6 +640,12 @@ omitted (REV-R05):
 <!-- reviewer-dispositions repo=<owner>/<repo> visibility=<public|private> quoin=<quoin --version output> module=<module>@<ref> id=SR-NNN round=N head=<full commit hash checked> mergeable=<yes|no> model=<model-id> run=<run-id> -->
 ```
 
+For a PR, follow the marker with the same verdict heading as step 5.
+Use the reviewed PR number and the disposition round's overall result.
+`mergeable=yes` gives PASS and `mergeable=no` gives FAIL. Keep the marker
+and verdict together on the existing ticket comment. The harness reports
+worker completion separately.
+
 A pass that found a new defect also lists it in that artifact's comment under
 `new_findings:`, with every field of a review finding. An artifact whose first
 defect appears in this pass gets a comment too.
@@ -657,6 +670,8 @@ Every non-`fixed` outcome (`rejected`, `deferred`, `accepted-no-change`,
 
 ````
 <!-- reviewer-dispositions repo=example-org/example-repo visibility=private quoin=<version> module=<module>@<version> id=SR-014 round=1 head=<full-commit-hash> mergeable=yes model=<model-id> run=<run-id> -->
+
+**SR-014 · #42 · PASS**
 
 | FND | Outcome | Reason |
 | --- | --- | --- |
@@ -724,7 +739,9 @@ block from the body **as Linear returned it**, and check:
    `accepted-no-change` and `still-open` entry carries a non-empty `reason`
    (the same `reason:` field the `rejected` example in step 8 shows). The
    marker line carries every field step 5 or step 8 requires, and a finding
-   outside the PR's file list carries `outside_diff_failure`.
+   outside the PR's file list carries `outside_diff_failure`. On PR reviews,
+   check the heading against the artifact ID, PR number and method result
+   or round's `mergeable` value. Verify the marker names the exact reviewed head.
 
 On any failed check, **edit the comment you posted** to fix it (never post a
 second copy, which creates exactly the duplicate the dedup in steps 5 and 8
