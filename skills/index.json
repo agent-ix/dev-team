@@ -32,7 +32,7 @@
     },
     {
       "name": "coordinator",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "files": [
         "SKILL.md",
         "references/coordinator-check.md",
@@ -72,7 +72,7 @@
     },
     {
       "name": "handoff",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "files": [
         "SKILL.md"
       ]
@@ -89,7 +89,7 @@
     },
     {
       "name": "program-setup",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "files": [
         "SKILL.md"
       ]
@@ -133,7 +133,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "files": [
         "SKILL.md",
         "references/measures.md",

@@ -1,7 +1,7 @@
 ---
 name: program-setup
 description: Set up or repair one program's coordination configuration. The single home for the program, its roles, its `lanes` roster, the program scope and lane scopes, registration, Stop hook, fixed approvals, recovery coverage, enforcement and retro config. Each step has a command and a verification command, and every step is safe to rerun. Use before a coordinator runs a program, when the coordinator Stop hook reports findings nobody can act on, when a program or lane scope must be set, or when asked where a program setting lives.
-version: 0.7.0
+version: 0.8.0
 ---
 
 # Program setup
@@ -51,6 +51,7 @@ there is refused).
 | Orchestrator (the coordinator's address) and planner addresses | Program record, `orchestrator` and `planner` | Step 2 (`ix-board program set`) | `ix-board program show P` |
 | Program scope | Program record, `scope` | Step 3 | `ix-board scope show --program P` |
 | Repositories | Program record, `repos` | Step 3 (`ix-board program repo`) | `ix-board program check P` |
+| Assignment mode: `blocks`, `chunks` or `ready_queue` | Program record, `assignment` | Step 3 (`ix-board program set P --assignment`) | `ix-board program show P` |
 | Lane roster | Program record, `lanes` | Step 4 | `ix-board program lane list P` |
 | Lane scope | Relay lane scope | Step 5 | `ix-board scope show --lane <lane>` |
 | Program a command reads | `--program P`, else the default resolution (step 1) | none | `ix-board program list --mine --json` |
@@ -62,7 +63,8 @@ there is refused).
 | Recurring program jobs | `cadence.json` beside the ix-board file | Edit the file | `ix-board cadence due --program P` |
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 | Step 10 |
 | Build admission, memory budget, disk floor | ix-build host policy on each host | ix-build | `ix-build policy show` |
-| Plan file, tooling lead, owner | Setup record `setup.toml` | Step 11 | Read the file |
+| Plan file, common-rules comment, tooling lead, owner | Setup record `setup.toml` | Step 11 | Read the file |
+| Remote shell to each other program host | Setup record `setup.toml`, `[hosts.<host>] shell` | Step 11 | Run `ix-board hygiene check --json` through it |
 | Setup log and coordinator records | The dev-team state directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
@@ -70,8 +72,8 @@ there is refused).
 read by `fleet saturation` and `fleet tick`; `[fleet_tick] lane_capacity` is
 refused. `[fleet_tick]` holds `standing_orders_path`, `default_busy_target`,
 `busy_targets`, `stale_pr_after_secs`, `drain_build_window_secs` and
-`drain_cap_secs`. Roles, repositories, the Linear team, the scope, the lanes
-and enforcement live only in the program record. A `fleet tick` run outside
+`drain_cap_secs`. Roles, repositories, the Linear team, the scope, the lanes,
+the assignment mode and enforcement live only in the program record. A `fleet tick` run outside
 `cadence run` (a timer, cron or ssh) passes `--scheduled-job <id>` naming a
 `fleet_tick` job of the cadence manifest.
 
@@ -139,7 +141,7 @@ ix-board program set P --orchestrator host:workspace:coordinator-tab --planner h
 ```
 
 `program set` also changes `--coordinator`, `--workspace`, `--linear-team`,
-`--feedback-project` and `--enforce` later, and rewrites only the keys it is given.
+`--feedback-project`, `--assignment` and `--enforce` later, and rewrites only the keys it is given.
 
 Roles are not worker lanes; never add them to `lanes`. Only the coordinator,
 as orchestrator, runs `ix-board fleet assign` for the program's lanes.
@@ -147,7 +149,7 @@ as orchestrator, runs `ix-board fleet assign` for the program's lanes.
 Verify: `ix-board program show P` lists the planner address and the same
 address for `coordinator` and `orchestrator`.
 
-## 3. Set the program scope and repositories
+## 3. Set the program scope, repositories and assignment mode
 
 ```bash
 ix-board scope set --program P "Initiative name" project:<uuid> TEAM-12 --description "What the program delivers"
@@ -174,6 +176,21 @@ ix-board program check P
 `program check` exits 0 when every reference exists in Linear and every
 repository on GitHub. It lists projects of the scoped initiatives that the
 scope does not hold: add them or leave them out on purpose.
+
+Set the assignment mode to the mode the plan declares: `blocks`, `chunks` or
+`ready_queue` (the default, which the record does not store):
+
+```bash
+ix-board program set P --assignment blocks
+```
+
+Outside `ready_queue` the tick asks no planner for ready tickets and fixed
+approvals do not replenish; only `blocks` accepts `fleet assign --block`. A
+lane already working a Block when the mode changes is seeded as the
+[coordinator](../coordinator/SKILL.md#assigning-work) describes.
+
+Verify: `ix-board program show P` prints `assignment: blocks` (or the mode
+you set).
 
 ## 4. Keep `lanes` as the roster
 
@@ -471,7 +488,12 @@ Write values no tool stores to the setup record,
 ```toml
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
+common_rules = "Link to the tracker comment that holds the program's common rules"
 tooling_lead = "host:workspace:tab"
+
+# One table per program host other than the coordinator's, after the keys above.
+[hosts.HOST]
+shell = "Command prefix that runs a command on that host"
 ```
 
 Append each step's verification result, with its UTC time, to the setup log,
