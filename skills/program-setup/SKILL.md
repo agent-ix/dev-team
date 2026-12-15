@@ -64,6 +64,7 @@ there is refused).
 | Retro configuration | `config.json` in `$TEAM_RETRO_HOME/<team>/` | Step 10 | Step 10 |
 | Build admission, memory budget, disk floor | ix-build host policy on each host | ix-build | `ix-build policy show` |
 | Plan file, common-rules comment, tooling lead, owner | Setup record `setup.toml` | Step 11 | Read the file |
+| Remote shell to each other program host | Setup record `setup.toml`, `[hosts.<host>] shell` | Step 11 | Run `ix-board hygiene check --json` through it |
 | Setup log and coordinator records | The dev-team state directory | Step 11 | List the directory |
 
 `[fleet.capacity_limits.<host>]` holds `build_slots`, `lane_capacity` and
@@ -488,6 +489,10 @@ Write values no tool stores to the setup record,
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
 common_rules = "Link to the tracker comment that holds the program's common rules"
+
+# One table per program host other than the coordinator's.
+[hosts.HOST]
+shell = "Command prefix that runs a command on that host"
 tooling_lead = "host:workspace:tab"
 ```
 

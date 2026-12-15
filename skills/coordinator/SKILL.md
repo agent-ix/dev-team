@@ -41,7 +41,9 @@ Choose from the plan, in the mode of the program's `assignment` setting (`ix-boa
 
 - **`blocks`:** the lane's current Block, its unmerged steps in step order; then the first later item that does not wait on an unmerged Block. Never split a Block across lanes, start it before the Block it follows has merged, or give a step to a lane the plan does not name.
 - **`chunks`:** the next unassigned chunk of `ix-board scope plan --program <program> --json`, in `dependency_layer` order, up to the first `ready: false` item.
-- **`ready_queue`** (the default): `ix-board scope status --program <program> --json`, only when the plan declares this mode or there is no plan.
+- **`ready_queue`** (the default): `ix-board scope status --program <program> --json`.
+
+The setting alone decides the mode. A plan whose declared mode differs from it is a setup blocker: fix it with `ix-board program set <program> --assignment <mode>` before assigning.
 
 The Block steps below (plan entry, `--block`, `scope blocks`) apply in `blocks` mode only; `fleet assign --block` is refused in any other mode.
 
@@ -73,9 +75,9 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 ### Block flags
 
-`scope blocks` exits 1 while any flag, finding list or unread source remains. Act on each in the wake it appears:
+`scope blocks` exits 1 while any flag, finding list or unread source remains. Act on each in the wake it appears. The first column names the per-Block value in each Block's `flags`; a name in parentheses, and `unlabelled_prs` and `unavailable`, are top-level lists of the report.
 
-| Flag | Action |
+| Per-Block flag (top-level list) | Action |
 |---|---|
 | `several_blocks` (`tickets_in_several_blocks`) | Keep the label of the Block the plan gives the ticket; remove the other. |
 | `several_prs_in_repo` | Send the Block's code lead the PRs to fold into one (S4). |
@@ -106,7 +108,7 @@ Most blockers are answered by a rule, the plan, the code or the tracker. Clear t
 
 Assignment, merges and plan order belong to the program. Build queues, build admission and capacity records belong to a host that several programs share: act on them only through the host's tools (`ix-build`, `ix-board fleet capacity` as [capacity](references/capacity.md) describes) and its scheduled jobs.
 
-Cleanup of stale build output on every program host is yours (MIND-R35). On your host, run `ix-board hygiene check --json --idle-minutes 60`, then `ix-board hygiene clean --apply --idle-minutes 60`. The tool acts on the local host only and removes only build directories (`target/`) that complete process evidence proves idle for an hour. Each host cleans itself with a `hygiene` cadence job: read `cleanup_job` from `ix-board hygiene check --json` run on each program host. A host whose job is not `configured` or is `overdue` is a blocker you fix in this wake (its `hygiene` job in that host's `cadence.json`), not a host to report as uncovered. Below the host's ix-build disk reserve (`ix-build policy show`), cleanup comes before anything else. Never ask first, and log what was freed.
+Cleanup of stale build output on every program host is yours (MIND-R35). On your host, run `ix-board hygiene check --json --idle-minutes 60`, then `ix-board hygiene clean --apply --idle-minutes 60`. The tool acts on the local host only and removes only build directories (`target/`) that complete process evidence proves idle for an hour. Each host cleans itself with a `hygiene` cadence job, and `ix-board hygiene check --json` reports only the job of the host it runs on (`cleanup_job`). Read your own host's job directly, and each other program host's by running the same command on that host through its remote shell in the [setup record](../program-setup/SKILL.md#where-each-setting-lives). Fix a job that is not `configured` or is `overdue` in this wake (its `hygiene` job in that host's `cadence.json`). A host you cannot reach, or whose job you cannot fix, is a blocker: report it to the owner once (`agent-msg escalate`), naming the host. It is never skipped as uncovered or counted as clean. Below the host's ix-build disk reserve (`ix-build policy show`), cleanup comes before anything else. Never ask first, and log what was freed.
 
 The code lead removes a ticket's worktree at close-out. Remove one yourself only when all of these hold: its ticket is closed, every PR of the ticket is merged, the working tree is clean with nothing unpushed, and no live process uses it (check process working directories and command lines). Otherwise leave it and route the stale worktree to its lead.
 

@@ -9,7 +9,8 @@
   `evidence_complete`, and keeps acting on the other lanes when one row is not.
 - Set each program's assignment mode with
   `ix-board program set <program> --assignment blocks|chunks|ready_queue`.
-  `ready_queue` is the default.
+  `ready_queue` is the default. The setting alone decides the mode; set it to
+  the mode the plan declares.
 - In `blocks` mode the coordinator writes each Block into the program's plan,
   assigns it with `ix-board fleet assign --block <slug>` in an order that links
   the program's common-rules comment, and acts on the flags of
@@ -18,8 +19,10 @@
 - Each coordinator wake also updates tickets a merge unblocked, reads main's
   status and the latest tag, fixes a build queued over 10 minutes and checks
   every program host's cleanup job (`cleanup_job` in
-  `ix-board hygiene check --json`). A host without a running cleanup job is a
-  blocker to fix.
+  `ix-board hygiene check --json`), on other hosts through the remote shell in
+  a `[hosts.<host>]` table of `setup.toml`. A host without a running cleanup
+  job is a blocker to fix; one the coordinator cannot reach or fix goes to the
+  owner.
 - Tool problems go through `ix-board problem report`; the tooling lead gets a
   message only when one is set.
 - Role specs: minder version 23, orchestrator version 19. Rubrics:
