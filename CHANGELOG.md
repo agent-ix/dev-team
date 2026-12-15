@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.14.0
+
+- The skills require ix-board 0.24.0 or later.
+- Readers of the `fleet status`, `fleet tick`, `coordinator check` and
+  `lead list` JSON read `evidence_complete`, which replaces `complete`. The
+  coordinator acts on a lane only when that lane's own row is
+  `evidence_complete`, and keeps acting on the other lanes when one row is not.
+- Set each program's assignment mode with
+  `ix-board program set <program> --assignment blocks|chunks|ready_queue`.
+  `ready_queue` is the default.
+- In `blocks` mode the coordinator writes each Block into the program's plan,
+  assigns it with `ix-board fleet assign --block <slug>` in an order that links
+  the program's common-rules comment, and acts on the flags of
+  `ix-board scope blocks` in each wake. Add `common_rules` to the program's
+  `setup.toml`.
+- Each coordinator wake also updates tickets a merge unblocked, reads main's
+  status and the latest tag, fixes a build queued over 10 minutes and checks
+  every program host's cleanup job (`cleanup_job` in
+  `ix-board hygiene check --json`). A host without a running cleanup job is a
+  blocker to fix.
+- Tool problems go through `ix-board problem report`; the tooling lead gets a
+  message only when one is set.
+- Role specs: minder version 23, orchestrator version 19. Rubrics:
+  `rubric-minder` version 18, `rubric-orchestrator` version 10.
+
 ## 0.13.0
 
 - The skills require ix-board 0.23.1 or later.
