@@ -21,8 +21,8 @@
   every program host's cleanup job (`cleanup_job` in
   `ix-board hygiene check --json`), on other hosts through the remote shell in
   a `[hosts.<host>]` table of `setup.toml`. A host without a running cleanup
-  job is a blocker to fix; one the coordinator cannot reach or fix goes to the
-  owner.
+  job is a blocker to fix; one the coordinator cannot reach or fix is reported
+  through `ix-board problem report`.
 - Tool problems go through `ix-board problem report`; the tooling lead gets a
   message only when one is set.
 - Role specs: minder version 23, orchestrator version 19. Rubrics:

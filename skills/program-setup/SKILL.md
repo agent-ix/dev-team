@@ -489,11 +489,11 @@ Write values no tool stores to the setup record,
 owner = "Name of the person who owns the program"
 plan = "/absolute/path/plan.md"
 common_rules = "Link to the tracker comment that holds the program's common rules"
+tooling_lead = "host:workspace:tab"
 
-# One table per program host other than the coordinator's.
+# One table per program host other than the coordinator's, after the keys above.
 [hosts.HOST]
 shell = "Command prefix that runs a command on that host"
-tooling_lead = "host:workspace:tab"
 ```
 
 Append each step's verification result, with its UTC time, to the setup log,
