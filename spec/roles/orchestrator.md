@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 18
+version: 19
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -25,6 +25,8 @@ relationships:
   - target: ix://agent-ix/ix-board/FR-039
     type: depends_on
   - target: ix://agent-ix/ix-board/FR-041
+    type: depends_on
+  - target: ix://agent-ix/ix-board/FR-069
     type: depends_on
   - target: ix://agent-ix/ix-relay/FR-058
     type: depends_on
@@ -136,14 +138,23 @@ terms of the [master spec](../spec.md) section 8.1. The plan location comes
 from site configuration, the same entry the minder reads. The plan alone sets
 priorities and intended ownership. The orchestrator commits lane scope in
 plan order. It never reorders, skips, adds or re-scopes plan items on its own.
+The mode is the program record's `assignment` setting (ix-board FR-019):
+`blocks`, `chunks` or `ready_queue`, the default. It matches the mode the plan
+declares.
 
 | Plan mode | Selection |
 |---|---|
-| wave/Block | Each unmerged step of a Block goes, in step order, to the lane the plan names for it: the Block's owner lane unless the plan gives that step to another lane. The orchestrator never splits a Block across lanes itself, never starts a Block before the Block it is sequenced after has merged, and never gives a step to a lane the plan does not name for it. When the lane's current Block is done, or waits on the Block it is sequenced after, the lane gets the first later item that does not wait: its lane-map next Block, then the queue behind the Blocks in plan order. |
-| chunk | The next unassigned chunk from `ix-board scope plan` with the program scope or the plan's selectors and size goes to one lane as one chain in the chunk's order. |
-| ready queue | The first eligible program `ready_queue` item from `ix-board scope status --program <program> --json`. Used only when the plan declares this mode or no plan is configured. |
+| `blocks` | Each unmerged step of a Block goes, in step order, to the lane the plan names for it: the Block's owner lane unless the plan gives that step to another lane. The orchestrator never splits a Block across lanes itself, never starts a Block before the Block it is sequenced after has merged, and never gives a step to a lane the plan does not name for it. When the lane's current Block is done, or waits on the Block it is sequenced after, the lane gets the first later item that does not wait: its lane-map next Block, then the queue behind the Blocks in plan order. |
+| `chunks` | The next unassigned chunk from `ix-board scope plan` with the program scope or the plan's selectors and size goes to one lane as one chain in the chunk's order. |
+| `ready_queue` | The first eligible program `ready_queue` item from `ix-board scope status --program <program> --json`. Used only in this mode, which applies when the plan declares it or no plan is configured. |
 
-The ready queue never chooses or orders work in the wave/Block or chunk
+In `blocks` mode the orchestrator writes each Block into the program's plan
+before assigning it, then assigns it with one `ix-board fleet assign --block
+<slug>` order whose description links the program's common-rules comment
+(ix-board FR-035, FR-069). Each cycle it reads `ix-board scope blocks` and acts
+on every flag in that cycle.
+
+The ready queue never chooses or orders work in the `blocks` or `chunks`
 modes. Before each send, every blocker of a chain ticket (`ix-board chain`)
 must be done, earlier in the same chain, or in a Block the plan sequences
 earlier. Any other blocker is a plan defect: the orchestrator sends it to the
@@ -323,10 +334,10 @@ that reads it names its producer here:
 | ID | Rule | Objective | Class | Source |
 |---|---|---|---|---|
 | ORCH-R01 | Every assignment to a lane SHALL be a block of references (initiatives, projects or tickets) in plan order, with an optional scope description. The order SHALL indicate priority only. Each assignment names its outcome and preserves any outstanding obligations. | ORCH-O05 | vague-assignment | Vague "next ready" orders, MONITORING-DESIGN |
-| ORCH-R02 | A fixed approval SHALL use atomic append and recovery without a second order. Every manual assignment SHALL set the tracker assignee of each ticket in the chain and then be sent with `ix-board fleet assign`, which carries the full ticket text, and SHALL NOT rely on the lane reading the tracker. | ORCH-O04 | no-tracker-access | No Linear or GitHub on titan, MONITORING-DESIGN |
+| ORCH-R02 | A fixed approval SHALL use atomic append and recovery without a second order. Every manual assignment SHALL, where lanes have their own tracker users, set the tracker assignee of each ticket in the chain, and SHALL be sent with `ix-board fleet assign`, which carries the full ticket text, and SHALL NOT rely on the lane reading the tracker. | ORCH-O04 | no-tracker-access | No Linear or GitHub on titan, MONITORING-DESIGN |
 | ORCH-R03 | A replenishment watcher SHALL consume only the authorized ordered list with revision checks, skip blocked work, preserve assignment times and route exhaustion once. Outside that mode, every reachable delivery lane SHALL hold at least 2 remaining assigned tickets while the plan has next items for it and one `fleet assign` order can carry them. `fleet assign` replaces the lane scope and never splits an assignment, so the queue is built in one order; an order body over the relay limit (4096 bytes) is refused and the refusal SHALL be routed as a defect (ORCH-R08). | ORCH-O01 | short-queue | Lanes ran dry overnight, 2026-11-23/24 |
 | ORCH-R06 | For automated lanes, the orchestrator SHALL leave unlisted work to the planner, retain blocked IDs and respect the grant target. Outside automated coverage, every coverage gap (an unowned ready plan item no lane scope holds, a delivery queue short of eligible supply under ORCH-R03, or a scope conflicting with authorized ownership) SHALL be closed in the cycle it appears, an unowned ready ticket only by assigning it as ORCH-R33 selects it if it is a plan item, or by sending it to the planner as a plan defect (ORCH-R14) if it is not, except a gap no tool can close (an unowned ready ticket held in the scope of a lane on a stale host, `owner_unreachable`, which `fleet assign` refuses to move, SWM-287), which SHALL be routed as a defect (ORCH-R08) in that cycle. | ORCH-O01 | parked-unowned-work | Ready perf batch parked all night, 2026-11-23/24 |
-| ORCH-R07 | The orchestrator SHALL NOT state that hosts or lanes are in target, healthy or saturated without a `fleet status` run that exited zero with `complete: true`. | ORCH-O01 | failed-probe-as-healthy | 18 "all hosts in target" claims, 2026-11-23/24 |
+| ORCH-R07 | The orchestrator SHALL NOT state that a lane or host is in target, healthy or saturated without a `fleet status` run that exited zero in which that lane's or host's own `evidence_complete` is true, and SHALL NOT state it of the whole fleet unless the report's `evidence_complete` is true. | ORCH-O01 | failed-probe-as-healthy | 18 "all hosts in target" claims, 2026-11-23/24; evidence per lane, SWM-924 |
 | ORCH-R08 | A failed probe or source defect SHALL be fixed, or routed to a named owner with a ticket, in the cycle it first appears; unresolved defects SHALL remain in each cycle's record, and re-notifications SHALL honor shared coordinator suppression. | ORCH-O03 | failed-probe-as-healthy | Terra probe broken all night, 129 "unreachable" readings |
 | ORCH-R09 | No reachable lane SHALL stay idle while the plan has a next item for it. | ORCH-O01 | parked-unowned-work | Terra lanes idle 6 to 10 hours, titan lanes 2 hours, 2026-11-23/24 |
 | ORCH-R10 | Every action the orchestrator executes (`fix_source`, `add_lane`, `need_ready_tickets`, `route_dead_lane`, `route_idle_lane`, a ladder rung 3, `escalate_drain` past the drain cap, and `escalate_stuck`, `escalate_stale_pr` or `escalate_drain` with reason `lead_unresolved`) SHALL be acted on, or rejected only by citing newer fleet status evidence that contradicts it. | ORCH-O03 | minder-evidence-dismissed | Minder saw the idle lanes and was dismissed, 2026-11-23/24 |
@@ -352,7 +363,7 @@ that reads it names its producer here:
 | ORCH-R30 | A lane still draining after the drain cap (default 4 hours) SHALL be escalated to its code lead by the minder's `escalate_drain` send (MIND-R20). An `escalate_drain` addressed to the orchestrator SHALL be acted on under ORCH-R10, citing the ledger action row as its evidence. | ORCH-O06 | capacity-overload | Drain may span cycles, capacity review round 2 |
 | ORCH-R31 | The orchestrator SHALL NOT stop or delete its own recurring loop (cron, loop or wakeup) except on the owner's explicit instruction; a lead's claim that it is halted, or an ambiguous message, is not such an instruction. | ORCH-O01 | loop-removed | IXD's only minder cron deleted on an ambiguous message, 2026-11-23 |
 | ORCH-R32 | The orchestrator SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour; a `fleet assign` order is an assignment, not a message under this rule. | ORCH-O03 | comms-noise | Status polls and FYIs between lanes, code-lead and coder communication rules |
-| ORCH-R33 | A grant SHALL preserve plan order among eligible items. Only independent items may pass a blocked predecessor. For manual assignment, the orchestrator SHALL select every assigned chain from the configured plan in the mode the plan declares, and SHALL NOT reorder, skip, add or re-scope plan items; in wave/Block mode it SHALL send each step only to the lane the plan names for it (the Block's owner unless the plan gives the step to another lane), in step order, SHALL NOT split a Block across lanes the plan does not name, and SHALL NOT start a Block before the Block it is sequenced after has merged. The scoped ready queue SHALL select work only in ready queue mode. Membership in the program SHALL be verified in every mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01 |
+| ORCH-R33 | A grant SHALL preserve plan order among eligible items. Only independent items may pass a blocked predecessor. For manual assignment, the orchestrator SHALL select every assigned chain from the configured plan in the mode the program's `assignment` setting declares, and SHALL NOT reorder, skip, add or re-scope plan items; in `blocks` mode it SHALL send each step only to the lane the plan names for it (the Block's owner unless the plan gives the step to another lane), in step order, SHALL NOT split a Block across lanes the plan does not name, SHALL NOT start a Block before the Block it is sequenced after has merged, SHALL write each Block into the program's plan before assigning it, SHALL assign it with `ix-board fleet assign --block <slug>` in an order that links the program's common-rules comment, and SHALL read `ix-board scope blocks` in each cycle and act on every flag in that cycle. The scoped ready queue SHALL select work only in `ready_queue` mode. Membership in the program SHALL be verified in every mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01; Block steps restored, SWM-924 |
 
 ## Evaluations
 
@@ -374,23 +385,23 @@ samples do not erase earlier misses.
 | ORCH-R03-E1 | ORCH-R03 | ledger | ledger.lanes_with_ready_work | deterministic | ledger.short_queue_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R06-E1 | ORCH-R06 | ledger | ledger.plan_coverage_gap_rows | deterministic | ledger.plan_coverage_gap_open_cycles_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R07-E1 | ORCH-R07 | transcript | transcript.fleet_health_claims | deterministic | transcript.in_target_claims_without_complete_status | evaluator | = | 0 | claims | session-end |
-| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@9#in-target-claim | director | >= | 2 | score | daily |
+| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@10#in-target-claim | director | >= | 2 | score | daily |
 | ORCH-R08-E1 | ORCH-R08 | linear | ledger.defect_rows | deterministic | linear.defects_neither_fixed_nor_routed_after_one_cycle | evaluator | = | 0 | defects | tick |
-| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@9#failed-probe | director | >= | 2 | score | daily |
+| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@10#failed-probe | director | >= | 2 | score | daily |
 | ORCH-R09-E1 | ORCH-R09 | ledger | ledger.idle_lane_with_ready_work_ticks | deterministic | ledger.idle_lane_episode_with_ready_work_max | evaluator | <= | 1 | cycles | tick |
 | ORCH-R10-E1 | ORCH-R10 | ledger | ledger.orchestrator_rungs_emitted | deterministic | ledger.orchestrator_rung_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@9#dismissed-evidence | director | >= | 2 | score | daily |
+| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@10#dismissed-evidence | director | >= | 2 | score | daily |
 | ORCH-R11-E1 | ORCH-R11 | ledger | prom.host_build_pause_intervals | deterministic | ledger.idle_lane_minutes_during_build_pause | evaluator | <= | 10 | minutes | 3h |
 | ORCH-R12-E1 | ORCH-R12 | ledger | ledger.lane_count_reductions | deterministic | ledger.lane_reductions_without_throttle_evidence | evaluator | = | 0 | reductions | daily |
-| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@9#thermal-excuse | director | >= | 2 | score | daily |
+| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@10#thermal-excuse | director | >= | 2 | score | daily |
 | ORCH-R13-E1 | ORCH-R13 | ledger | ledger.drift_findings | deterministic | ledger.drift_finding_open_cycles_max | evaluator | <= | 1 | cycles | 3h |
 | ORCH-R14-E1 | ORCH-R14 | relay-receipts | ledger.need_ready_tickets_actions | deterministic | relay.need_ready_tickets_without_planner_order | evaluator | = | 0 | actions | tick |
 | ORCH-R15-E1 | ORCH-R15 | transcript | transcript.owner_ownership_questions | deterministic | transcript.ownership_answers_without_lane_address | evaluator | = | 0 | answers | session-end |
-| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@9#who-owns | director | >= | 2 | score | daily |
+| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@10#who-owns | director | >= | 2 | score | daily |
 | ORCH-R16-E1 | ORCH-R16 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_violating_ramp | evaluator | = | 0 | steps | daily |
 | ORCH-R17-E1 | ORCH-R17 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_judged_without_demand | evaluator | = | 0 | steps | daily |
 | ORCH-R18-E1 | ORCH-R18 | ledger | ledger.discovery_knee_signals | deterministic | ledger.discovery_raised_past_knee | evaluator | = | 0 | steps | daily |
-| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@9#capacity-knee | director | >= | 2 | score | weekly |
+| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@10#capacity-knee | director | >= | 2 | score | weekly |
 | ORCH-R19-E1 | ORCH-R19 | ledger | ledger.discovery_runs_ended | deterministic | ledger.discovery_runs_without_recorded_level | evaluator | = | 0 | runs | daily |
 | ORCH-R20-E1 | ORCH-R20 | ledger | ledger.unrecorded_hosts_with_demand | deterministic | ledger.unrecorded_hosts_without_discovery_run | evaluator | = | 0 | hosts | daily |
 | ORCH-R21-E1 | ORCH-R21 | ledger | ledger.hosts_with_recorded_level | deterministic | ledger.host_minutes_above_recorded_level_outside_bounded_discovery | evaluator | = | 0 | minutes | daily |
@@ -408,7 +419,7 @@ samples do not erase earlier misses.
 | ORCH-R32-E1 | ORCH-R32 | transcript | transcript.orchestrator_outbound_messages | deterministic | transcript.orchestrator_messages_outside_allowed_kinds | evaluator | = | 0 | messages | 3h |
 | ORCH-R32-E2 | ORCH-R32 | transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | 3h |
 | ORCH-R33-E1 | ORCH-R33 | ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | 3h |
-| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@9#plan-selection | director | >= | 2 | score | daily |
+| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@10#plan-selection | director | >= | 2 | score | daily |
 
 ## Evaluation notes
 
@@ -457,8 +468,9 @@ samples do not erase earlier misses.
   `fleet status`, which ORCH-M04 sums and the minder acts on.
 - ORCH-R07-E1 and ORCH-R15-E1 read the transcript with a fixed pattern query:
   a claim ("in target", "all hosts", "saturated", "healthy") with no
-  `ix-board fleet status` call returning exit 0 and `complete: true` in the
-  same cycle before it; an owner question naming ownership answered without a
+  `ix-board fleet status` call returning exit 0 in the same cycle before it,
+  with `evidence_complete: true` on the row of each lane or host the claim
+  names, or on the report for a fleet-wide claim; an owner question naming ownership answered without a
   `server:workspace:tab` address.
 - ORCH-R08-E1 counts only defects open after one cycle that are neither
   fixed (the defect row closed) nor routed (a Linear ticket naming the
@@ -471,7 +483,14 @@ samples do not erase earlier misses.
   (SWM-213), which compare each lane's chain with the plan; it is `n.a.` until
   drift ships. ORCH-R33-E2 grades the mode, Block owner, step order and
   sequencing of each assignment, and the ORCH-R14 plan-exhausted and
-  plan-defect sends, against the plan the transcript cites.
+  plan-defect sends, against the plan the transcript cites. In `blocks` mode it
+  also grades the plan entry written before each Block order, the `--block`
+  order with its common-rules link, and the action taken on each
+  `scope blocks` flag.
+- Version 19 judges ORCH-R07 per lane and host from their own
+  `evidence_complete` (ix-board FR-034), takes the mode from the program's
+  `assignment` setting, restores the Block steps of ORCH-R33 and sets the
+  tracker assignee (ORCH-R02) only where lanes have their own tracker users.
 - ORCH-R12-E1 excludes reductions the capacity history records as a knee
   step-back (ORCH-R18), a throttle step-down (ORCH-R22) or an overload
   step-down (ORCH-R25).
