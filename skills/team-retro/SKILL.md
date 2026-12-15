@@ -32,7 +32,7 @@ team-retro is an independent evaluation of whether a team's work is landing on i
 
 Follow the shared [loop procedure](references/loops.md) for one loop per team, with these choices:
 
-- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@17#loop-alive` check scores `n/a`.
+- A loop for this team already listed, or this prompt being its scheduled prompt: skip setup and run the tick. In a harness with no listing, the minder rubric's `rubric-minder@18#loop-alive` check scores `n/a`.
 - Create it with the `loop` skill as `<interval> /team-retro <team>`, then stop. The loop runs the first tick.
 - With no loop support, give the user `/loop 3h /team-retro <team>` and run one tick now.
 
@@ -53,9 +53,10 @@ runs in a session that is not the coordinator. It owns the process audit the
 coordinator does not run on itself: in each full retro, evaluate assignment and
 efficiency (PRs per ticket, tickets per PR, overlapping PRs, idle lanes with no
 Block, comment churn, assignment completeness and message volume) from the
-measures `ix-board retro` emits, give each finding a stop-gap and an owner, and
-send the coordinator the findings it owns. A measure the tool does not emit is
-unavailable.
+measures `ix-board retro` emits, and Block-label conformance from
+`ix-board scope blocks --program <program> --json` and its flags. Give each
+finding a stop-gap and an owner, and send the coordinator the findings it owns.
+A measure the tools do not emit is unavailable.
 
 1. Read the last retro in `$TEAM_RETRO_HOME/<team>/retros/` and `actions.jsonl`. Re-check every open action first; close it with evidence or carry it forward.
 2. Run `ix-board retro snapshot --config <file> --json` with the default window (24h). Every tick, and any backfill, uses the same window so deltas compare like with like. The snapshot can take about a minute (herdr alone waits up to 25 seconds when a machine is unreachable and its metrics become `unavailable`), so run it with a long timeout.
@@ -95,7 +96,7 @@ Example: the snapshot shows seven PRs for one Block and two open PRs that
 touch the same files. Record an assignment-efficiency finding owned by the
 coordinator: the cause (work assigned by test row instead of by cause), the
 stop-gap (merge the overlapping work into the existing Block) and the evidence
-queries. In the next full retro, score `rubric-minder@17#retro-followup` from
+queries. In the next full retro, score `rubric-minder@18#retro-followup` from
 what the coordinator did with it.
 
 ## Evidence rules

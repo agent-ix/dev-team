@@ -27,7 +27,7 @@ work belongs to the same block; do not infer block identity from title text
 alone. Check whether `block/<slug>` already exists. If it does not, create
 only that label in the ticket's team, then add it to every ticket the block
 closes. If Linear prevents creating or applying the label, keep the assignment
-usable and call out the missing label for the minder audit. Do not create any
+usable and call out the missing label for the retro. Do not create any
 other label.
 
 Do not create tickets to fill a gap in the brief. If a required fact is
