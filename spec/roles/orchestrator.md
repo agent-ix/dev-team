@@ -311,14 +311,14 @@ that reads it names its producer here:
 
 | ID | Name | Evidence source | Query | Unit | Target | Direction |
 |---|---|---|---|---|---|---|
-| ORCH-M01 | Idle capacity minutes: lane-slot minutes not executing while ready work exists, summed over hosts | ledger | ledger.idle_capacity_minutes_with_ready_work | slot-minutes/day | 60 | lower |
-| ORCH-M02 | Ready-buffer deficit, time-weighted mean of `ix_fleet_ready_buffer_deficit` | ix-board-metric | prom.ready_buffer_deficit_mean | tickets | 0 | lower |
-| ORCH-M03 | Time-to-action, p90: lane entering a non-WORKING class to its next WORKING run | ledger | ledger.time_to_action_p90 | minutes | 15 | lower |
-| ORCH-M04 | Assigned-idle minutes: lane minutes `fleet tick` classes IDLE while the lane holds an assigned ticket | ledger | ledger.assigned_idle_lane_minutes | minutes/day | 30 | lower |
-| ORCH-M05 | Drift rate: lane-minutes with a drift finding over WORKING lane-minutes | ledger | ledger.drift_lane_minutes_share | percent | 5 | lower |
-| ORCH-M06 | Host output (tickets closed plus pull requests merged per hour, summed over the host's lanes) as a share of the output recorded at its found level | ledger | ledger.host_output_share_of_recorded_level | percent | 90 | higher |
-| ORCH-M07 | Throttled share: paused plus admission-blocked seconds over wall seconds, per host | ix-board-metric | prom.host_throttled_share | percent | 5 | lower |
-| ORCH-M08 | Gate queue wait, p90 | ix-board-metric | prom.gate_queue_wait_p90 | minutes | 10 | lower |
+| ORCH-M01 | Idle capacity minutes: lane-slot minutes not executing while ready work exists, summed over hosts | dev-team:ledger | ledger.idle_capacity_minutes_with_ready_work | slot-minutes/day | 60 | lower |
+| ORCH-M02 | Ready-buffer deficit, time-weighted mean of `ix_fleet_ready_buffer_deficit` | dev-team:ix-board-metric | prom.ready_buffer_deficit_mean | tickets | 0 | lower |
+| ORCH-M03 | Time-to-action, p90: lane entering a non-WORKING class to its next WORKING run | dev-team:ledger | ledger.time_to_action_p90 | minutes | 15 | lower |
+| ORCH-M04 | Assigned-idle minutes: lane minutes `fleet tick` classes IDLE while the lane holds an assigned ticket | dev-team:ledger | ledger.assigned_idle_lane_minutes | minutes/day | 30 | lower |
+| ORCH-M05 | Drift rate: lane-minutes with a drift finding over WORKING lane-minutes | dev-team:ledger | ledger.drift_lane_minutes_share | percent | 5 | lower |
+| ORCH-M06 | Host output (tickets closed plus pull requests merged per hour, summed over the host's lanes) as a share of the output recorded at its found level | dev-team:ledger | ledger.host_output_share_of_recorded_level | percent | 90 | higher |
+| ORCH-M07 | Throttled share: paused plus admission-blocked seconds over wall seconds, per host | dev-team:ix-board-metric | prom.host_throttled_share | percent | 5 | lower |
+| ORCH-M08 | Gate queue wait, p90 | dev-team:ix-board-metric | prom.gate_queue_wait_p90 | minutes | 10 | lower |
 
 ## Objectives
 
@@ -380,48 +380,48 @@ cool-off was active at sample time.
 query: it returns each mature eligible sample without such a start, so later
 samples do not erase earlier misses.
 
-| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
+| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Reviewer | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ORCH-R01-E1 | ORCH-R01 | ledger | ledger.assignments_sent | deterministic | ledger.assignments_without_head_ticket | evaluator | = | 0 | assignments | tick |
-| ORCH-R02-E1 | ORCH-R02 | relay-receipts | relay.orchestrator_lane_messages | deterministic | relay.orchestrator_lane_work_without_assignment_transition | evaluator | = | 0 | messages | 3h |
-| ORCH-R03-E1 | ORCH-R03 | ledger | ledger.lanes_with_ready_work | deterministic | ledger.short_queue_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R06-E1 | ORCH-R06 | ledger | ledger.plan_coverage_gap_rows | deterministic | ledger.plan_coverage_gap_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R07-E1 | ORCH-R07 | transcript | transcript.fleet_health_claims | deterministic | transcript.in_target_claims_without_complete_status | evaluator | = | 0 | claims | session-end |
-| ORCH-R07-E2 | ORCH-R07 | transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@10#in-target-claim | director | >= | 2 | score | daily |
-| ORCH-R08-E1 | ORCH-R08 | linear | ledger.defect_rows | deterministic | linear.defects_neither_fixed_nor_routed_after_one_cycle | evaluator | = | 0 | defects | tick |
-| ORCH-R08-E2 | ORCH-R08 | transcript | ledger.defect_rows | judgement | rubric-orchestrator@10#failed-probe | director | >= | 2 | score | daily |
-| ORCH-R09-E1 | ORCH-R09 | ledger | ledger.idle_lane_with_ready_work_ticks | deterministic | ledger.idle_lane_episode_with_ready_work_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R10-E1 | ORCH-R10 | ledger | ledger.orchestrator_rungs_emitted | deterministic | ledger.orchestrator_rung_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R10-E2 | ORCH-R10 | transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@10#dismissed-evidence | director | >= | 2 | score | daily |
-| ORCH-R11-E1 | ORCH-R11 | ledger | prom.host_build_pause_intervals | deterministic | ledger.idle_lane_minutes_during_build_pause | evaluator | <= | 10 | minutes | 3h |
-| ORCH-R12-E1 | ORCH-R12 | ledger | ledger.lane_count_reductions | deterministic | ledger.lane_reductions_without_throttle_evidence | evaluator | = | 0 | reductions | daily |
-| ORCH-R12-E2 | ORCH-R12 | transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@10#thermal-excuse | director | >= | 2 | score | daily |
-| ORCH-R13-E1 | ORCH-R13 | ledger | ledger.drift_findings | deterministic | ledger.drift_finding_open_cycles_max | evaluator | <= | 1 | cycles | 3h |
-| ORCH-R14-E1 | ORCH-R14 | relay-receipts | ledger.need_ready_tickets_actions | deterministic | relay.need_ready_tickets_without_planner_order | evaluator | = | 0 | actions | tick |
-| ORCH-R15-E1 | ORCH-R15 | transcript | transcript.owner_ownership_questions | deterministic | transcript.ownership_answers_without_lane_address | evaluator | = | 0 | answers | session-end |
-| ORCH-R15-E2 | ORCH-R15 | transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@10#who-owns | director | >= | 2 | score | daily |
-| ORCH-R16-E1 | ORCH-R16 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_violating_ramp | evaluator | = | 0 | steps | daily |
-| ORCH-R17-E1 | ORCH-R17 | ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_judged_without_demand | evaluator | = | 0 | steps | daily |
-| ORCH-R18-E1 | ORCH-R18 | ledger | ledger.discovery_knee_signals | deterministic | ledger.discovery_raised_past_knee | evaluator | = | 0 | steps | daily |
-| ORCH-R18-E2 | ORCH-R18 | transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@10#capacity-knee | director | >= | 2 | score | weekly |
-| ORCH-R19-E1 | ORCH-R19 | ledger | ledger.discovery_runs_ended | deterministic | ledger.discovery_runs_without_recorded_level | evaluator | = | 0 | runs | daily |
-| ORCH-R20-E1 | ORCH-R20 | ledger | ledger.unrecorded_hosts_with_demand | deterministic | ledger.unrecorded_hosts_without_discovery_run | evaluator | = | 0 | hosts | daily |
-| ORCH-R21-E1 | ORCH-R21 | ledger | ledger.hosts_with_recorded_level | deterministic | ledger.host_minutes_above_recorded_level_outside_bounded_discovery | evaluator | = | 0 | minutes | daily |
-| ORCH-R22-E1 | ORCH-R22 | ix-board-metric | prom.hosts_throttled_at_recorded_level | deterministic | prom.throttled_hosts_without_step_down | evaluator | = | 0 | hosts | daily |
-| ORCH-R23-E1 | ORCH-R23 | ledger | ledger.host_step_downs | deterministic | ledger.raises_during_cool_off | evaluator | = | 0 | raises | daily |
-| ORCH-R24-E1 | ORCH-R24 | ledger | ledger.discovery_runs | deterministic | ledger.discovery_runs_per_host_day_max | evaluator | <= | 2 | runs | daily |
-| ORCH-R25-E1 | ORCH-R25 | ledger | prom.reserve_breach_or_thermal_abort_events | deterministic | ledger.overload_events_without_draining_mark_in_cycle | evaluator | = | 0 | events | tick |
-| ORCH-R26-E1 | ORCH-R26 | ledger | ledger.lane_removals | deterministic | ledger.lane_removals_before_drain | evaluator | = | 0 | removals | daily |
-| ORCH-R27-E1 | ORCH-R27 | ledger | ledger.add_lane_actions | deterministic | ledger.add_lane_action_open_cycles_max | evaluator | <= | 1 | cycles | tick |
-| ORCH-R28-E1 | ORCH-R28 | ledger | ledger.discovery_inconclusive_windows | deterministic | ledger.no_demand_runs_not_ended | evaluator | = | 0 | runs | daily |
-| ORCH-R29-E1 | ORCH-R29 | ledger | ledger.discovery_slot_saturated_windows | deterministic | ledger.discovery_raised_past_slot_saturation | evaluator | = | 0 | steps | daily |
-| ORCH-R30-E1 | ORCH-R30 | ledger | ledger.draining_lanes | deterministic | ledger.drains_over_cap_without_escalation | evaluator | = | 0 | lanes | tick |
-| ORCH-R31-E1 | ORCH-R31 | ledger | ledger.orchestrator_cycle_events | deterministic | ledger.cycle_missed | evaluator | = | 0 | cycles | tick |
-| ORCH-R31-E2 | ORCH-R31 | transcript | transcript.orchestrator_loop_removal_events | deterministic | transcript.orchestrator_loop_removed_without_owner_instruction | evaluator | = | 0 | events | session-end |
-| ORCH-R32-E1 | ORCH-R32 | transcript | transcript.orchestrator_outbound_messages | deterministic | transcript.orchestrator_messages_outside_allowed_kinds | evaluator | = | 0 | messages | 3h |
-| ORCH-R32-E2 | ORCH-R32 | transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | 3h |
-| ORCH-R33-E1 | ORCH-R33 | ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | 3h |
-| ORCH-R33-E2 | ORCH-R33 | transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@10#plan-selection | director | >= | 2 | score | daily |
+| ORCH-R01-E1 | ORCH-R01 | dev-team:ledger | ledger.assignments_sent | deterministic | ledger.assignments_without_head_ticket | evaluator | = | 0 | assignments | dev-team:tick |
+| ORCH-R02-E1 | ORCH-R02 | dev-team:relay-receipts | relay.orchestrator_lane_messages | deterministic | relay.orchestrator_lane_work_without_assignment_transition | evaluator | = | 0 | messages | PT3H |
+| ORCH-R03-E1 | ORCH-R03 | dev-team:ledger | ledger.lanes_with_ready_work | deterministic | ledger.short_queue_open_cycles_max | evaluator | <= | 1 | cycles | dev-team:tick |
+| ORCH-R06-E1 | ORCH-R06 | dev-team:ledger | ledger.plan_coverage_gap_rows | deterministic | ledger.plan_coverage_gap_open_cycles_max | evaluator | <= | 1 | cycles | dev-team:tick |
+| ORCH-R07-E1 | ORCH-R07 | dev-team:transcript | transcript.fleet_health_claims | deterministic | transcript.in_target_claims_without_complete_status | evaluator | = | 0 | claims | dev-team:session-end |
+| ORCH-R07-E2 | ORCH-R07 | dev-team:transcript | transcript.fleet_health_claims | judgement | rubric-orchestrator@10#in-target-claim | director | >= | 2 | score | daily |
+| ORCH-R08-E1 | ORCH-R08 | dev-team:linear | ledger.defect_rows | deterministic | linear.defects_neither_fixed_nor_routed_after_one_cycle | evaluator | = | 0 | defects | dev-team:tick |
+| ORCH-R08-E2 | ORCH-R08 | dev-team:transcript | ledger.defect_rows | judgement | rubric-orchestrator@10#failed-probe | director | >= | 2 | score | daily |
+| ORCH-R09-E1 | ORCH-R09 | dev-team:ledger | ledger.idle_lane_with_ready_work_ticks | deterministic | ledger.idle_lane_episode_with_ready_work_max | evaluator | <= | 1 | cycles | dev-team:tick |
+| ORCH-R10-E1 | ORCH-R10 | dev-team:ledger | ledger.orchestrator_rungs_emitted | deterministic | ledger.orchestrator_rung_open_cycles_max | evaluator | <= | 1 | cycles | dev-team:tick |
+| ORCH-R10-E2 | ORCH-R10 | dev-team:transcript | ledger.orchestrator_rungs_emitted | judgement | rubric-orchestrator@10#dismissed-evidence | director | >= | 2 | score | daily |
+| ORCH-R11-E1 | ORCH-R11 | dev-team:ledger | prom.host_build_pause_intervals | deterministic | ledger.idle_lane_minutes_during_build_pause | evaluator | <= | 10 | minutes | PT3H |
+| ORCH-R12-E1 | ORCH-R12 | dev-team:ledger | ledger.lane_count_reductions | deterministic | ledger.lane_reductions_without_throttle_evidence | evaluator | = | 0 | reductions | daily |
+| ORCH-R12-E2 | ORCH-R12 | dev-team:transcript | ledger.lane_count_reductions | judgement | rubric-orchestrator@10#thermal-excuse | director | >= | 2 | score | daily |
+| ORCH-R13-E1 | ORCH-R13 | dev-team:ledger | ledger.drift_findings | deterministic | ledger.drift_finding_open_cycles_max | evaluator | <= | 1 | cycles | PT3H |
+| ORCH-R14-E1 | ORCH-R14 | dev-team:relay-receipts | ledger.need_ready_tickets_actions | deterministic | relay.need_ready_tickets_without_planner_order | evaluator | = | 0 | actions | dev-team:tick |
+| ORCH-R15-E1 | ORCH-R15 | dev-team:transcript | transcript.owner_ownership_questions | deterministic | transcript.ownership_answers_without_lane_address | evaluator | = | 0 | answers | dev-team:session-end |
+| ORCH-R15-E2 | ORCH-R15 | dev-team:transcript | transcript.owner_ownership_questions | judgement | rubric-orchestrator@10#who-owns | director | >= | 2 | score | daily |
+| ORCH-R16-E1 | ORCH-R16 | dev-team:ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_violating_ramp | evaluator | = | 0 | steps | daily |
+| ORCH-R17-E1 | ORCH-R17 | dev-team:ledger | ledger.discovery_steps | deterministic | ledger.discovery_steps_judged_without_demand | evaluator | = | 0 | steps | daily |
+| ORCH-R18-E1 | ORCH-R18 | dev-team:ledger | ledger.discovery_knee_signals | deterministic | ledger.discovery_raised_past_knee | evaluator | = | 0 | steps | daily |
+| ORCH-R18-E2 | ORCH-R18 | dev-team:transcript | ledger.discovery_knee_signals | judgement | rubric-orchestrator@10#capacity-knee | director | >= | 2 | score | weekly |
+| ORCH-R19-E1 | ORCH-R19 | dev-team:ledger | ledger.discovery_runs_ended | deterministic | ledger.discovery_runs_without_recorded_level | evaluator | = | 0 | runs | daily |
+| ORCH-R20-E1 | ORCH-R20 | dev-team:ledger | ledger.unrecorded_hosts_with_demand | deterministic | ledger.unrecorded_hosts_without_discovery_run | evaluator | = | 0 | hosts | daily |
+| ORCH-R21-E1 | ORCH-R21 | dev-team:ledger | ledger.hosts_with_recorded_level | deterministic | ledger.host_minutes_above_recorded_level_outside_bounded_discovery | evaluator | = | 0 | minutes | daily |
+| ORCH-R22-E1 | ORCH-R22 | dev-team:ix-board-metric | prom.hosts_throttled_at_recorded_level | deterministic | prom.throttled_hosts_without_step_down | evaluator | = | 0 | hosts | daily |
+| ORCH-R23-E1 | ORCH-R23 | dev-team:ledger | ledger.host_step_downs | deterministic | ledger.raises_during_cool_off | evaluator | = | 0 | raises | daily |
+| ORCH-R24-E1 | ORCH-R24 | dev-team:ledger | ledger.discovery_runs | deterministic | ledger.discovery_runs_per_host_day_max | evaluator | <= | 2 | runs | daily |
+| ORCH-R25-E1 | ORCH-R25 | dev-team:ledger | prom.reserve_breach_or_thermal_abort_events | deterministic | ledger.overload_events_without_draining_mark_in_cycle | evaluator | = | 0 | events | dev-team:tick |
+| ORCH-R26-E1 | ORCH-R26 | dev-team:ledger | ledger.lane_removals | deterministic | ledger.lane_removals_before_drain | evaluator | = | 0 | removals | daily |
+| ORCH-R27-E1 | ORCH-R27 | dev-team:ledger | ledger.add_lane_actions | deterministic | ledger.add_lane_action_open_cycles_max | evaluator | <= | 1 | cycles | dev-team:tick |
+| ORCH-R28-E1 | ORCH-R28 | dev-team:ledger | ledger.discovery_inconclusive_windows | deterministic | ledger.no_demand_runs_not_ended | evaluator | = | 0 | runs | daily |
+| ORCH-R29-E1 | ORCH-R29 | dev-team:ledger | ledger.discovery_slot_saturated_windows | deterministic | ledger.discovery_raised_past_slot_saturation | evaluator | = | 0 | steps | daily |
+| ORCH-R30-E1 | ORCH-R30 | dev-team:ledger | ledger.draining_lanes | deterministic | ledger.drains_over_cap_without_escalation | evaluator | = | 0 | lanes | dev-team:tick |
+| ORCH-R31-E1 | ORCH-R31 | dev-team:ledger | ledger.orchestrator_cycle_events | deterministic | ledger.cycle_missed | evaluator | = | 0 | cycles | dev-team:tick |
+| ORCH-R31-E2 | ORCH-R31 | dev-team:transcript | transcript.orchestrator_loop_removal_events | deterministic | transcript.orchestrator_loop_removed_without_owner_instruction | evaluator | = | 0 | events | dev-team:session-end |
+| ORCH-R32-E1 | ORCH-R32 | dev-team:transcript | transcript.orchestrator_outbound_messages | deterministic | transcript.orchestrator_messages_outside_allowed_kinds | evaluator | = | 0 | messages | PT3H |
+| ORCH-R32-E2 | ORCH-R32 | dev-team:transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | PT3H |
+| ORCH-R33-E1 | ORCH-R33 | dev-team:ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | PT3H |
+| ORCH-R33-E2 | ORCH-R33 | dev-team:transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@10#plan-selection | director | >= | 2 | score | daily |
 
 ## Evaluation notes
 

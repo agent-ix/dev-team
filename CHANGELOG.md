@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Role specs follow the general `RoleSpec` type in spec-artifacts-process
+  (PLAT-2188). The Evaluations table's `Evaluator` column is now `Reviewer`,
+  evidence sources are written `dev-team:<source>`, and cadences are
+  `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. Only the
+  spelling changed; every rule, threshold and schedule means what it did.
+- The dev team's own checks moved out of the general type into
+  `scripts/check_role_specs.py`, run by `make check-role-specs`: the closed
+  evidence-source and cadence lists, the reviewer each method allows, required
+  triggers, targets and queries, distinct metric and evaluation queries, and
+  the `spec/roles/` and `spec/rubrics/` folders.
+
 ## 0.14.0
 
 - The skills require ix-board 0.24.0 or later.

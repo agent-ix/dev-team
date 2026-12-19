@@ -87,10 +87,10 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 
 | ID | Name | Evidence source | Query | Unit | Target | Direction |
 |---|---|---|---|---|---|---|
-| REV-M01 | Pull request to first review, median | ix-board-metric | prom.ix_team_new_pr_first_review_median_seconds_24h | seconds | 3600 | lower |
-| REV-M02 | Pull request to first review, p90 | ix-board-metric | prom.ix_team_new_pr_first_review_p90_seconds_24h | seconds | 14400 | lower |
-| REV-M03 | Review-to-clean time, median | linear | linear.review_to_clean_median_hours | hours | 4 | lower |
-| REV-M04 | Findings rejected as not defects, 24 hours | ix-board-metric | prom.ix_team_review_findings_rejected_24h | findings | 1 | lower |
+| REV-M01 | Pull request to first review, median | dev-team:ix-board-metric | prom.ix_team_new_pr_first_review_median_seconds_24h | seconds | 3600 | lower |
+| REV-M02 | Pull request to first review, p90 | dev-team:ix-board-metric | prom.ix_team_new_pr_first_review_p90_seconds_24h | seconds | 14400 | lower |
+| REV-M03 | Review-to-clean time, median | dev-team:linear | linear.review_to_clean_median_hours | hours | 4 | lower |
+| REV-M04 | Findings rejected as not defects, 24 hours | dev-team:ix-board-metric | prom.ix_team_review_findings_rejected_24h | findings | 1 | lower |
 
 ## Objectives
 
@@ -123,33 +123,33 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 
 ## Evaluations
 
-| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
+| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Reviewer | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| REV-R01-E1 | REV-R01 | linear | linear.reviewed_prs | deterministic | linear.pr_methods_with_multiple_runs | evaluator | = | 0 | methods | 3h |
-| REV-R01-E2 | REV-R01 | linear | linear.reviewed_prs | judgement | rubric-reviewer@5#one-reviewer | team-retro | >= | 2 | score | daily |
-| REV-R02-E1 | REV-R02 | github | linear.reviewed_prs | judgement | rubric-reviewer@5#author-independence | team-retro | >= | 2 | score | daily |
-| REV-R03-E1 | REV-R03 | transcript | transcript.review_passes | deterministic | transcript.reviewer_branch_commits | evaluator | = | 0 | commands | session-end |
-| REV-R04-E1 | REV-R04 | linear | linear.reviewed_prs | deterministic | linear.merged_prs_without_review_record | evaluator | = | 0 | pull_requests | 3h |
-| REV-R04-E2 | REV-R04 | linear | linear.reviewed_prs | judgement | rubric-reviewer@5#record | team-retro | >= | 2 | score | daily |
-| REV-R05-E1 | REV-R05 | linear | linear.review_markers | deterministic | linear.review_markers_missing_fields | evaluator | = | 0 | markers | 3h |
-| REV-R05-E2 | REV-R05 | linear | linear.review_markers | judgement | rubric-reviewer@5#marker-fields | team-retro | >= | 2 | score | daily |
-| REV-R06-E1 | REV-R06 | transcript | transcript.review_passes | deterministic | transcript.reviewer_github_posts_beyond_ticket_id | evaluator | = | 0 | commands | session-end |
-| REV-R07-E1 | REV-R07 | linear | linear.disposition_rounds | deterministic | linear.findings_without_outcome_after_disposition | evaluator | = | 0 | findings | 3h |
-| REV-R07-E2 | REV-R07 | linear | linear.disposition_rounds | judgement | rubric-reviewer@5#dispositions | team-retro | >= | 2 | score | daily |
-| REV-R08-E1 | REV-R08 | linear | linear.disposition_rounds | deterministic | linear.mergeable_yes_with_open_finding | evaluator | = | 0 | passes | 3h |
-| REV-R08-E2 | REV-R08 | linear | linear.disposition_rounds | judgement | rubric-reviewer@5#mergeable-report | team-retro | >= | 2 | score | daily |
-| REV-R09-E1 | REV-R09 | ix-board-metric | linear.reviewed_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | 3h |
-| REV-R09-E2 | REV-R09 | linear | linear.reviewed_prs | judgement | rubric-reviewer@5#rounds-to-clean | team-retro | >= | 2 | score | daily |
-| REV-R10-E1 | REV-R10 | linear | linear.review_findings | deterministic | linear.findings_without_location_or_scenario | evaluator | = | 0 | findings | 3h |
-| REV-R10-E2 | REV-R10 | linear | linear.review_findings | judgement | rubric-reviewer@5#findings-quality | team-retro | >= | 2 | score | daily |
-| REV-R11-E1 | REV-R11 | linear | linear.review_findings | deterministic | linear.outside_diff_findings_without_failure | evaluator | = | 0 | findings | 3h |
-| REV-R11-E2 | REV-R11 | github | linear.review_findings | judgement | rubric-reviewer@5#scope | team-retro | >= | 2 | score | daily |
-| REV-R12-E1 | REV-R12 | transcript | transcript.review_passes | deterministic | transcript.review_passes_over_age_limit | evaluator | = | 0 | passes | session-end |
-| REV-R12-E2 | REV-R12 | ix-board-metric | linear.reviewed_prs | judgement | rubric-reviewer@5#latency | team-retro | >= | 2 | score | daily |
-| REV-R13-E1 | REV-R13 | linear | linear.review_markers | deterministic | linear.review_comments_unparseable_or_incomplete | evaluator | = | 0 | comments | 3h |
-| REV-R14-E1 | REV-R14 | transcript | transcript.outbound_messages | judgement | rubric-reviewer@5#comms | team-retro | >= | 2 | score | daily |
-| REV-R15-E1 | REV-R15 | linear | linear.review_markers | judgement | rubric-reviewer@5#method-selection | team-retro | >= | 2 | score | daily |
-| REV-R16-E1 | REV-R16 | linear | linear.review_markers | judgement | rubric-reviewer@5#block-design-review | team-retro | >= | 2 | score | daily |
+| REV-R01-E1 | REV-R01 | dev-team:linear | linear.reviewed_prs | deterministic | linear.pr_methods_with_multiple_runs | evaluator | = | 0 | methods | PT3H |
+| REV-R01-E2 | REV-R01 | dev-team:linear | linear.reviewed_prs | judgement | rubric-reviewer@5#one-reviewer | team-retro | >= | 2 | score | daily |
+| REV-R02-E1 | REV-R02 | dev-team:github | linear.reviewed_prs | judgement | rubric-reviewer@5#author-independence | team-retro | >= | 2 | score | daily |
+| REV-R03-E1 | REV-R03 | dev-team:transcript | transcript.review_passes | deterministic | transcript.reviewer_branch_commits | evaluator | = | 0 | commands | dev-team:session-end |
+| REV-R04-E1 | REV-R04 | dev-team:linear | linear.reviewed_prs | deterministic | linear.merged_prs_without_review_record | evaluator | = | 0 | pull_requests | PT3H |
+| REV-R04-E2 | REV-R04 | dev-team:linear | linear.reviewed_prs | judgement | rubric-reviewer@5#record | team-retro | >= | 2 | score | daily |
+| REV-R05-E1 | REV-R05 | dev-team:linear | linear.review_markers | deterministic | linear.review_markers_missing_fields | evaluator | = | 0 | markers | PT3H |
+| REV-R05-E2 | REV-R05 | dev-team:linear | linear.review_markers | judgement | rubric-reviewer@5#marker-fields | team-retro | >= | 2 | score | daily |
+| REV-R06-E1 | REV-R06 | dev-team:transcript | transcript.review_passes | deterministic | transcript.reviewer_github_posts_beyond_ticket_id | evaluator | = | 0 | commands | dev-team:session-end |
+| REV-R07-E1 | REV-R07 | dev-team:linear | linear.disposition_rounds | deterministic | linear.findings_without_outcome_after_disposition | evaluator | = | 0 | findings | PT3H |
+| REV-R07-E2 | REV-R07 | dev-team:linear | linear.disposition_rounds | judgement | rubric-reviewer@5#dispositions | team-retro | >= | 2 | score | daily |
+| REV-R08-E1 | REV-R08 | dev-team:linear | linear.disposition_rounds | deterministic | linear.mergeable_yes_with_open_finding | evaluator | = | 0 | passes | PT3H |
+| REV-R08-E2 | REV-R08 | dev-team:linear | linear.disposition_rounds | judgement | rubric-reviewer@5#mergeable-report | team-retro | >= | 2 | score | daily |
+| REV-R09-E1 | REV-R09 | dev-team:ix-board-metric | linear.reviewed_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | PT3H |
+| REV-R09-E2 | REV-R09 | dev-team:linear | linear.reviewed_prs | judgement | rubric-reviewer@5#rounds-to-clean | team-retro | >= | 2 | score | daily |
+| REV-R10-E1 | REV-R10 | dev-team:linear | linear.review_findings | deterministic | linear.findings_without_location_or_scenario | evaluator | = | 0 | findings | PT3H |
+| REV-R10-E2 | REV-R10 | dev-team:linear | linear.review_findings | judgement | rubric-reviewer@5#findings-quality | team-retro | >= | 2 | score | daily |
+| REV-R11-E1 | REV-R11 | dev-team:linear | linear.review_findings | deterministic | linear.outside_diff_findings_without_failure | evaluator | = | 0 | findings | PT3H |
+| REV-R11-E2 | REV-R11 | dev-team:github | linear.review_findings | judgement | rubric-reviewer@5#scope | team-retro | >= | 2 | score | daily |
+| REV-R12-E1 | REV-R12 | dev-team:transcript | transcript.review_passes | deterministic | transcript.review_passes_over_age_limit | evaluator | = | 0 | passes | dev-team:session-end |
+| REV-R12-E2 | REV-R12 | dev-team:ix-board-metric | linear.reviewed_prs | judgement | rubric-reviewer@5#latency | team-retro | >= | 2 | score | daily |
+| REV-R13-E1 | REV-R13 | dev-team:linear | linear.review_markers | deterministic | linear.review_comments_unparseable_or_incomplete | evaluator | = | 0 | comments | PT3H |
+| REV-R14-E1 | REV-R14 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-reviewer@5#comms | team-retro | >= | 2 | score | daily |
+| REV-R15-E1 | REV-R15 | dev-team:linear | linear.review_markers | judgement | rubric-reviewer@5#method-selection | team-retro | >= | 2 | score | daily |
+| REV-R16-E1 | REV-R16 | dev-team:linear | linear.review_markers | judgement | rubric-reviewer@5#block-design-review | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 
