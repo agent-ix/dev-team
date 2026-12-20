@@ -2,7 +2,7 @@
 name: coordinator
 description: Coordinate one program's fleet of lanes. Each wake runs `ix-board coordinator check` and `ix-board fleet tick` and executes their actions, selects the next planned work and assigns it with `ix-board fleet assign`, triages blockers and keeps every roster lane on in-scope work without waiting on the owner. Use when invoked as /coordinator <program>, when asked to keep a program's lanes working or supplied with work, what state the fleet is in, or who owns a ticket, lane, host or decision.
 version: 0.2.0
-role_spec_version: {MIND: 23, ORCH: 19}
+role_spec_version: {MIND: 24, ORCH: 20}
 ---
 
 # Coordinator

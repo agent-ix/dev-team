@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 19
+version: 20
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -489,6 +489,7 @@ samples do not erase earlier misses.
   also grades the plan entry written before each Block order, the `--block`
   order with its common-rules link, and the action taken on each
   `scope blocks` flag.
+- Version 20 changes only the spelling of the Evaluations and Metrics tables for the general `RoleSpec` type (dev-team FR-006): the `Evaluator` column is `Reviewer`, evidence sources are `dev-team:<source>`, and cadences are `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. No rule, threshold or schedule changed.
 - Version 19 judges ORCH-R07 per lane and host from their own
   `evidence_complete` (ix-board FR-034), takes the mode from the program's
   `assignment` setting, restores the Block steps of ORCH-R33 and sets the

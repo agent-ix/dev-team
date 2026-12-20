@@ -1,7 +1,7 @@
 ---
 id: MIND
 role: minder
-version: 23
+version: 24
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/ix-board/FR-058
@@ -315,6 +315,7 @@ that reads it names its producer here:
   `gh pr view` and the tracker markers. A lead's named wait (build slot,
   review or decision) in its scope description or ticket comment is not idle.
 
-- MIND-R24–R29 are judgement evaluations over the check-in log, scheduler listings, problem-report tickets and destination artifacts retained in the transcript, on the existing 3h RoleSpec cadence. No new deterministic producer is claimed. Version 22 replaces the 30-minute check-in verdicts, the two-hour self-audit, timed tool re-tests, the three fallback loops and the periodic friction audit with one record per wake, the retro's audit, reports when met and one wake path; the retro session grades MIND-R25 from what the minder did with its findings. In MIND-R30 and MIND-R34 and in the rubric, a check-in or pass means one coordinator wake.
+- MIND-R24–R29 are judgement evaluations over the check-in log, scheduler listings, problem-report tickets and destination artifacts retained in the transcript, on the existing `PT3H` (every three hours) RoleSpec cadence. No new deterministic producer is claimed. Version 22 replaces the 30-minute check-in verdicts, the two-hour self-audit, timed tool re-tests, the three fallback loops and the periodic friction audit with one record per wake, the retro's audit, reports when met and one wake path; the retro session grades MIND-R25 from what the minder did with its findings. In MIND-R30 and MIND-R34 and in the rubric, a check-in or pass means one coordinator wake.
+- Version 24 changes only the spelling of the Evaluations and Metrics tables for the general `RoleSpec` type (dev-team FR-006): the `Evaluator` column is `Reviewer`, evidence sources are `dev-team:<source>`, and cadences are `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. No rule, threshold or schedule changed.
 - Version 23 judges evidence per lane from the lane's own `evidence_complete` (ix-board FR-034), so a gap on one host no longer voids the read of the other lanes. Between ticks a row can read not `evidence_complete` because the open-PR record it depends on aged out; the next tick refreshes it. It also restores per-wake duties: unblocked tickets, main's status and the latest tag (MIND-R34), a queued build fixed in the wake (MIND-R33), every host's cleanup job, with an unreachable host or unfixable job reported through `ix-board problem report` (MIND-R35), and a tooling-lead message only when one is configured (MIND-R26). MIND-M04 names the ledger query `ledger.under_capacity_minutes`; no producer emits it yet.
 - Earlier send/rung evaluations count a documented MIND-R27 handoff to the lead/orchestrator as routing execution, never as the worker taking up the ticket; record the scope redirect and original target.

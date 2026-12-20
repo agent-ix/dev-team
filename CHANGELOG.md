@@ -7,6 +7,9 @@
   evidence sources are written `dev-team:<source>`, and cadences are
   `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. Only the
   spelling changed; every rule, threshold and schedule means what it did.
+  Role specs: code-lead version 14, coder version 9, minder version 24,
+  orchestrator version 20, planner version 9, reviewer version 7, with each
+  skill's `role_spec_version` to match. Rubric versions are unchanged.
 - The dev team's own checks moved out of the general type into
   `scripts/check_role_specs.py`, run by `make check-role-specs`: the closed
   evidence-source and cadence lists, the reviewer each method allows, required

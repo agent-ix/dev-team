@@ -1,7 +1,7 @@
 ---
 id: PLAN
 role: planner
-version: 8
+version: 9
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006

@@ -1,7 +1,7 @@
 ---
 id: REV
 role: reviewer
-version: 6
+version: 7
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
