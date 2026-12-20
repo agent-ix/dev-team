@@ -14,10 +14,11 @@ Read the [fleet coordination model](spec/fleet-coordination-model.md) for the ro
 1. Open a terminal at the root of your clone with `ix-board` and `agent-msg` on the search path.
 2. Align the [role specification](spec/roles/), its [rubric](spec/rubrics/) and its [skill](skills/). When a grading rule changes, update rubric versions and the evaluation references together.
 3. Run the examples against the commands your readers have installed.
-4. Check the subcommands and flags from the same terminal.
+4. Check the subcommands and flags from the same terminal, and validate the role specifications and rubrics.
 
 ```sh
 make check-skills
+make check-role-specs
 ```
 
 Confirm each command's effect separately before publishing instructions.

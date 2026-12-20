@@ -85,8 +85,11 @@ The plugin loads Markdown directly. From a clone with the [contributor tools](CO
 
 ```sh
 make check-skills
+make check-role-specs
 make figures-check
 ```
+
+`make check-role-specs` needs `quire` and the spec-artifacts-process module. Point `SPEC_ARTIFACTS_PROCESS_MODULE` at the module directory if it is not in `~/.ix/filament/modules`.
 
 ## Contributing
 

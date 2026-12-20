@@ -1,7 +1,7 @@
 ---
 name: team-planner
 description: Turn an idea or change request into a structured Linear program, project, and ready tickets with dependencies, specification and architecture gates, then hand execution to a code lead or coder. Also review an existing program or lane scope.
-role_spec_version: 8
+role_spec_version: 9
 ---
 
 # Team Planner

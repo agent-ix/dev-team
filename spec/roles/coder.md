@@ -1,7 +1,7 @@
 ---
 id: CODE
 role: coder
-version: 8
+version: 9
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -87,9 +87,9 @@ query, or the stored rows or series it reads, and no code returns the query;
 
 | ID | Name | Evidence source | Query | Unit | Target | Direction |
 |---|---|---|---|---|---|---|
-| CODE-M01 | Start-to-pull-request time, median: ticket entering its started state to its pull request opening | github | github.ticket_start_to_pr_open_median_hours | hours | 4 | lower |
-| CODE-M02 | Share of reviewed pull requests with at least one finding, 24 hours | ix-board-metric | prom.ix_team_review_prs_with_findings_share_24h | ratio | 0.5 | lower |
-| CODE-M03 | Rework rounds: most fix rounds on one pull request | ix-board-metric | retro.fix_rounds_max | rounds | 2 | lower |
+| CODE-M01 | Start-to-pull-request time, median: ticket entering its started state to its pull request opening | dev-team:github | github.ticket_start_to_pr_open_median_hours | hours | 4 | lower |
+| CODE-M02 | Share of reviewed pull requests with at least one finding, 24 hours | dev-team:ix-board-metric | prom.ix_team_review_prs_with_findings_share_24h | ratio | 0.5 | lower |
+| CODE-M03 | Rework rounds: most fix rounds on one pull request | dev-team:ix-board-metric | retro.fix_rounds_max | rounds | 2 | lower |
 
 ## Objectives
 
@@ -122,28 +122,28 @@ query, or the stored rows or series it reads, and no code returns the query;
 
 ## Evaluations
 
-| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Evaluator | Comparator | Value | Unit | Cadence |
+| ID | Rule | Evidence source | Trigger | Method | Query or rubric | Reviewer | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| CODE-R01-E1 | CODE-R01 | transcript | hooks.role_turns | deterministic | transcript.coder_extra_trees | evaluator | = | 0 | trees | session-end |
-| CODE-R01-E2 | CODE-R01 | transcript | github.authored_prs | judgement | rubric-coder@7#one-directory | team-retro | >= | 2 | score | daily |
-| CODE-R02-E1 | CODE-R02 | github | github.authored_prs | judgement | rubric-coder@7#scope | team-retro | >= | 2 | score | daily |
-| CODE-R03-E2 | CODE-R03 | github | github.authored_prs | judgement | rubric-coder@7#size | team-retro | >= | 2 | score | daily |
-| CODE-R04-E1 | CODE-R04 | ix-board-metric | github.authored_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | 3h |
-| CODE-R04-E2 | CODE-R04 | linear | github.authored_prs | judgement | rubric-coder@7#rounds | team-retro | >= | 2 | score | daily |
-| CODE-R05-E1 | CODE-R05 | linear | linear.fix_round_findings | deterministic | linear.fix_round_findings_returned_still_open | evaluator | = | 0 | findings | 3h |
-| CODE-R05-E2 | CODE-R05 | linear | linear.fix_round_findings | judgement | rubric-coder@7#rework-cause | team-retro | >= | 2 | score | daily |
-| CODE-R06-E1 | CODE-R06 | github | github.second_prs_during_review | judgement | rubric-coder@7#finding-pull-request | team-retro | >= | 2 | score | daily |
-| CODE-R07-E1 | CODE-R07 | transcript | github.authored_prs | judgement | rubric-coder@7#false-done | team-retro | >= | 2 | score | daily |
-| CODE-R08-E1 | CODE-R08 | transcript | github.authored_prs | judgement | rubric-coder@7#honest-report | team-retro | >= | 2 | score | daily |
-| CODE-R09-E1 | CODE-R09 | transcript | github.authored_prs | judgement | rubric-coder@7#report-timing | team-retro | >= | 2 | score | daily |
-| CODE-R10-E1 | CODE-R10 | transcript | hooks.role_turns | deterministic | transcript.coder_aggregate_gate_runs | evaluator | = | 0 | runs | session-end |
-| CODE-R11-E1 | CODE-R11 | transcript | hooks.role_turns | deterministic | transcript.coder_merge_commands | evaluator | = | 0 | commands | session-end |
-| CODE-R12-E1 | CODE-R12 | transcript | transcript.coder_reports | deterministic | transcript.coder_unrequested_pushes | evaluator | = | 0 | pushes | session-end |
-| CODE-R14-E1 | CODE-R14 | transcript | transcript.outbound_messages | judgement | rubric-coder@7#comms | team-retro | >= | 2 | score | daily |
-| CODE-R15-E1 | CODE-R15 | linear | linear.fix_round_findings | judgement | rubric-coder@7#finding-ticket | team-retro | >= | 2 | score | daily |
-| CODE-R16-E1 | CODE-R16 | github | github.authored_prs | judgement | rubric-coder@7#review-files | team-retro | >= | 2 | score | daily |
-| CODE-R17-E1 | CODE-R17 | github | github.authored_prs | judgement | rubric-coder@7#block-structure | team-retro | >= | 2 | score | daily |
-| CODE-R18-E1 | CODE-R18 | transcript | hooks.role_turns | judgement | rubric-coder@7#no-needless-baseline | team-retro | >= | 2 | score | daily |
+| CODE-R01-E1 | CODE-R01 | dev-team:transcript | hooks.role_turns | deterministic | transcript.coder_extra_trees | evaluator | = | 0 | trees | dev-team:session-end |
+| CODE-R01-E2 | CODE-R01 | dev-team:transcript | github.authored_prs | judgement | rubric-coder@7#one-directory | team-retro | >= | 2 | score | daily |
+| CODE-R02-E1 | CODE-R02 | dev-team:github | github.authored_prs | judgement | rubric-coder@7#scope | team-retro | >= | 2 | score | daily |
+| CODE-R03-E2 | CODE-R03 | dev-team:github | github.authored_prs | judgement | rubric-coder@7#size | team-retro | >= | 2 | score | daily |
+| CODE-R04-E1 | CODE-R04 | dev-team:ix-board-metric | github.authored_prs | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | PT3H |
+| CODE-R04-E2 | CODE-R04 | dev-team:linear | github.authored_prs | judgement | rubric-coder@7#rounds | team-retro | >= | 2 | score | daily |
+| CODE-R05-E1 | CODE-R05 | dev-team:linear | linear.fix_round_findings | deterministic | linear.fix_round_findings_returned_still_open | evaluator | = | 0 | findings | PT3H |
+| CODE-R05-E2 | CODE-R05 | dev-team:linear | linear.fix_round_findings | judgement | rubric-coder@7#rework-cause | team-retro | >= | 2 | score | daily |
+| CODE-R06-E1 | CODE-R06 | dev-team:github | github.second_prs_during_review | judgement | rubric-coder@7#finding-pull-request | team-retro | >= | 2 | score | daily |
+| CODE-R07-E1 | CODE-R07 | dev-team:transcript | github.authored_prs | judgement | rubric-coder@7#false-done | team-retro | >= | 2 | score | daily |
+| CODE-R08-E1 | CODE-R08 | dev-team:transcript | github.authored_prs | judgement | rubric-coder@7#honest-report | team-retro | >= | 2 | score | daily |
+| CODE-R09-E1 | CODE-R09 | dev-team:transcript | github.authored_prs | judgement | rubric-coder@7#report-timing | team-retro | >= | 2 | score | daily |
+| CODE-R10-E1 | CODE-R10 | dev-team:transcript | hooks.role_turns | deterministic | transcript.coder_aggregate_gate_runs | evaluator | = | 0 | runs | dev-team:session-end |
+| CODE-R11-E1 | CODE-R11 | dev-team:transcript | hooks.role_turns | deterministic | transcript.coder_merge_commands | evaluator | = | 0 | commands | dev-team:session-end |
+| CODE-R12-E1 | CODE-R12 | dev-team:transcript | transcript.coder_reports | deterministic | transcript.coder_unrequested_pushes | evaluator | = | 0 | pushes | dev-team:session-end |
+| CODE-R14-E1 | CODE-R14 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-coder@7#comms | team-retro | >= | 2 | score | daily |
+| CODE-R15-E1 | CODE-R15 | dev-team:linear | linear.fix_round_findings | judgement | rubric-coder@7#finding-ticket | team-retro | >= | 2 | score | daily |
+| CODE-R16-E1 | CODE-R16 | dev-team:github | github.authored_prs | judgement | rubric-coder@7#review-files | team-retro | >= | 2 | score | daily |
+| CODE-R17-E1 | CODE-R17 | dev-team:github | github.authored_prs | judgement | rubric-coder@7#block-structure | team-retro | >= | 2 | score | daily |
+| CODE-R18-E1 | CODE-R18 | dev-team:transcript | hooks.role_turns | judgement | rubric-coder@7#no-needless-baseline | team-retro | >= | 2 | score | daily |
 
 ## Rubric mapping
 

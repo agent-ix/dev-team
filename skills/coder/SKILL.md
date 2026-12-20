@@ -1,7 +1,7 @@
 ---
 name: coder
 description: Run a ticket's coding stage as the dedicated coder role. Work in one assigned worktree, follow the repo's conventions, run focused checks, open the PR, freeze it, and report. Fix review findings inside the same PR. Targeted checks and one independent review precede merge. Use when invoked as /coder or dispatched by `/code-lead`.
-role_spec_version: 8
+role_spec_version: 9
 ---
 
 # Coder
