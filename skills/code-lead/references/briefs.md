@@ -19,6 +19,9 @@ brief carries what only this ticket knows:
 - Worktree path, branch, and the build dir inside the worktree.
 - Touched crates or packages and the focused check, lint and test commands for
   them. Where a failure is already recorded, say where (LEAD-R28).
+- For a Rust change where planning traced a shared interface, include the
+  resolved interface and affected consumers or implementations. If the source
+  has moved, ask the coder to resolve the symbols in the assigned worktree.
 - Build admission: the capacity and disk-reserve source and its age, and the
   class to use. Missing or stale policy stays unknown; say so.
 - Any dependency pin this PR must carry, with its owner and window.
