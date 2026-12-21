@@ -160,6 +160,6 @@ Message only a lane or role that must act; everything else lives on the ticket. 
 
 The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded, and every remaining gap is a routed defect.
 
-Then ask one question before reporting: is the outcome closer than it was at the last wake? If it is not, this was not a routine wake: decide what is holding it and act on that first.
+Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
 Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
