@@ -89,6 +89,10 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 When the plan has no next item for a lane, tell the planner once with the complete scoped inventory, keep the lane listed, and resume when fresh evidence supplies work (ORCH-R14). A wake ends only when no coverage gap remains or every remaining gap is a routed defect (ORCH-R06).
 
+## When progress stalls
+
+Look for the constraint before pushing a lane: it is often a shared resource, not the lane. Work on causes, not instances: group what fails and give each cause one owner. Do expensive work once, in one place, and size the roster to what the hosts carry ([capacity](references/capacity.md)). Count a fix only when the thing that failed now passes.
+
 ## Blockers and decisions
 
 Most blockers are answered by a rule, the plan, the code or the tracker. Clear those yourself (MIND-R32). Nothing waits on the owner: decide an open decision in the wake it appears, record it on its ticket and report it afterwards. A decision still open from the last wake is decided before this report. A question a lane can decide gets the one-line `Comms N6` reply. When a permission check refuses an action, report it once, keep everything else moving and take another route that does not bypass the refusal (MIND-R37).
