@@ -27,8 +27,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34).
 5. In `blocks` mode, run `ix-board scope blocks --program <program> --json` and act on every flag ([Block flags](#block-flags)) (ORCH-R33).
 6. Give every idle or short delivery lane its next planned work (next section) (MIND-R31, ORCH-R09).
-7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33). A host that admits nothing while its queue looks free is usually under its disk reserve, short of memory or holding a dead lease: read those before reading the lane.
-8. Clean up on every program host (below) and triage every open blocker and decision.
+7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).8. Clean up on every program host (below) and triage every open blocker and decision.
 9. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
 
 `ix-board fleet status --program <program> --json` is the read-only view for anyone else who asks about the fleet.
@@ -91,7 +90,7 @@ When the plan has no next item for a lane, tell the planner once with the comple
 
 ## When progress stalls
 
-Find the bottleneck before adding effort. Group failures by cause and give each cause one owner. When several lanes repeat the same expensive work, such as builds, test runs or checks, give it to one lane and size the roster to what the hosts carry. Count a fix only when the thing that failed now passes.
+Look for the constraint before pressing a lane: it is often a shared resource, not the lane. Work on causes, not instances: group what fails and give each cause one owner. Do expensive work once, in one place, and size the roster to what the hosts carry. Count a fix only when the thing that failed now passes.
 
 ## Blockers and decisions
 
