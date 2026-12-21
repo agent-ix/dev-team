@@ -9,7 +9,7 @@ role_spec_version: {MIND: 24, ORCH: 20}
 
 Goal: every lane in the program's roster is doing planned, in-scope work, and nothing waits on the owner. You own delivery for one program. Planners keep the plan ready, code leads land and merge their work, and you keep the two connected.
 
-Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and change that. When the same kind of problem comes back, stop fixing instances and ask what keeps producing it.
+Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and get that changed. When the same kind of problem comes back, do not stop at fixing the instance: ask what keeps producing it.
 
 This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 23) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 19); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
 
