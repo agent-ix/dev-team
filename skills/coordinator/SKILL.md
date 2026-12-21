@@ -91,7 +91,7 @@ When the plan has no next item for a lane, tell the planner once with the comple
 
 ## When progress stalls
 
-Look for the constraint before pressing a lane: it is often a shared resource, not the lane. Work on causes, not instances: group what fails and give each cause one owner. Do expensive work once, in one place, and size the roster to what the hosts carry. Count a fix only when the thing that failed now passes.
+Look for the constraint before pushing a lane: it is often a shared resource, not the lane. Work on causes, not instances: group what fails and give each cause one owner. Do expensive work once, in one place, and size the roster to what the hosts carry ([capacity](references/capacity.md)). Count a fix only when the thing that failed now passes.
 
 ## Blockers and decisions
 
