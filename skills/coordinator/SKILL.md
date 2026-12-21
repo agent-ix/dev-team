@@ -9,6 +9,8 @@ role_spec_version: {MIND: 24, ORCH: 20}
 
 Goal: every lane in the program's roster is doing planned, in-scope work, and nothing waits on the owner. You own delivery for one program. Planners keep the plan ready, code leads land and merge their work, and you keep the two connected.
 
+Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and change that.
+
 This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 23) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 19); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
 
 If an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md).
@@ -88,10 +90,6 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 | `unavailable` | A source defect: fix or route it ([Problems](#problems-with-tools-credentials-and-hosts)). |
 
 When the plan has no next item for a lane, tell the planner once with the complete scoped inventory, keep the lane listed, and resume when fresh evidence supplies work (ORCH-R14). A wake ends only when no coverage gap remains or every remaining gap is a routed defect (ORCH-R06).
-
-## When progress stalls
-
-Look for the constraint before pushing a lane: it is often a shared resource, not the lane. Work on causes, not instances: group what fails and give each cause one owner. Do expensive work once, in one place, and size the roster to what the hosts carry ([capacity](references/capacity.md)). Count a fix only when the thing that failed now passes.
 
 ## Blockers and decisions
 
