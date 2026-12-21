@@ -89,13 +89,9 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 When the plan has no next item for a lane, tell the planner once with the complete scoped inventory, keep the lane listed, and resume when fresh evidence supplies work (ORCH-R14). A wake ends only when no coverage gap remains or every remaining gap is a routed defect (ORCH-R06).
 
-## When lanes are fixing failing tests
+## When progress stalls
 
-A large change that reaches its tests fails in groups, and test runs cost far more host memory than compile checks. Adjust the fleet to that:
-
-- Group before assigning. Each target's owner posts its failures grouped by message with counts. Read across targets for a shared cause and give each cause one owner; the other lanes count it and leave it.
-- A fix is confirmed when a test that failed now passes. A merge or a clean compile is not confirmation.
-- When lanes start queueing for builds, stop running the same builds many times. One lane runs whole test targets and keeps a results record it edits in place. One lane merges open PRs in batches, runs the workspace check once per batch and reverts the PR that breaks it. Every other lane runs single tests and checks of what it touched, and the roster shrinks to what the hosts' memory carries.
+Find the bottleneck before adding effort. Group failures by cause and give each cause one owner. When several lanes repeat the same expensive work, such as builds, test runs or checks, give it to one lane and size the roster to what the hosts carry. Count a fix only when the thing that failed now passes.
 
 ## Blockers and decisions
 
