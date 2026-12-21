@@ -27,7 +27,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34).
 5. In `blocks` mode, run `ix-board scope blocks --program <program> --json` and act on every flag ([Block flags](#block-flags)) (ORCH-R33).
 6. Give every idle or short delivery lane its next planned work (next section) (MIND-R31, ORCH-R09).
-7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
+7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33). A host that admits nothing while its queue looks free is usually under its disk reserve, short of memory or holding a dead lease: read those before reading the lane.
 8. Clean up on every program host (below) and triage every open blocker and decision.
 9. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
 
@@ -88,6 +88,14 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 | `unavailable` | A source defect: fix or route it ([Problems](#problems-with-tools-credentials-and-hosts)). |
 
 When the plan has no next item for a lane, tell the planner once with the complete scoped inventory, keep the lane listed, and resume when fresh evidence supplies work (ORCH-R14). A wake ends only when no coverage gap remains or every remaining gap is a routed defect (ORCH-R06).
+
+## When lanes are fixing failing tests
+
+A large change that reaches its tests fails in groups, and test runs cost far more host memory than compile checks. Adjust the fleet to that:
+
+- Group before assigning. Each target's owner posts its failures grouped by message with counts. Read across targets for a shared cause and give each cause one owner; the other lanes count it and leave it.
+- A fix is confirmed when a test that failed now passes. A merge or a clean compile is not confirmation.
+- When lanes start queueing for builds, stop running the same builds many times. One lane runs whole test targets and keeps a results record it edits in place. One lane merges open PRs in batches, runs the workspace check once per batch and reverts the PR that breaks it. Every other lane runs single tests and checks of what it touched, and the roster shrinks to what the hosts' memory carries.
 
 ## Blockers and decisions
 
