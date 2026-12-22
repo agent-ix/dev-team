@@ -162,4 +162,6 @@ The wake is done when every emitted action is executed or its refusal recorded, 
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
+When the answer is no for a second wake, stop fixing lanes and triage your own method. Where did the last hours of effort go? Which single cause cost the most? Would a different shape of the work, such as one batch instead of many steps, fewer seats or another order, remove that cause? Change the shape before sending another order.
+
 Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
