@@ -472,7 +472,8 @@ For each open PR that serves an active priority goal in the planner's plan:
   aggregate gate is required.
 - **Pin discipline:** name the dependency pin owner and update window in the
   existing plan. Fold a needed dependency update into the consuming PR; do not
-  open repin-only PRs (LEAD-R07) or chase every tag/head. Follow repo manifest/lock policy,
+  open repin-only PRs (LEAD-R07) or chase every tag/head. The one exception is the
+  pin moves of a project release ([Releases](#releases)). Follow repo manifest/lock policy,
   verify the chosen revision's default-branch reachability and preserve unknown
   reachability as a blocker. A new user direction or compatibility need can
   change the window; record that evidence before changing the brief.
