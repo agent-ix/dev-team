@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 14
+role_spec_version: 15
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 13. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 15. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -426,6 +426,28 @@ checks and GitHub showing no conflict. If the merge turns main red, the author
 lane fixes it (LEAD-R30). Full-suite testing of main belongs to a separate
 rolling lane and is not a merge condition.
 
+## Releases
+
+Goal: finish the project. A release is not part of any ticket (LEAD-R33).
+
+A project is the Linear project of the ticket. It is finished when every ticket in it is done or canceled. A project that never finishes releases only for the four reasons below.
+
+- Release a project once, when it is finished. The coordinator orders that release from one lane; no other lane releases.
+- Go through the repositories it changed in dependency order: release one, move the pins on it from commit to tag in the repositories that use it, then release the next.
+- Before that, do not tag, release or publish.
+- If your work needs an unreleased change from another repository, pin that repository's commit on main, even where the repository's policy is to pin tags. Do not wait for a tag.
+
+Release early only for one of these, and write which one on the ticket:
+
+1. A security fix.
+2. Someone outside the project is blocked until it is released: a user, or a ticket in another project.
+3. The work cannot be built or tested from a commit, only from a published package, and its build or CI cannot be changed to use the commit. Make one release for all the tickets that need it.
+4. The owner ordered this release. A general approval to release is not an order.
+
+"The other repository pins by tag" is not on the list. Pin the commit.
+
+The release PR or the tag message names the finished project, or the ticket that gives the reason.
+
 ## Priority-goal PRs
 
 For each open PR that serves an active priority goal in the planner's plan:
@@ -455,9 +477,11 @@ For each open PR that serves an active priority goal in the planner's plan:
   aggregate gate is required.
 - **Pin discipline:** name the dependency pin owner and update window in the
   existing plan. Fold a needed dependency update into the consuming PR; do not
-  open repin-only PRs (LEAD-R07) or chase every tag/head. Follow repo manifest/lock policy,
-  verify the chosen revision's default-branch reachability and preserve unknown
-  reachability as a blocker. A new user direction or compatibility need can
+  open repin-only PRs (LEAD-R07) or chase every tag/head. The one exception is
+  the pin moves of a release LEAD-R33 allows ([Releases](#releases)). Follow repo
+  manifest/lock policy, except that an unreleased change is pinned by commit even
+  where the policy is to pin tags, verify the chosen revision's default-branch
+  reachability and preserve unknown reachability as a blocker. A new user direction or compatibility need can
   change the window; record that evidence before changing the brief.
 - **Churn:** apply LEAD-R24 and run the retrospective at each restart, the configured cadence, or an
   emitted repeating-loop finding. See [churn.md](references/churn.md).

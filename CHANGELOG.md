@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
+- The coordinator and code-lead skills have a Releases section (ORCH-R34,
+  LEAD-R33), and standing order SO-04 checks it. Role specs: code-lead version
+  15, orchestrator version 21. LEAD-R07 excepts the pin moves of such a
+  release. Rubric: `rubric-code-lead` version 14 (SWM-1001).
 - Role specs follow the general `RoleSpec` type in spec-artifacts-process
   (PLAT-2188). The Evaluations table's `Evaluator` column is now `Reviewer`,
   evidence sources are written `dev-team:<source>`, and cadences are

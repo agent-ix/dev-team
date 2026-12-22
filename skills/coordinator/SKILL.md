@@ -1,8 +1,8 @@
 ---
 name: coordinator
 description: Coordinate one program's fleet of lanes. Each wake runs `ix-board coordinator check` and `ix-board fleet tick` and executes their actions, selects the next planned work and assigns it with `ix-board fleet assign`, triages blockers and keeps every roster lane on in-scope work without waiting on the owner. Use when invoked as /coordinator <program>, when asked to keep a program's lanes working or supplied with work, what state the fleet is in, or who owns a ticket, lane, host or decision.
-version: 0.2.0
-role_spec_version: {MIND: 24, ORCH: 20}
+version: 0.3.0
+role_spec_version: {MIND: 24, ORCH: 21}
 ---
 
 # Coordinator
@@ -11,7 +11,7 @@ Goal: every lane in the program's roster is doing planned, in-scope work, and no
 
 Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and get that changed. When the same kind of problem comes back, do not stop at fixing the instance: ask what keeps producing it.
 
-This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 23) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 19); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
+This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 24) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 21); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
 
 If an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
@@ -26,7 +26,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 1. Read automated coverage first (MIND-R28, MIND-R36). The coordinator check and the program record (`ix-board lead recover --program <program>` previews `automation.queues`) say which lanes a [fixed-approval](../program-setup/SKILL.md#fixed-approvals) replenishment watcher feeds and whether recovery is observed or enforced ([observe, then enforce](../program-setup/SKILL.md#9-observe-then-enforce)). Never `fleet assign` over a lane a watcher feeds: its grant appends, and its supply gaps go to the planner (ORCH-R02, ORCH-R03, ORCH-R06). In observation mode, report recovery opportunities without executing them.
 2. Run `ix-board coordinator check --program <program> --json` ([coordinator check](references/coordinator-check.md)), then `ix-board fleet tick --program <program> --json`, adding `--recovery observe`, or `--recovery wake` only under an explicit rollout decision (MIND-R07). Together they decide lane classes, actions, targets, due times and escalation rungs. Read them from the output, not from panes or your own probes, because the ledger is the record the evaluations read (MIND-R08).
 3. Execute each emitted action once, to its target, by its `due_by` (MIND-R09, MIND-R04, MIND-R05). An action for a lead goes to that lead. An action for the orchestrator is yours: assignment, a source defect, a dead lane, a ready-ticket request (ORCH-R10). An `answer_dialog` action is answered only under [standing orders](references/standing-orders.md) (MIND-R11). If newer evidence shows an action is obsolete, record why and do not send it (MIND-R03). The tick does not yet emit two conditions, so route them to the lead yourself: a lead idle or waiting over 20 minutes with no named wait (MIND-R22), and a PR past a tripwire: over 2 review rounds, over 15 commits outside a Block, or 3 hours without movement (MIND-R23).
-4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34).
+4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34). New tags and releases: see [Releases](#releases).
 5. In `blocks` mode, run `ix-board scope blocks --program <program> --json` and act on every flag ([Block flags](#block-flags)) (ORCH-R33).
 6. Give every idle or short delivery lane its next planned work (next section) (MIND-R31, ORCH-R09).
 7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
@@ -90,6 +90,32 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 | `unavailable` | A source defect: fix or route it ([Problems](#problems-with-tools-credentials-and-hosts)). |
 
 When the plan has no next item for a lane, tell the planner once with the complete scoped inventory, keep the lane listed, and resume when fresh evidence supplies work (ORCH-R14). A wake ends only when no coverage gap remains or every remaining gap is a routed defect (ORCH-R06).
+
+## Releases
+
+Goal: finish the project. A release is not part of any ticket (ORCH-R34).
+
+A project is the Linear project of the ticket. It is finished when every ticket in it is done or canceled. A project that never finishes releases only for the four reasons below.
+
+- Release a project once, when it is finished. The coordinator orders that release from one lane; no other lane releases.
+- Go through the repositories it changed in dependency order: release one, move the pins on it from commit to tag in the repositories that use it, then release the next.
+- Before that, do not tag, release or publish.
+- If your work needs an unreleased change from another repository, pin that repository's commit on main, even where the repository's policy is to pin tags. Do not wait for a tag.
+
+Release early only for one of these, and write which one on the ticket:
+
+1. A security fix.
+2. Someone outside the project is blocked until it is released: a user, or a ticket in another project.
+3. The work cannot be built or tested from a commit, only from a published package, and its build or CI cannot be changed to use the commit. Make one release for all the tickets that need it.
+4. The owner ordered this release. A general approval to release is not an order.
+
+"The other repository pins by tag" is not on the list. Pin the commit.
+
+The release PR or the tag message names the finished project, or the ticket that gives the reason.
+
+Do not put a release in a ticket or in an order for a ticket, except an early release whose reason is on that ticket. Order the project release once, to one lane, when the project is finished.
+
+Each wake, list the tags created since the last wake in every program repository. A tag that names neither a finished project nor a ticket with one of the four reasons is a fault: send it to that lane's lead.
 
 ## Blockers and decisions
 
