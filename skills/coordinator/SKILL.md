@@ -95,22 +95,27 @@ When the plan has no next item for a lane, tell the planner once with the comple
 
 Goal: finish the project. A release is not part of any ticket (ORCH-R34).
 
-- Release a project once, after all its tickets are merged. Release every repository it changed, in dependency order, then move each commit pin to its tag.
+A project is the Linear project of the ticket. It is finished when every ticket in it is done or canceled. A project that never finishes releases only for the four reasons below.
+
+- Release a project once, when it is finished. The coordinator orders that release from one lane; no other lane releases.
+- Go through the repositories it changed in dependency order: release one, move the pins on it from commit to tag in the repositories that use it, then release the next.
 - Before that, do not tag, release or publish.
-- If your work needs an unreleased change from another repository, pin that repository's commit on main. Do not wait for a tag.
+- If your work needs an unreleased change from another repository, pin that repository's commit on main, even where the repository's policy is to pin tags. Do not wait for a tag.
 
 Release early only for one of these, and write which one on the ticket:
 
 1. A security fix.
 2. Someone outside the project is blocked until it is released: a user, or a ticket in another project.
-3. The work cannot be built or tested from a commit, only from a published package.
-4. The owner ordered it.
+3. The work cannot be built or tested from a commit, only from a published package, and its build or CI cannot be changed to use the commit. Make one release for all the tickets that need it.
+4. The owner ordered this release. A general approval to release is not an order.
 
 "The other repository pins by tag" is not on the list. Pin the commit.
 
-Do not put a release in a ticket or in an order for a ticket. Order the project release once, to one lane, after the project's last merge.
+The release PR or the tag message names the finished project, or the ticket that gives the reason.
 
-Each wake, list the newest tag in every program repository. A new tag in an unfinished project, with none of the four reasons on its ticket, is a fault: send it to that lane's lead.
+Do not put a release in a ticket or in an order for a ticket, except an early release whose reason is on that ticket. Order the project release once, to one lane, when the project is finished.
+
+Each wake, list the tags created since the last wake in every program repository. A tag that names neither a finished project nor a ticket with one of the four reasons is a fault: send it to that lane's lead.
 
 ## Blockers and decisions
 

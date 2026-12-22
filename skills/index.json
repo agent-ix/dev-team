@@ -25,7 +25,7 @@
     },
     {
       "name": "coder",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "files": [
         "SKILL.md"
       ]
@@ -133,7 +133,7 @@
     },
     {
       "name": "team-retro",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "files": [
         "SKILL.md",
         "references/measures.md",

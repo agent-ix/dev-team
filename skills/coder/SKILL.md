@@ -93,7 +93,8 @@ shell wrapper to admit a build.
   host source. Never embed a slot count or infer spare slots from agents.
   Report missing capacity or a stale coder-rule/toolchain notice to the lead;
   do not change other lanes' active builds. Fold necessary pins into this
-  consuming PR under the assigned pin owner/window; no repin-only PRs.
+  consuming PR under the assigned pin owner/window; no repin-only PRs
+  except the pin moves of a release LEAD-R33 allows.
 
 ## 3. Focused checks before review
 
