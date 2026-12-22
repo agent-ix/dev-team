@@ -162,6 +162,8 @@ The wake is done when every emitted action is executed or its refusal recorded, 
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
+Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
+
 ## Triage every two hours
 
 Every two hours, whatever the numbers look like, triage how the work is going. Slow progress hides behind steady activity, so this does not wait for a stall.
@@ -172,5 +174,3 @@ Every two hours, whatever the numbers look like, triage how the work is going. S
 4. Change. Choose one change to how the work is organized that removes that cause. Land steps as one batch if they are landing one at a time. Cut the seats to what the hosts carry. Give a shared cause one owner.
 
 Make the change in this wake. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
-
-Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
