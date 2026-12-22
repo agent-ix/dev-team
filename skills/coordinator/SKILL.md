@@ -168,9 +168,9 @@ Report in up to six lines: tool failures first, then lanes working out of the ro
 
 Every two hours, whatever the numbers look like, triage how the work is going. Slow progress hides behind steady activity, so this does not wait for a stall.
 
-1. Rate. Count what moved in the last two hours in the number the plan is measured by: tickets done, or failing tests or crates still to compile while a ticket is open. At that rate, how long does what is left take?
+1. Rate. Count what moved in the last two hours in the number the plan is measured by: tickets done, or, while lanes are fixing failing tests or builds, the count of failing tests or crates that do not compile. At that rate, how long does what is left take?
 2. Time. For each lane, say where its two hours went: building, waiting, rework, or repeating a step.
 3. Cause. Name the one cause behind the largest loss.
-4. Change. Choose one change to how the work is organized that removes that cause. Land steps as one batch if they are landing one at a time. Cut the seats to what the hosts carry. Give a shared cause one owner.
+4. Change. Choose one change to how the work is organized, within the plan's order, that removes that cause. Land steps as one batch if they are landing one at a time. Drain lanes down to what the hosts can build at once ([capacity](references/capacity.md)). Give a shared cause one owner. A change to the plan's order goes to the planner.
 
-Make the change in this wake. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
+Make the change in this wake; due actions still go out on time. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
