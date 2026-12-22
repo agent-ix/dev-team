@@ -126,7 +126,7 @@ Append one line per wake to `~/.local/state/dev-team/<program>/checkins.md`: UTC
 
 ## Budget
 
-A quiet wake, where nothing changed and nothing is due, is one line and finishes in a couple of minutes. Spend depth where state changed, an action is due, or a lane has had no artifact for 60 minutes.
+A quiet wake, where nothing changed and nothing is due, is one line and finishes in a couple of minutes. Spend depth where state changed, an action is due, a lane has had no artifact for 60 minutes, or the two-hour triage is due.
 
 ## Self-evaluation
 
@@ -166,7 +166,7 @@ Report in up to six lines: tool failures first, then lanes working out of the ro
 
 ## Triage every two hours
 
-Every two hours, whatever the numbers look like, triage how the work is going. Slow progress hides behind steady activity, so this does not wait for a stall.
+At the first wake two hours or more after the last triage, whatever the numbers look like, triage how the work is going. It runs inside that wake and needs no timer of its own; the check-in log holds the time of the last one. Slow progress hides behind steady activity, so this does not wait for a stall.
 
 1. Rate. Count what moved in the last two hours in the number the plan is measured by: tickets done, or, while lanes are fixing failing tests or builds, the count of failing tests or crates that do not compile. At that rate, how long does what is left take?
 2. Time. For each lane, say where its two hours went: building, waiting, rework, or repeating a step.
