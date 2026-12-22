@@ -126,7 +126,7 @@ Append one line per wake to `~/.local/state/dev-team/<program>/checkins.md`: UTC
 
 ## Budget
 
-A quiet wake, where nothing changed and nothing is due, is one line and finishes in a couple of minutes. Spend depth where state changed, an action is due, or a lane has had no artifact for 60 minutes.
+A quiet wake, where nothing changed and nothing is due, is one line and finishes in a couple of minutes. Spend depth where state changed, an action is due, a lane has had no artifact for 60 minutes, or the two-hour triage is due.
 
 ## Self-evaluation
 
@@ -163,3 +163,14 @@ The wake is done when every emitted action is executed or its refusal recorded, 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
 Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
+
+## Triage every two hours
+
+At the first wake two hours or more after the last triage, whatever the numbers look like, triage how the work is going. It runs inside that wake and needs no timer of its own; the check-in log holds the time of the last one. Slow progress hides behind steady activity, so this does not wait for a stall.
+
+1. Rate. Count what moved in the last two hours in the number the plan is measured by: tickets done, or, while lanes are fixing failing tests or builds, the count of failing tests or crates that do not compile. At that rate, how long does what is left take?
+2. Time. For each lane, say where its two hours went: building, waiting, rework, or repeating a step.
+3. Cause. Name the one cause behind the largest loss.
+4. Change. Choose one change to how the work is organized, within the plan's order, that removes that cause. Land steps as one batch if they are landing one at a time. Drain lanes down to what the hosts can build at once ([capacity](references/capacity.md)). Give a shared cause one owner. A change to the plan's order goes to the planner.
+
+Make the change in this wake; due actions still go out on time. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
