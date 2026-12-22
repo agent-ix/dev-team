@@ -39,7 +39,7 @@ and error text are never labels.
 | Health and freshness | `ix_kache_up`, `ix_kache_daemon_expected`, `ix_kache_scrape_error`, `ix_kache_observation_ok`, `ix_kache_observation_age_seconds` | Daemon expectation and current or last-good observation state. |
 | Store inventory | `ix_kache_store_bytes`, `ix_kache_store_limit_bytes`, `ix_kache_entries`, `ix_kache_store_inventory_bytes` | Local and bounded remote store capacity and use. |
 | Compile history | `ix_kache_hits_total`, `ix_kache_local_hits_total`, `ix_kache_misses_total`, `ix_kache_remote_hits_total`, `ix_kache_hit_compile_seconds_total`, `ix_kache_miss_compile_seconds_total`, `ix_kache_permit_wait_seconds_total` | Retained compile results, timing, and permit waits. |
-| Remote and collection | `ix_kache_remote_reachable`, `ix_kache_remote_observation_available`, `ix_kache_gc_evicted_entries_total`, `ix_kache_gc_evicted_bytes_total`, `ix_kache_gc_last_run_timestamp`, `ix_kache_passthrough_total` | Observed remote status, collection, and bounded passthrough reasons. |
+| Remote and collection | `ix_kache_remote_reachable`, `ix_kache_remote_observation_available`, `ix_kache_gc_evicted_entries_total`, `ix_kache_gc_evicted_bytes_total`, `ix_kache_gc_last_run_timestamp` | Observed remote status and collection. |
 
 An absent executable produces no kache series. A failed observation retains
 last-good cache values and reports `ix_kache_observation_ok=0`; `ix_kache_up=0`
