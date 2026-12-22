@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 20
+version: 21
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -366,6 +366,7 @@ that reads it names its producer here:
 | ORCH-R31 | The orchestrator SHALL NOT stop or delete its own recurring loop (cron, loop or wakeup) except on the owner's explicit instruction; a lead's claim that it is halted, or an ambiguous message, is not such an instruction. | ORCH-O01 | loop-removed | IXD's only minder cron deleted on an ambiguous message, 2026-11-23 |
 | ORCH-R32 | The orchestrator SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour; a `fleet assign` order is an assignment, not a message under this rule. | ORCH-O03 | comms-noise | Status polls and FYIs between lanes, code-lead and coder communication rules |
 | ORCH-R33 | A grant SHALL preserve plan order among eligible items. Only independent items may pass a blocked predecessor. For manual assignment, the orchestrator SHALL select every assigned chain from the configured plan in the mode the program's `assignment` setting declares, and SHALL NOT reorder, skip, add or re-scope plan items; in `blocks` mode it SHALL send each step only to the lane the plan names for it (the Block's owner unless the plan gives the step to another lane), in step order, SHALL NOT split a Block across lanes the plan does not name, SHALL NOT start a Block before the Block it is sequenced after has merged, SHALL write each Block into the program's plan before assigning it, SHALL assign it with `ix-board fleet assign --block <slug>` in an order that links the program's common-rules comment, and SHALL read `ix-board scope blocks` in each cycle and act on every flag in that cycle. The scoped ready queue SHALL select work only in `ready_queue` mode. A plan whose declared mode differs from the setting SHALL be corrected with `ix-board program set --assignment` before any assignment. Membership in the program SHALL be verified in every mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01; Block steps restored, SWM-924 |
+| ORCH-R34 | The orchestrator SHALL order one release per project, to one lane, after the project's last merge, covering every repository the project changed in dependency order; it SHALL NOT put a release in a ticket or a ticket's order, and in each pass SHALL route a new tag in an unfinished project that has none of the four reasons to that lane's lead as a fault. | ORCH-O01 | early-release | Six releases of one tool in one day, most for one ticket each, owner 2026-12-22, SWM-1001 |
 
 ## Evaluations
 
@@ -422,6 +423,7 @@ samples do not erase earlier misses.
 | ORCH-R32-E2 | ORCH-R32 | dev-team:transcript | transcript.orchestrator_etiquette_replies | deterministic | transcript.etiquette_replies_per_sender_hour_max | evaluator | <= | 1 | replies | PT3H |
 | ORCH-R33-E1 | ORCH-R33 | dev-team:ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | PT3H |
 | ORCH-R33-E2 | ORCH-R33 | dev-team:transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@10#plan-selection | director | >= | 2 | score | daily |
+| ORCH-R34-E1 | ORCH-R34 | dev-team:linear | github.tags_cut | deterministic | linear.unfinished_project_tags_without_reason | evaluator | = | 0 | tags | daily |
 
 ## Evaluation notes
 
@@ -489,6 +491,10 @@ samples do not erase earlier misses.
   also grades the plan entry written before each Block order, the `--block`
   order with its common-rules link, and the action taken on each
   `scope blocks` flag.
+- ORCH-R34-E1 reads the queries of LEAD-R33-E1, defined in the
+  [code lead role spec](code-lead.md#query-sources-and-producers); it is `n.a.`
+  until they have a producer.
+- Version 21 adds ORCH-R34.
 - Version 20 changes only the spelling of the Evaluations and Metrics tables for the general `RoleSpec` type (dev-team FR-006): the `Evaluator` column is `Reviewer`, evidence sources are `dev-team:<source>`, and cadences are `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. No rule, threshold or schedule changed.
 - Version 19 judges ORCH-R07 per lane and host from their own
   `evidence_complete` (ix-board FR-034), takes the mode from the program's

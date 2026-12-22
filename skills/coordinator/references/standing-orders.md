@@ -9,7 +9,7 @@ The owner's user instructions are the source of these authorizations; this table
 | SO-01 | `BLOCKED(dialog)` | Harness permission prompt for `git add`, `git commit`, `git push` or `git switch -c` | Runs in the lane's own worktree on the lane's ticket branch; not `--force` and not the default branch | Choose the one-time "Yes" option |
 | SO-02 | `BLOCKED(dialog)` | Harness permission prompt for `gh pr create`, `gh pr view`, `gh pr diff` or `gh pr comment` | Targets a repository of the program | Choose the one-time "Yes" option |
 | SO-03 | `BLOCKED(dialog)` | Harness permission prompt for `gh pr merge <N> -R <org>/<repo> --admin --match-head-commit <sha>` | *Tracker:* the ticket's latest reviewer dispositions leave no open finding, and the PR's current head (`gh pr view <N> --json headRefOid`) equals the full SHA passed to `--match-head-commit` | Choose the one-time "Yes" option |
-| SO-04 | `BLOCKED(dialog)` | Harness permission prompt to push a release tag, create a GitHub release or publish a package | One tag per command. *Tracker:* the release's PR is merged and reviewed, and the tag is the next version after the repository's latest tag (`git ls-remote --tags` or `gh release list`) | Choose the one-time "Yes" option |
+| SO-04 | `BLOCKED(dialog)` | Harness permission prompt to push a release tag, create a GitHub release or publish a package | One tag per command. *Tracker:* all tickets of the project are merged, or the ticket gives one of the four reasons in [Releases](../SKILL.md#releases); the release's PR is merged and reviewed, and the tag is the next version after the repository's latest tag (`git ls-remote --tags` or `gh release list`) | Choose the one-time "Yes" option |
 
 ## Never answered
 

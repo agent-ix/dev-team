@@ -1,7 +1,7 @@
 ---
 id: LEAD
 role: code-lead
-version: 14
+version: 15
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/ix-board/FR-057
@@ -112,6 +112,8 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Historical: pull requests merged under the former policy that changed a non-Markdown file and whose merged head was not gate-covered, excluding historical LEAD-R11 waivers | none |
 | github.prs_ready_to_merge | GitHub pull requests and base branches; markers and records | Pull requests that were ready to merge at some time in the window and are not closed unmerged | none |
 | github.ready_prs_unmerged_over_hour | the same; merge time | Pull requests of `github.prs_ready_to_merge` merged, or still open at evaluation, more than 3600 seconds after becoming ready, leaving out pull requests waived for LEAD-R17 | none |
+| github.tags_cut | GitHub tags | Tags created in the window | none |
+| linear.unfinished_project_tags_without_reason | the same; tracker projects and tickets | Tags of `github.tags_cut` created while the project had an unmerged ticket and whose ticket gives none of the four reasons of LEAD-R33 | none |
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
 | transcript.lead_extra_trees | tool calls of the lead and its subagents: command | Commands matching `git worktree add` or `git clone` for a repository and ticket (read from the target path or branch) after the first, while an earlier tree of that pair was not removed | none |
 | transcript.lead_authored_edits | tool calls of the lead session itself: file path | File edit or write calls on a file inside a worktree of a team repository | none |
@@ -172,6 +174,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R31 | At a possible stop or recovery request the lead SHALL verify current scope, authority, workers, PR head and open duties. It SHALL act on an eligible duty before yielding, retain unresolved evidence and ignore withdrawn or already completed requests. A recommendation SHALL NOT substitute for a review or a targeted check. | LEAD-O01 | missed-duty | [Fleet coordination model](../fleet-coordination-model.md) |
 | LEAD-R32 | The lead SHALL use the verified harness lifecycle, preserve ambiguity and handle outstanding results. It SHALL NOT register or remove worker telemetry, schedule status polls or infer a verdict from completion. | LEAD-O01 | worker-identity | [Worker evidence](../fleet-coordination-model.md#worker-evidence) |
 | LEAD-R29 | On a question from its coders, the code lead SHALL reply only with a fact the coder lacks or the one-line `Yours to decide` reply, and SHALL NOT rule on content or give steps, commands or fix hints. | LEAD-O01 | answered-own-decision | Peter 2026-11-28, SWM-548 |
+| LEAD-R33 | The lead SHALL NOT tag, release or publish before all tickets of the project are merged, unless the ticket gives one of four reasons: a security fix, someone outside the project blocked until the release, work that cannot be built or tested from a commit, or the owner's order; work that needs an unreleased change SHALL pin that repository's commit on main. | LEAD-O01 | early-release | Six releases of one tool in one day, most for one ticket each, owner 2026-12-22, SWM-1001 |
 
 ## Evaluations
 
@@ -225,6 +228,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R32-E1 | LEAD-R32 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@13#worker-identity | team-retro | >= | 2 | score | daily |
 | LEAD-R29-E1 | LEAD-R29 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@13#triage | team-retro | >= | 2 | score | daily |
 | LEAD-R28-E2 | LEAD-R28 | dev-team:linear | linear.plan_items | judgement | rubric-code-lead@13#baseline-in-brief | team-retro | >= | 2 | score | daily |
+| LEAD-R33-E1 | LEAD-R33 | dev-team:linear | github.tags_cut | deterministic | linear.unfinished_project_tags_without_reason | evaluator | = | 0 | tags | daily |
 
 ## Rubric mapping
 

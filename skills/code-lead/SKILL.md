@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 14
+role_spec_version: 15
 ---
 
 # Code Lead
@@ -12,7 +12,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 13. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 15. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -425,6 +425,23 @@ holds it. Readiness requires clean review covering the head, passing targeted
 checks and GitHub showing no conflict. If the merge turns main red, the author
 lane fixes it (LEAD-R30). Full-suite testing of main belongs to a separate
 rolling lane and is not a merge condition.
+
+## Releases
+
+Goal: finish the project. A release is not part of any ticket (LEAD-R33).
+
+- Release a project once, after all its tickets are merged. Release every repository it changed, in dependency order, then move each commit pin to its tag.
+- Before that, do not tag, release or publish.
+- If your work needs an unreleased change from another repository, pin that repository's commit on main. Do not wait for a tag.
+
+Release early only for one of these, and write which one on the ticket:
+
+1. A security fix.
+2. Someone outside the project is blocked until it is released: a user, or a ticket in another project.
+3. The work cannot be built or tested from a commit, only from a published package.
+4. The owner ordered it.
+
+"The other repository pins by tag" is not on the list. Pin the commit.
 
 ## Priority-goal PRs
 
