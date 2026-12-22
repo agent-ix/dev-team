@@ -162,11 +162,15 @@ The wake is done when every emitted action is executed or its refusal recorded, 
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
-The outcome is the number the plan is measured by: tickets done, or failing tests or crates still to compile while a ticket is open. When it has not moved for two wakes in a row, triage before sending any other order:
+## Triage every two hours
 
-1. List what the fleet spent its time on since the number last moved: waiting, rework, and steps repeated.
-2. Name the one cause behind the largest item.
-3. Choose one change to how the work is organized that removes that cause. Land steps as one batch if they are landing one at a time. Cut the seats to what the hosts carry. Give a shared cause one owner.
-4. Make the change in this wake, and write the cause and the change in the wake's log line.
+Every two hours, whatever the numbers look like, triage how the work is going. Slow progress hides behind steady activity, so this does not wait for a stall.
+
+1. Rate. Count what moved in the last two hours in the number the plan is measured by: tickets done, or failing tests or crates still to compile while a ticket is open. At that rate, how long does what is left take?
+2. Time. For each lane, say where its two hours went: building, waiting, rework, or repeating a step.
+3. Cause. Name the one cause behind the largest loss.
+4. Change. Choose one change to how the work is organized that removes that cause. Land steps as one batch if they are landing one at a time. Cut the seats to what the hosts carry. Give a shared cause one owner.
+
+Make the change in this wake. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
 
 Report in up to six lines: tool failures first, then lanes working out of the roster, assignments sent, decisions made, and the inventory behind any no-work claim. No questions.
