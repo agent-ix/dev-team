@@ -45,8 +45,9 @@ Two passes, run as separate invocations of this skill:
 2. **Disposition pass** — after the coder's fix round lands, or after any later
    change the leader sends you. Re-check each finding against the current code,
    record an explicit outcome for every one, and post one dispositions comment
-   per artifact that has findings, at least one per pass. May run more than
-   once (a fix can regress, or introduce a new defect); each round
+   per artifact that has findings, at least one per pass. One pass per PR
+   unless the lead names a changed rule or sends a later fix longer than one
+   line; a pass
    may add findings of its own, under their own section, and posts its own
    dispositions comment. Never touch the original finding text or the
    original comments to do this.
@@ -161,8 +162,9 @@ review to the change, from the diff:
 naming why):
 
 - Review the PR's diff and what it directly touches. A file, requirement or test
-  the diff does not change is out of scope, however wrong it looks: one line
-  under "Noticed, not blocking", no `FND` id.
+  the diff does not change is out of scope: one line in the SR file's
+  `## Notes`, no `FND` id. The one exception is REV-R11 below: a failing result
+  you observed at that path.
 - A landing PR that carries already-reviewed work plus a pin, lock or merge
   commit gets a review of that commit only, or none when the lead says so.
 - Use the ticket's existing worktree and target directory. Never create your
@@ -170,8 +172,8 @@ naming why):
 - Run a test only when a finding depends on its result and the PR's own
   evidence does not show it. Run it by name. Never run a whole target or a
   workspace-wide check to "confirm" a PR.
-- Spec methods run only when the diff changes spec files, and only on the
-  changed requirements.
+- Spec methods run only when the diff changes `spec/**` or `plan/**` files, and
+  only on the changed requirements.
 
 State the chosen methods and why in the review comment so the lead can see the
 choice. Ask the user or dispatcher only if the review would otherwise be
@@ -478,16 +480,17 @@ Scope of a disposition pass. These are limits, not defaults:
   the coder's report does not already show them passing at the new head. A
   coder's captured run at that head is evidence: do not repeat it. Never run a
   whole test target, a workspace-wide check, clippy, or a method from step 2.
-- **Judge only the existing `FND-NNN` rows**: fixed, or still open with the
-  reason.
+- **Judge only the existing `FND-NNN` rows**, each with one of the five
+  outcomes below.
 - **One new-finding case only:** a defect in lines the fix diff itself added or
   changed. Anything else you notice (something the review pass missed, a wider
   concern, an unrelated file) is not a finding in this pass. Give it to the lead
-  as one line under "Noticed, not blocking"; it gets no `FND` id, no fix round
+  as one line in the SR file's `## Notes`; it gets no `FND` id, no fix round
   and does not hold the merge.
-- **One disposition pass per PR.** If rows are still open after it, the lead
-  checks the next fix diff itself. A lead that sends you a second disposition
-  pass must name the rule the fix changed.
+- **One disposition pass per PR** (REV-R09). If a row is still open after it,
+  the lead closes a one-line final fix itself. A later fix longer than one
+  line, or a changed rule the lead names, comes back to you for another pass
+  under these same limits.
 
 Track the round number `N`; it is the command's `--round`.
 

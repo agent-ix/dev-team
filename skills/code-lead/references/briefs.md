@@ -156,17 +156,16 @@ original brief)." Then include:
   `deferred: <reason>` / `accepted-no-change` / `still-open: <reason>` for one
   the fix round didn't actually resolve). Add a new disposition row for each —
   never edit an earlier round's row, `still-open` included; a later row simply
-  supersedes it. A defect that isn't an existing `FND-NNN` row (a regression
-  the fix introduced, or something missed before) goes under its own new
+  supersedes it. A defect in lines the fix diff added or changed goes under its own new
   `## New findings (disposition pass N)` section, continuing the file's
   `FND-NNN` sequence.
 - Record the round on the ticket with `ix-board review post --round <N>`, one
   per artifact that has findings, every round, and one on the first review
   artifact when no artifact has findings.
 - Report any new or `still-open` finding from this pass separately; the leader
-  routes each back to the coder for another fix round, then dispatches
-  another disposition-pass message (round N+1) rather than treating the PR as
-  mergeable.
+  routes each back to the coder. The leader closes a one-line final fix
+  itself; only a later fix longer than one line, or a changed rule, gets
+  another disposition-pass message (round N+1), under the same limits.
 - State plainly whether the PR is mergeable now that dispositions are posted —
   it isn't, while any finding in this round's dispositions reads `still-open`.
 
