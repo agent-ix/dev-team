@@ -184,7 +184,7 @@ Message only a lane or role that must act; everything else lives on the ticket. 
 
 ## Done for this wake
 
-The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded, and every remaining gap is a routed defect.
+The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect.
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 
@@ -203,15 +203,15 @@ Make the change in this wake; due actions still go out on time. Write the rate, 
 
 ## Status report twice a day
 
-At the first wake at or after 7:00 a.m. Pacific and at the first wake at or after 5:00 p.m. Pacific, write the program's status report. It runs inside that wake and needs no timer of its own. The owner reads it instead of asking how the program is going, so write it for someone who has not followed the work.
+The program's status report is due at 7:00 a.m. and at 5:00 p.m. Pacific. Write it at the first wake inside the 30 minutes before each due time, or at the next wake if none fell there. It runs inside that wake and needs no timer of its own. It is a page, not a message: it goes to no lane. The owner reads it instead of asking how the program is going, so write it for someone who has not followed the work.
 
 Report on your own scope, and nothing outside it:
 
 1. Current state, in the number the plan is measured by, and what is left.
-2. What got done since the last report, each item linked.
+2. What got done since the last report you wrote, each item linked.
 3. Challenges: what made the work slow or hard, and what it cost.
 4. Blockers: what is stopped now, what it waits on, and who owns the next step.
 5. What you changed to improve how the work is organized, from the two-hour triage, and whether it helped.
-6. Decisions to escalate: only the ones you have triaged and cannot make, because no rule, plan, code or ticket decides them and they need the owner's authority. Give the options, your recommendation and what waits on each. A decision you can make is not listed here: make it, and report it as decided.
+6. Decisions to escalate: only the ones you have triaged and cannot make, because no rule, plan, code or ticket decides them and they need the owner's authority. Escalate each one when it appears (S2), not at the next report; the report lists every escalation still open, with the options, your recommendation and what waits on it. A decision you can make is not listed here: make it, and report it as decided.
 
-Where the report goes and how its page is filled in are defined by the organization's process notes; at Agent IX that is the handbook note `Program status reports` in the knowledge base. Write one report per due time: if one for that due time exists, do not write another, and after a gap write only the latest. Run no build or test to write it, and give no finish date. Record the report's link in the check-in log line.
+Where the report goes and how its page is filled in are defined by the organization's process notes; at Agent IX that is the handbook note `Program status reports` in the knowledge base. Write one report per due time: if one for that due time exists, do not write another, and after a gap write only the latest. If the check or the write fails, try again at the next wake and report the failure once ([Problems](#problems-with-tools-credentials-and-hosts)). Run no build or test to write it, and give no finish date. Record the report's link in the check-in log line.
