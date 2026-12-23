@@ -157,6 +157,22 @@ review to the change, from the diff:
   routes, crates or repos): the wider methods, including gap analysis and the
   applicable spec sub-analyses.
 
+**Scope limits for every review** (the lead's brief cannot widen them without
+naming why):
+
+- Review the PR's diff and what it directly touches. A file, requirement or test
+  the diff does not change is out of scope, however wrong it looks: one line
+  under "Noticed, not blocking", no `FND` id.
+- A landing PR that carries already-reviewed work plus a pin, lock or merge
+  commit gets a review of that commit only, or none when the lead says so.
+- Use the ticket's existing worktree and target directory. Never create your
+  own worktree or a clean build.
+- Run a test only when a finding depends on its result and the PR's own
+  evidence does not show it. Run it by name. Never run a whole target or a
+  workspace-wide check to "confirm" a PR.
+- Spec methods run only when the diff changes spec files, and only on the
+  changed requirements.
+
 State the chosen methods and why in the review comment so the lead can see the
 choice. Ask the user or dispatcher only if the review would otherwise be
 impossible (the diff or ticket cannot be read), never for method choice.
@@ -447,27 +463,40 @@ the `head=` of your latest comment. Re-read each method's SR file and the
 current diff; do not trust a ticket comment's own claim that a finding is resolved — verify it
 against the code and the fix commit yourself.
 
-**The disposition pass checks the fixes, not the whole PR again.** Read the fix
-diff and run its tests; judge each finding against that. A second full review
-happens only if a fix changed a rule, in which case say so in your report
-(REV-R07). Never wait for a full re-review to report mergeable.
+**The disposition pass checks the fixes, not the whole PR again.** A second
+full review happens only if a fix changed a rule, in which case say so in your
+report (REV-R07). Never wait for a full re-review to report mergeable.
 
-This pass may run more than once — a coder's fix can itself introduce a
-regression, and a leader may resume the same reviewer for a second, third,
-… disposition round. Track the round number `N` (1 for the first disposition
-pass after the first fix round, 2 after the second, and so on); it is the
-command's `--round`. Report everything you can see in each pass, so the PR reaches
-a clean disposition within the current review round policy (REV-R09).
+Scope of a disposition pass. These are limits, not defaults:
 
-If this pass finds a defect that isn't an existing `FND-NNN` row — a
-regression the fix introduced, or something the review pass missed — append
-it under a new `## New findings (disposition pass N)` section in the same SR
-file, using the next unused `FND-NNN` id in the file's own sequence (continue
-numbering across `## Findings` and every prior `## New findings` section;
-never renumber or reuse an id). **Never touch `## Findings`** to do this — it
-stays exactly as the review pass wrote it. A new finding found this way is
-routed back to the coder for another fix round, the same as any other
-finding, and gets its own outcome in a later disposition pass.
+- **Read only the fix diff**: `git diff <head of your latest comment>..<new head>`.
+  Do not re-read the rest of the PR, the spec, or files the fix did not change.
+- **Build nothing new.** Work in the ticket's existing worktree with its existing
+  target directory. Never create a worktree, a second target directory or a
+  clean build for a disposition pass.
+- **Run only the tests the fix diff changed or added, by name**, and only when
+  the coder's report does not already show them passing at the new head. A
+  coder's captured run at that head is evidence: do not repeat it. Never run a
+  whole test target, a workspace-wide check, clippy, or a method from step 2.
+- **Judge only the existing `FND-NNN` rows**: fixed, or still open with the
+  reason.
+- **One new-finding case only:** a defect in lines the fix diff itself added or
+  changed. Anything else you notice (something the review pass missed, a wider
+  concern, an unrelated file) is not a finding in this pass. Give it to the lead
+  as one line under "Noticed, not blocking"; it gets no `FND` id, no fix round
+  and does not hold the merge.
+- **One disposition pass per PR.** If rows are still open after it, the lead
+  checks the next fix diff itself. A lead that sends you a second disposition
+  pass must name the rule the fix changed.
+
+Track the round number `N`; it is the command's `--round`.
+
+A defect in lines the fix diff added or changed goes under a new
+`## New findings (disposition pass N)` section in the same SR file, using the
+next unused `FND-NNN` id in the file's own sequence (continue numbering across
+`## Findings` and every prior `## New findings` section; never renumber or
+reuse an id). **Never touch `## Findings`** to do this — it stays exactly as the
+review pass wrote it.
 
 A finding is judged by its **latest** disposition row, not its first (REV-R07): decide
 an outcome for every `FND-NNN` — from `## Findings` and from any

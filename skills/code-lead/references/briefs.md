@@ -139,8 +139,11 @@ original brief)." Then include:
 - The fix-round commit(s) to check the findings against, and the round number
   (1 for the first disposition pass on this PR, 2 for the second, and so on —
   count actual disposition dispatches, not fix rounds), its `review post
-  --round`. The pass checks the fix diff and its tests; a second full review
-  is only for a changed rule.
+  --round`. The pass reads only the fix diff, in the ticket's existing
+  worktree and target directory, and runs only the tests that diff changed, by
+  name, when your message does not already give their result at the new head.
+  No new worktree, no clean build, no whole-target run. A second full review
+  is only for a changed rule, which you name.
 - The reviewer's own scratchpad copy of its SR files from the prior pass, and a
   fresh scratchpad path to write the updated ones to — see
   [SR-file custody](#sr-file-custody).

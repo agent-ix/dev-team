@@ -364,6 +364,20 @@ universal destination from another team's instructions.
    then each later fix round is checked by the fix diff and its tests, until
    every finding's latest outcome is neither `still-open` nor missing and the
    reviewer reports the PR mergeable.
+   **Limits on review work, which you enforce:**
+   - One review and at most one disposition pass per PR. After that pass you
+     read each later fix diff yourself and merge; you do not dispatch a
+     reviewer again unless a fix changed a rule, and then you name the rule.
+   - A reviewer works in the ticket's worktree and target directory. Never
+     give it a new worktree, a new target directory, a clean build or a
+     whole-target run.
+   - A finding outside the PR's diff, or one a disposition pass raises outside
+     the fix diff, does not start a fix round. Record it on the ticket and
+     merge.
+   - A landing PR (reviewed work plus a pin, lock or merge commit) gets no
+     reviewer unless its commit changes code.
+   - Set the merge condition when you dispatch the review: the findings that
+     must be fixed, and the named tests that must pass. When it is met, merge.
    A second full review is only for a changed rule. Resume the same reviewer
    while its session is recent (within the hour): its context is still cached.
    After that, a resume re-reads the whole review to check a small fix, so
