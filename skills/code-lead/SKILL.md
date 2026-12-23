@@ -361,9 +361,24 @@ universal destination from another team's instructions.
    review, goes back to the same reviewer, which reviews it and records the new
    head (LEAD-R09). For findings, resume the same reviewer for a disposition
    pass ([message](references/briefs.md#disposition-pass-message)): one pass,
-   then each later fix round is checked by the fix diff and its tests, until
-   every finding's latest outcome is neither `still-open` nor missing and the
-   reviewer reports the PR mergeable.
+   after which every finding's latest outcome should be neither `still-open`
+   nor missing.
+   **Limits on review work, which you enforce:**
+   - One review and one disposition pass per PR. A finding still open after
+     that pass is closed by your recorded one-line final fix. Only a later fix
+     longer than one line, or a fix that changed a rule you name, goes back to
+     the same reviewer, for a fix-diff-only pass under the same limits.
+   - A reviewer works in the ticket's worktree and target directory. Never
+     give it a new worktree, a new target directory, a clean build or a
+     whole-target run.
+   - A note outside the PR's diff, or outside the fix diff in a disposition
+     pass, does not start a fix round. Only a finding with an `FND` id does,
+     and outside the diff that needs the reviewer's observed failing result
+     (REV-R11).
+   - A landing PR (reviewed work plus a pin, lock or merge commit) gets a
+     review of that commit only, which is its recorded review (LEAD-R10).
+   - Set the merge condition when you dispatch the review: the findings that
+     must be fixed, and the named tests that must pass. When it is met, merge.
    A second full review is only for a changed rule. Resume the same reviewer
    while its session is recent (within the hour): its context is still cached.
    After that, a resume re-reads the whole review to check a small fix, so
