@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Tickets are delivered whole. Code-lead close-out no longer offers "partial
+  delivery"; the reviewer does not pass a pull request that leaves agent-doable
+  work of its ticket open; the coordinator counts progress as tickets Done.
+
 ## 0.15.0
 
 - The coordinator and code-lead skills have a Releases section (ORCH-R34,

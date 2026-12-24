@@ -583,6 +583,11 @@ ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
 
 ## 9. Act on the outcome
 
+A ticket is delivered whole. A pull request that leaves a criterion, test or
+acceptance run an agent can do is not mergeable: say so and name what is
+missing. The exception is work carried by a named open pull request of the same
+ticket that needs this one merged first.
+
 Run [step 5](#5-record-each-method-with-ix-board-review-post) and step 8's
 command once per record and read its JSON (REV-R13):
 
