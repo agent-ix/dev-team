@@ -103,7 +103,7 @@ leader <name>, fix round for PR #N (your original brief)." Then include:
 - Run confined checks only (build, lint, touched tests, affected integration
   tests, and docs). Never run the aggregate gate during a fix round. Record
   check results and any build-lock wait.
-- Fix every finding. Reviewer notes are not findings. Report only items you judge too big for
+- Fix every finding. Reviewer notes are not findings. Report only items outside the ticket's own criteria, tests and acceptance runs that you judge too big for
   this PR or owned by another repo, lane or team, with your reason for each —
   the leader opens the subticket or routes it to the owner, and never as a new
   ticket or PR for anything that stays in scope.

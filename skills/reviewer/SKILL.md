@@ -245,6 +245,17 @@ of criteria and tests. For a dependency version move, check the old and new
 revisions, changed files and public items, local references, focused tests, and
 the PR's comparison of those results.
 
+### Whole-ticket findings
+
+A ticket is delivered whole. In the review pass, record each criterion, test or
+acceptance run of the ticket that an agent can do and the pull request leaves
+open as an `FND` finding, with `artifact_id` set to that criterion and `path` set
+to the changed file that should have carried it, so it holds the merge. Such a
+finding is never `deferred` or `accepted-no-change`. It is not a finding when
+another named open pull request of the same ticket carries the work, or when the
+run can only happen after merge and is named on the ticket, which stays open
+until both are done.
+
 ## 3. One artifact per method
 
 The `spec-artifacts-process` skeleton is explicit: "One SpecReview document per
@@ -514,6 +525,8 @@ Choose one outcome per finding checked:
   chars.
 - `rejected: <reason>` — state concretely why the finding is not a defect; a
   rejection with no reason is not allowed.
+- A finding on the ticket's own criterion, test or acceptance run can be neither
+  `deferred` nor `accepted-no-change` (see Whole-ticket findings).
 - `deferred: <reason>` — a follow-up ticket id or an explicit statement of why
   it's out of scope for this PR.
 - `accepted-no-change` — the finding is real but the team decided, with a

@@ -391,8 +391,10 @@ universal destination from another team's instructions.
 8. **Verify** yourself ([verification](references/briefs.md#verify-before-merge)).
 9. **Merge**, see below.
 10. **Close out:** in the work cycle the change and every completion obligation
-    are on the default branch (LEAD-R04), set the tracker state (Done, or back to backlog with a
-    remaining-scope comment for partial delivery). After merge, the lead owns
+    are on the default branch (LEAD-R04), set the tracker state to Done. A ticket is done whole:
+    every criterion, test and acceptance run. Work an agent can do is finished now, not left in
+    a remainder comment or handed off. A ticket stays open only for something no agent can do,
+    named on the ticket after its last pull request merges. After merge, the lead owns
     removing this ticket's worktree and private build cache. Earlier cleanup
     requires an explicit abandonment or resource-policy decision recorded for
     this ticket; compare measured free space with the current configured host

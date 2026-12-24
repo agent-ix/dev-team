@@ -133,7 +133,7 @@ The leader resumes you with the reviewer's findings. The reviewer's findings are
 
 - Fix every finding inside the same PR and branch, so the next disposition round returns none still-open (CODE-R05). Reviewer notes are not findings: act on one only where it is clearly right and costs nothing. Never open a second PR for one (CODE-R06) or a new ticket for one (CODE-R15). One pusher per branch.
 - Aim for a clean review within the current review round policy: fix the whole of each finding in one round (CODE-R04).
-- Report only items too big for this PR or owned by another repo or lane, with your reason. The leader files those, including a spec gap a finding reports; step 2's filing covers only gaps you find while coding.
+- Report only items outside the ticket's own criteria, tests and acceptance runs that are too big for this PR, or owned by another repo or lane, with your reason. The leader files those, including a spec gap a finding reports; step 2's filing covers only gaps you find while coding.
 - A gap-analysis gap gets a real test.
 - Never commit reviewer SR files into the PR (CODE-R16): review records stay on the tracker ticket, and a `reviews/` commit moves the head and reruns checks. Never write or edit an SR file yourself. A fix round is checked by its diff and tests; a second full review happens only if a rule changed.
 - Run confined checks only in every fix round: build, lint, touched tests, and affected integration tests. Do not run a per-PR aggregate gate, including during fix rounds when docs, generated artifacts, or test oracles change (CODE-R10).
