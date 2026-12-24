@@ -258,7 +258,7 @@ until both are done.
 
 ## 3. One artifact per method
 
-The `spec-artifacts-process` skeleton is explicit: "One SpecReview document per
+The `spec-artifacts-process` template is explicit: "One SpecReview document per
 analysis skill (parallel-safe)." Follow that literally — `code-review` (with
 any `rust-review`/`review-react` lane folded into the *same* file, per those
 skills' own Output sections), `gap-analysis`, and each `spec-review/<sub-
