@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.1
+
 - The coordinator skill records and reads its scheduled duties with `--program <program>`, so `ix-board schedule record` and `schedule obligations` use the one actions file of the program, `obligations/<program>.jsonl` in the ix-board state directory (SWM-1027).
 
 ## 0.16.0
