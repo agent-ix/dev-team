@@ -31,3 +31,11 @@ check-role-specs:
 	$(QUIRE) validate --module $(SPEC_ARTIFACTS_PROCESS_MODULE) spec/roles/*.md spec/rubrics/*.md
 	python3 scripts/check_role_specs.py --quire $(QUIRE) --module $(SPEC_ARTIFACTS_PROCESS_MODULE) .
 	SPEC_ARTIFACTS_PROCESS_MODULE=$(SPEC_ARTIFACTS_PROCESS_MODULE) QUIRE=$(QUIRE) python3 -m unittest tests.test_role_spec_checks
+
+PYTHON ?= python3
+
+.PHONY: test
+
+# Every test module under tests/ (pytest runs the unittest ones too). Needs pytest, and Python 3.11 or newer for TOML.
+test:
+	$(PYTHON) -m pytest tests
