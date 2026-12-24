@@ -1,6 +1,6 @@
 ---
 name: coder-hard
-description: Coder for tickets whose recorded risk level names it. Same role as coder on a stronger model.
+description: Coder for tickets whose recorded level's coder word maps to it. Same role as coder on a stronger model.
 model: opus
 effort: high
 skills:

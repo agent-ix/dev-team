@@ -151,7 +151,7 @@ per-ticket shell wrappers to admit checks.
 methods the ticket's recorded risk level requires (`ix-board plan radius show
 <ticket>`; levels in kb `rules/code-factory-change/risk.json`) are the minimum;
 `ix-board review merge-ready` names any still missing. Beyond that, size the
-review to the change, from the diff. A second review happens only when a fix
+review to the change, from the diff. A fix round gets a check of its diff and tests; a second full review happens only if a fix
 changes a rule.
 
 - **Small or local change:** one focused review of the changed lines and what

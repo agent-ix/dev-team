@@ -5,9 +5,9 @@ the harness you're actually running in.
 
 ## Claude Code
 
-- Dispatch a subagent: the `Agent` tool. Pick the `subagent_type` by work
-  class: `dev-team:coder` (routine coding), `dev-team:coder-hard` (hard
-  coding), `dev-team:reviewer` (review). The plugin ships them in `agents/`;
+- Dispatch a subagent: the `Agent` tool. Pick the `subagent_type` by the ticket's
+  recorded level: `dev-team:coder` (coder `routine`), `dev-team:coder-hard` (coder `hard`),
+  `dev-team:reviewer` (review). The plugin ships them in `agents/`;
   each preloads its role skill. A `fork` inherits your full context instead of
   starting fresh.
 - Run in background: subagents launched with the `Agent` tool already run in
@@ -26,7 +26,7 @@ the harness you're actually running in.
 
 ## Codex
 
-- Work-class agents: `coder`, `coder-hard` and `reviewer` are defined in
+- Level-selected agents: `coder`, `coder-hard` and `reviewer` are defined in
   `codex-agents/` ([setup](../../../setup.md#install-the-role-agents)).
   A Codex session spawns a custom agent only when a parent session names it;
   `codex exec` has no flag to select one. A leader running as a Codex session
