@@ -327,6 +327,15 @@ universal destination from another team's instructions.
 
 ## Per-ticket loop
 
+0. **Blast radius and short plan before any coder starts.** Read
+   `ix-board plan radius show <ticket>`. When the planner has not recorded one,
+   you record it: `ix-board plan radius set <ticket> --depends-on .. --repo ..
+   --file .. --risk <level> --reason <text> --builds <n>`, with a short plan on
+   the ticket. The levels, their review methods, coder and reviewer live in kb
+   `rules/code-factory-change/risk.json`; read the level there and name none
+   yourself. Take work from `ix-board plan next`, which withholds an item whose
+   dependency is open or whose files overlap a batch in progress. One batch per
+   lead session: finish and land it before taking the next.
 1. **Worktree** off fresh main, one per ticket (one per Block per repo), shared by coder, reviewer and
    gate (LEAD-R12):
    `git -C <repo> worktree add <worktrees>/<slug> -b <branch> origin/main`.
@@ -334,9 +343,8 @@ universal destination from another team's instructions.
 2. **Brief** the coder from [briefs.md](references/briefs.md), cheap checks
    first. Name the files other live lanes own.
 3. **Dispatch** through your harness's subagent path, in the background
-   ([harness.md](references/harness.md)), naming the agent for the work class:
-   `coder` for routine coding, `coder-hard` for work you class as hard,
-   `reviewer` for review. The agent files fix model, effort and tool limits;
+   ([harness.md](references/harness.md)), naming the coder and reviewer agent
+   that the ticket's recorded risk level selects in `risk.json`. The agent files fix model, effort and tool limits;
    the dispatch message carries the ticket facts. Move the ticket to
    the in-progress state. Subagent questions go in their report; they keep
    working on what does not depend on the answer.
@@ -351,7 +359,9 @@ universal destination from another team's instructions.
    no edits. Name `/reviewer` and the PR number in the dispatch. It reviews the
    spec commit and the code in one pass, with methods it selects from the diff
    size, and posts findings to the tracker with its markers. SR files stay on
-   the ticket, never in the PR.
+   the ticket, never in the PR. Before merging, `ix-board review merge-ready`
+   names any review method still missing for the ticket's recorded level; run
+   the missing methods.
 6. **Fix:** resume the same coder with every finding. Gap-analysis
    gaps get real tests. Confined checks only in fix rounds
    ([fix-round message](references/briefs.md#fix-round-message)).
@@ -377,9 +387,11 @@ universal destination from another team's instructions.
      (REV-R11).
    - A landing PR (reviewed work plus a pin, lock or merge commit) gets a
      review of that commit only, which is its recorded review (LEAD-R10).
+   - A landing group runs one build and test through `ix-board plan landing
+     test`; split the group only if that run fails.
    - Set the merge condition when you dispatch the review: the findings that
      must be fixed, and the named tests that must pass. When it is met, merge.
-   A second full review is only for a changed rule. Resume the same reviewer
+   A second review happens only when a fix changes a rule. Resume the same reviewer
    while its session is recent (within the hour): its context is still cached.
    After that, a resume re-reads the whole review to check a small fix, so
    dispatch a new reviewer with the SR files and the fix commits instead; it is

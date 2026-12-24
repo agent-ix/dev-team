@@ -1,6 +1,6 @@
 ---
 name: coder
-description: Coder for routine tickets. Dispatch with the ticket, worktree and branch; it implements, runs focused checks, opens the PR and reports.
+description: Coder for tickets whose recorded risk level names it. Dispatch with the ticket, worktree and branch; it implements, runs focused checks, opens the PR and reports.
 model: sonnet
 effort: medium
 skills:
