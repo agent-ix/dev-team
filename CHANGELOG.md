@@ -5,6 +5,10 @@
 - Tickets are delivered whole. Code-lead close-out no longer offers "partial
   delivery"; the reviewer does not pass a pull request that leaves agent-doable
   work of its ticket open; the coordinator counts progress as tickets Done.
+- The coordinator records its scheduled duties with `ix-board schedule record`
+  (wake, two-hour triage, morning and evening report), so the declared
+  obligations read done. Nothing called it before, and every duty read NOT DONE
+  (SWM-1027).
 
 ## 0.15.0
 
