@@ -186,7 +186,7 @@ Message only a lane or role that must act; everything else lives on the ticket. 
 
 Progress is tickets Done, not pull requests merged. When a lane hands off or
 merges and its ticket is still open with work an agent can do, send that work
-back to the lane in the same wake, and report tickets closed.
+back to the lane in the same wake with `fleet assign`, and report tickets closed.
 
 The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect.
 
