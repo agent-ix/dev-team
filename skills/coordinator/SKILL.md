@@ -32,6 +32,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
 8. Clean up on every program host (below) and triage every open blocker and decision.
 9. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
+10. Record the duty with `ix-board schedule record wake --declared "<Coordinator obligations note>" --actions ~/.local/state/dev-team/<program>/obligations.jsonl` once steps 2 to 9 are done. The declared duties, their intervals and clock times are the knowledge-base note `Coordinator obligations`, read from a checkout of its main branch; record only an id that note declares, and `schedule record` refuses any other. `ix-board schedule obligations --declared "<note>" --actions <same file> --role coordinator` says which duties are done; a duty nothing recorded reads NOT DONE, so a duty you did and did not record counts against you.
 
 `ix-board fleet status --program <program> --json` is the read-only view for anyone else who asks about the fleet.
 
@@ -203,7 +204,7 @@ At the first wake two hours or more after the last triage, whatever the numbers 
 3. Cause. Name the one cause behind the largest loss.
 4. Change. Choose one change to how the work is organized, within the plan's order, that removes that cause. Land steps as one batch if they are landing one at a time. Drain lanes down to what the hosts can build at once ([capacity](references/capacity.md)). Give a shared cause one owner. A change to the plan's order goes to the planner.
 
-Make the change in this wake; due actions still go out on time. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so.
+Make the change in this wake; due actions still go out on time. Write the rate, the cause and the change in the log line; when nothing needs changing, write the rate and say so. Then record it: `ix-board schedule record triage` with the same `--declared` and `--actions` as step 10 of [Each wake](#each-wake).
 
 ## Status report twice a day
 
@@ -218,4 +219,4 @@ Report on your own scope, and nothing outside it:
 5. What you changed to improve how the work is organized, from the two-hour triage, and whether it helped.
 6. Decisions to escalate: only the ones you have triaged and cannot make, because no rule, plan, code or ticket decides them and they need the owner's authority. Escalate each one when it appears (S2), not at the next report; the report lists every escalation still open, with the options, your recommendation and what waits on it. A decision you can make is not listed here: make it, and report it as decided.
 
-Where the report goes and how its page is filled in are defined by the organization's process notes; at Agent IX that is the handbook note `Program status reports` in the knowledge base. Write one report per due time: if one for that due time exists, do not write another, and after a gap write only the latest. If the check or the write fails, try again at the next wake and report the failure once ([Problems](#problems-with-tools-credentials-and-hosts)). Run no build or test to write it, and give no finish date. Record the report's link in the check-in log line.
+Where the report goes and how its page is filled in are defined by the organization's process notes; at Agent IX that is the handbook note `Program status reports` in the knowledge base. Write one report per due time: if one for that due time exists, do not write another, and after a gap write only the latest. If the check or the write fails, try again at the next wake and report the failure once ([Problems](#problems-with-tools-credentials-and-hosts)). Run no build or test to write it, and give no finish date. Record the report's link in the check-in log line, then record the duty: `ix-board schedule record morning-report` for the 7:00 a.m. report or `ix-board schedule record evening-report` for the 5:00 p.m. one, with the same `--declared` and `--actions` as step 10 of [Each wake](#each-wake). Record only a report that was written.
