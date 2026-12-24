@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.0
+
 - Tickets are delivered whole. Code-lead close-out no longer offers "partial
   delivery"; the reviewer does not pass a pull request that leaves agent-doable
   work of its ticket open; the coordinator counts progress as tickets Done.
