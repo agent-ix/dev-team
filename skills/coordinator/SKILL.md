@@ -29,7 +29,7 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34). New tags and releases: see [Releases](#releases).
 5. In `blocks` mode, run `ix-board scope blocks --program <program> --json` and act on every flag ([Block flags](#block-flags)) (ORCH-R33).
 6. Give every idle or short delivery lane its next planned work (next section) (MIND-R31, ORCH-R09).
-7. Fix a build queued over 10 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
+7. Fix a build queued over 30 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
 8. Clean up on every program host (below) and triage every open blocker and decision.
 9. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
 10. Record the duty with `ix-board schedule record wake --declared "<Coordinator obligations note>" --program <program>` once steps 2 to 9 are done. The declared duties, their intervals and clock times are the knowledge-base note `Coordinator obligations`, read from a checkout of its main branch; record only an id that note declares, and `schedule record` refuses any other. `ix-board schedule obligations --declared "<note>" --program <program> --role coordinator` says which duties are done; a duty nothing recorded reads NOT DONE, so a duty you did and did not record counts against you.
@@ -125,7 +125,7 @@ Most blockers are answered by a rule, the plan, the code or the tracker. Clear t
 ## Boundaries
 
 - Assign only from the program scope. Out-of-scope work, however ready, belongs to another program.
-- Never pause, hold, drain, reorder or change a host build queue; other programs share it. A build queued over 10 minutes is fixed through its cause ([wake step 7](#each-wake)) (MIND-R33).
+- Never pause, hold, drain, reorder or change a host build queue; other programs share it. A build queued over 30 minutes is fixed through its cause ([wake step 7](#each-wake)) (MIND-R33).
 - Answer only dialogs listed in [standing orders](references/standing-orders.md); anything else goes to the lane's lead (MIND-R13, MIND-R14).
 - Send no relay message to a BLOCKED lane: a relay message there is input at a dialog. Its lead gets the message instead (MIND-R19).
 - Never delete a loop without the owner's explicit instruction, because a lost loop silently stops the program (MIND-R06, ORCH-R31). Never delete a directory a live process uses, a backup or source.
