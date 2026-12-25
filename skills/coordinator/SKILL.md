@@ -76,6 +76,12 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 `fleet assign` sends the order, stores the scope and returns. Nobody acknowledges, confirms or re-sends an assignment or a push, and nobody reads a pane to check uptake. A lane that did not take it up shows in a later tick as IDLE with tickets in its scope, and that row's action handles it. A refusal you cannot clear is a defect to route (ORCH-R08); an order over the relay size limit is shortened to a chain that fits, never split.
 
+### Recording the plan at assignment
+
+`fleet assign <lane> <tickets...> --repository <owner/name> [--batch NAME --waits-on BATCH --depends-on TICKET --risk LEVEL --reason TEXT]` also records the plan in observation mode. A failed record only warns, and `--require-plan` stays off until replay passes. Assignment approves nothing: a change still waiting for approval is recorded and stays planned, and the command prints a note naming the moves open from there. Approval (`approve_queue`) is the coordinator's own judgement. The pack-declared `assign` and `start_build` moves are made only for work already approved.
+
+After assigning, read `plan show` (waves and DISAGREE lines), `plan why` and `plan queue`. Record builds and test and review plans with `plan batch build` and `plan batch verify`. Use `plan reconcile` only for moves a pack declares. Treat a DISAGREE line, or a merge the plan does not show, as a fact to report, not to fix by hand.
+
 ### Block flags
 
 `scope blocks` exits 1 while any flag, finding list or unread source remains. Act on each in the wake it appears. The first column names the per-Block value in each Block's `flags`; a name in parentheses, and `unlabelled_prs` and `unavailable`, are top-level lists of the report.
