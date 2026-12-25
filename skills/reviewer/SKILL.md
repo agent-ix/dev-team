@@ -147,8 +147,12 @@ Run Cargo checks through ix-build as the [`dev-tools:ix-build`](https://github.c
 the current host policy selects for the review work. Do not use project or
 per-ticket shell wrappers to admit checks.
 
-**You select the methods; never ask the user which to run** (REV-R15). Size the
-review to the change, from the diff:
+**You select the methods; never ask the user which to run** (REV-R15). The
+methods the ticket's recorded risk level requires (`ix-board plan radius show
+<ticket>`; levels in kb `rules/code-factory-change/risk.json`) are the minimum;
+`ix-board review merge-ready` names any still missing. Beyond that, size the
+review to the change, from the diff. A fix round gets a check of its diff and tests; a second full review happens only if a fix
+changes a rule.
 
 - **Small or local change:** one focused review of the changed lines and what
   they directly relate to: callers, the sibling route, the criteria they

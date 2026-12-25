@@ -1,5 +1,5 @@
 name = "coder-hard"
-description = "Coder for tickets the lead classes as hard. Same role as coder on a stronger model."
+description = "Coder for tickets whose recorded level's coder word maps to it. Same role as coder on a stronger model."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 developer_instructions = "Load the dev-team coder skill and follow it; the dispatch message carries the ticket, worktree and branch."

@@ -116,6 +116,8 @@ Respond to exhaustion or a conflict once. Leave routine checks to the watcher.
 
 Each ticket needs a bounded outcome, acceptance criteria, a relevant specification or design link, verification plan, owner, and structured blockers. Check that the plan's next items for each lane are ready before dispatch. Route delivery through the orchestrator to the assigned `/code-lead`, who dispatches `/coder`. Preserve the issue ID and handoff in Linear. `ix-board scope plan` is a read-only view of an existing scope, not the creation engine.
 
+Record each ticket's blast radius before handoff: `ix-board plan radius set <ticket> --depends-on .. --repo .. --file .. --risk <level> --reason <text> --builds <n>`, with a short plan on the ticket. Levels and what each requires are in kb `rules/code-factory-change/risk.json`; do not restate them. Dependencies go in `--depends-on` so `plan next` holds dependent work back. If you do not record it, the code lead does before any coder starts.
+
 Name the work class of each ticket group in the handoff to the code lead (PLAN-R17), with the group's tickets under one project and one design owner for a Block. The classes and their default strategies are defined in [code-lead work classes](../code-lead/SKILL.md#work-classes):
 
 | Class | Plan it as |

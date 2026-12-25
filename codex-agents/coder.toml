@@ -1,5 +1,5 @@
 name = "coder"
-description = "Coder for routine tickets. Dispatch with the ticket, worktree and branch."
+description = "Coder for tickets whose recorded level's coder word maps to it. Dispatch with the ticket, worktree and branch."
 model = "gpt-6-luna"
 model_reasoning_effort = "medium"
 developer_instructions = "Load the dev-team coder skill and follow it; the dispatch message carries the ticket, worktree and branch."

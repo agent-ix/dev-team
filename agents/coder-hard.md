@@ -1,6 +1,6 @@
 ---
 name: coder-hard
-description: Coder for tickets the lead classes as hard. Same role as coder on a stronger model.
+description: Coder for tickets whose recorded level's coder word maps to it. Same role as coder on a stronger model.
 model: opus
 effort: high
 skills:
