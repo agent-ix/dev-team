@@ -76,7 +76,7 @@ Refer to that scope in handoffs, including after approved replenishment.
 ## Cycle
 
 A cycle is one orchestrator tick: the orchestrator's loop interval,
-configurable, default 10 minutes. When the coordinator holds both roles, each
+configurable, default 30 minutes. When the coordinator holds both roles, each
 coordinator wake is one cycle. Each cycle start and end is recorded in the
 ledger as a cycle event (SWM-255). "In the cycle it appears" means by the end
 of the first cycle that ends after the condition was first recorded; cycle
