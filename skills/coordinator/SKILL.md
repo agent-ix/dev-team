@@ -78,9 +78,13 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 ### Recording the plan at assignment
 
-`fleet assign <lane> <tickets...> --repository <owner/name> [--batch NAME --waits-on BATCH --depends-on TICKET --risk LEVEL --reason TEXT]` also records the plan in observation mode. A failed record only warns, and `--require-plan` stays off until replay passes. Assignment approves nothing: a change still waiting for approval is recorded and stays planned, and the command prints a note naming the moves open from there. Approval (`approve_queue`) is the coordinator's own judgement. The pack-declared `assign` and `start_build` moves are made only for work already approved.
+`fleet assign <lane> <tickets...> [--repository <owner/name>] [--batch NAME --waits-on BATCH --depends-on TICKET --risk LEVEL --reason TEXT]` also records the plan in observation mode. Recording needs the rule packs: pass `--change-pack` and `--batch-pack`, or set `IX_BOARD_PLAN_CHANGE_PACK` and `IX_BOARD_PLAN_BATCH_PACK` to the kb packs. Without them nothing is recorded. A failed record only warns, and `--require-plan` stays off; the owner turns it on after `ix-board flow replay` over the pack's cases passes. `--risk` needs `--reason`.
 
-After assigning, read `plan show` (waves and DISAGREE lines), `plan why` and `plan queue`. Record builds and test and review plans with `plan batch build` and `plan batch verify`. Use `plan reconcile` only for moves a pack declares. Treat a DISAGREE line, or a merge the plan does not show, as a fact to report, not to fix by hand.
+`--repository` is needed only for tickets not yet in the plan, and all of them are recorded under that one repository. For a Block across repositories run `ix-board plan add <tickets...> --repository <owner/name>` once per repository first.
+
+Assignment approves nothing, and the coordinator does not approve: readiness belongs to the planner. Assign work whose tickets are already Ready (`ix-board plan move <ticket> approve_queue`, made by the planner). A ticket still Planned is recorded and stays Planned with no lane in the plan, and the command prints a note naming the moves open from there; return it to the planner (S4, ORCH-R14). The pack-declared `assign` and `start_build` moves are made only from the states the lifecycle allows.
+
+After assigning, read `plan show` (waves and DISAGREE lines), `plan why` and `plan queue`. Record builds and test and review plans with `plan batch build` and `plan batch verify`. Treat a DISAGREE line, or a merge the plan does not show, as a fact to report to the planner, not to fix by hand; `plan reconcile` makes only a move a pack declares.
 
 ### Block flags
 
