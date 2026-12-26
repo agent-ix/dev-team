@@ -31,7 +31,7 @@ Group work that lands and is verified together. Split independently accepted sta
 
 ## 3. Derive waves before fitting capacity
 
-Map each ticket to its batch. Lift open ticket edges across batch boundaries and union them with explicit waits. Inspect internal edges for an impossible finish-before-start condition. Keep external dependencies visible outside the local graph. Reject unknown local endpoints, duplicate ownership, self-waits and cycles. Report a cycle by its edge path.
+Map each ticket to its batch. Lift open ticket edges across batch boundaries and union them with explicit waits. Inspect internal edges for an impossible finish-before-start condition. An out-of-plan ticket dependency can be informational only. Enforce unresolved external inputs through the actual dispatch path, for example a tracker gate in tracker mode or a lifecycle hold in plan mode. Verify the consumer is ineligible. Reject unknown local endpoints, duplicate ownership, self-waits and cycles. Check the combined graph before publishing and again on read-back. Individual writes may accept a cycle mixing ticket edges and batch waits. Report its edge path and withhold the affected work.
 
 Roots are wave one. Every other batch is one wave after its latest predecessor. A wide first wave calls for an input review, never an arbitrary width limit. Separate held roots and their descendants from runnable work. Rank runnable work by gate impact, supported duration estimates and priority. Fit it to compatible staffed lanes, reviewer availability and build limits. A scenario must name its assumptions and leave unresolved waits undated.
 
@@ -57,4 +57,4 @@ Replace each placeholder with current evidence. Supply the complete replacement 
 
 A and B deliver independent contracts. C consumes A. D consumes C and B. E needs an outside witness. F needs E. One available engineer can handle A through D.
 
-Expect roots A, B and held E. Wave two contains C and waiting F. Wave three contains D. One engineer can run A, C, B, D without inventing a C-to-B edge. With zero lanes A and B remain structurally ready. E and F remain undated in either case. If C and D began in one batch, splitting them must retain B as an input to D and add C. Adding D as an input to A must fail with the cycle A → C → D → A.
+Expect roots A, B and held E. Wave two contains C and waiting F. Wave three contains D. One engineer can run A, C, B, D without inventing a C-to-B edge. With zero lanes A and B remain structurally ready. E and F remain undated in either case. If C and D began in one batch, splitting them must retain B as an input to D and add C. With A → C a ticket edge and C → D a batch wait, the planner must reject D as an input to A before writing because it would form A → C → D → A.
