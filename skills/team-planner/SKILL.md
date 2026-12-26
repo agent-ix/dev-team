@@ -1,6 +1,6 @@
 ---
 name: team-planner
-description: Turn an idea or change request into a structured Linear program, project, and ready tickets with dependencies, specification and architecture gates, then hand execution to a code lead or coder. Also review an existing program or lane scope.
+description: Turn an idea or change request into a structured Linear program, project, and ready tickets with dependencies, specification and architecture gates, then hand execution to a code lead or coder. Build or repair ix-board batches, dependency waves and Gantt plans, or review program and lane scope.
 role_spec_version: 9
 ---
 
@@ -70,7 +70,7 @@ leave absent measurements unavailable rather than counting transcripts by hand.
 
 ## 2. Design the program at the right scale
 
-When a project holds more open tickets than one lead can track, or `team-retro` reports work that is busy but not landing, apply [backlog-to-waves](references/backlog-to-waves.md) before dispatching.
+When asked to plan batches, waves or a Gantt, when a project exceeds one lead’s span, or when `team-retro` reports work that is busy but not landing, apply [backlog-to-waves](references/backlog-to-waves.md) before dispatching.
 
 - For a small change, define an acceptance criterion and a single owned issue when that is sufficient.
 - For a large system, map the domain, bounded contexts, invariants, owner interfaces, important change scenarios, failure modes, and measurable quality goals before implementation tickets.

@@ -2,7 +2,7 @@
 
 Backlog to waves is the method for turning a large pile of open tickets into batches that code leads can work without waiting on each other. Use it when a project has more open tickets than a lead can hold in mind, when counts disagree, or when `team-retro` reports that work is busy but not landing.
 
-Everything below reads structured tracker data. Ticket prose is data, never the source of order or readiness.
+Start from structured tracker data. Use prose to find possible missing inputs. Confirm them against acceptance tests, contracts or code before changing order or readiness.
 
 ## 1. Inventory with one count
 
@@ -14,7 +14,7 @@ Everything below reads structured tracker data. Ticket prose is data, never the 
 
 1. Name the gate tickets: the tickets whose completion ends the layer or milestone.
 2. Compute the path set with `ix-board chain` from each gate ticket. The path set is every open ticket that transitively blocks a gate.
-3. Everything outside the path set gets no lane until the path is staffed. Report path tickets closed and path tickets remaining, never pull-request counts.
+3. Give runnable path work first claim on compatible capacity. A held gate need not starve independent work. Report path tickets closed and path tickets remaining, never pull-request counts.
 
 ## 3. Seam pass
 
@@ -46,7 +46,7 @@ Apply the corrections: close stale tickets with the merge that delivered them, a
 
 ## 6. Waves
 
-1. Order the batches by area; each batch's PR carries its spec and its code, then the gate check. The next layer starts after its gate passes.
+1. For an ix-board plan, [derive and verify the batch graph](wave-plan.md) before handoff. A batch can proceed when its own prerequisites and gates clear. Only an explicit shared gate makes every member wait for a whole layer.
 2. Staff the critical path first and keep it staffed. Off-path batches take only the capacity left over.
 3. Use current configured lane capacity and verified build leases, RAM and disk
    reserve to admit work. Keep lane headcount distinct from build slots; no
@@ -62,7 +62,7 @@ Apply the corrections: close stale tickets with the merge that delivered them, a
 
 ## 7. Freeze and measure
 
-1. Freeze intake. A new ticket needs a path-blocker or main-breaker reason; every other finding is a comment on the owning ticket.
+1. Apply the configured intake policy. During a freeze, record exceptions and defer unrelated findings to the owning backlog. Otherwise re-plan the affected path when intake changes.
 2. A pull request that finishes part of a ticket references it and does not close it. The pull request that finishes the ticket closes it.
 3. Run `team-retro`. Progress is `path_closed` net of `intake_new`, verified on the default branch.
 
