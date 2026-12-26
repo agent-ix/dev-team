@@ -48,7 +48,7 @@ Choose from the plan, in the mode of the program's `assignment` setting (`ix-boa
 
 The setting alone decides the mode. A plan whose declared mode differs from it is a setup blocker: fix it with `ix-board program set <program> --assignment <mode>` before assigning.
 
-The Block steps below (`--block`, `scope blocks`) apply in `blocks` mode only; `fleet assign --block` is refused in any other mode. The planner owns Block entries in the program plan; if a Block is missing, send the planner its slug, ordered tickets, lane and predecessor instead of adding it yourself.
+The Block steps below (`--block`, `scope blocks`) apply in `blocks` mode only; `fleet assign --block` is refused in any other mode. The planner decides the Block structure and order. In `blocks` mode, the coordinator writes each planner-defined Block into the program plan before assigning it (ORCH-R33); if the slug, ordered tickets, lane or predecessor is missing, send that plan defect to the planner instead of inventing the entry.
 
 Before each assignment:
 
@@ -58,7 +58,7 @@ Before each assignment:
 4. Shape the Block: one cause per Block and one PR per repository, because split PRs re-review the same files and conflict with each other. Print the line `Cause: <one cause>; Overlaps: <what you found>; Resolution: <merged into Block X, or why not>` before assigning.
 5. While a host's builds are paused or its sustainable build slots are zero, give its lanes work that needs no build slot, such as specification, docs or review (ORCH-R11).
 
-Where lanes have their own tracker users, set the tracker assignee of each ticket first (ORCH-R02). In `blocks` mode, the planner must have recorded the Block in the program plan before assignment: slug, tickets in step order, lane and the Block it follows. Then assign it (ORCH-R01):
+Where lanes have their own tracker users, set the tracker assignee of each ticket first (ORCH-R02). In `blocks` mode, write the planner-defined Block into the program plan before assignment: slug, tickets in step order, lane and the Block it follows (ORCH-R33). Then assign it (ORCH-R01):
 
 ```bash
 ix-board fleet assign <lane> <refs>... --program <program> --block <slug> --description "<Block in one line>. Rules: <common-rules comment link>"
@@ -80,7 +80,7 @@ A rerun of the same order resumes and sends nothing twice. A lane already workin
 
 `fleet assign <lane> <tickets...> [--repository <owner/name>] [--batch NAME --waits-on BATCH --depends-on TICKET --risk LEVEL --reason TEXT]` sends the assignment and stores its scope; it also attempts the plan write in observation mode. Recording needs the rule packs: pass `--change-pack` and `--batch-pack`, or set `IX_BOARD_PLAN_CHANGE_PACK` and `IX_BOARD_PLAN_BATCH_PACK` to the kb packs. Without them the assignment is still sent, but no plan event is recorded. A failed plan write only warns. Keep `--require-plan` off; the owner turns it on only after `ix-board flow replay` over the pack's cases passes. `--risk` needs `--reason`.
 
-`--repository` is needed only for tickets not yet in the plan, and all of them are recorded under that one repository. For a Block across repositories, the planner records the tickets in the plan once per repository before assignment; the coordinator does not run `plan add` to copy assignment scope into the plan.
+`--repository` is needed only for tickets not yet in the plan, and all of them are recorded under that one repository. For a Block across repositories, record its planner-defined tickets once per repository before assignment as ORCH-R33 requires. Do not run `plan add` after assignment to copy assignment scope into the plan.
 
 Assignment approves nothing, and the coordinator does not approve: readiness belongs to the planner. Assign work whose tickets are already Ready (`ix-board plan move <ticket> approve_queue`, made by the planner). A ticket still Planned is recorded and stays Planned with no lane in the plan, and the command prints a note naming the moves open from there; return it to the planner (S4, ORCH-R14). The pack-declared `assign` and `start_build` moves are made only from the states the lifecycle allows.
 
