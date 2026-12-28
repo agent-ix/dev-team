@@ -21,8 +21,9 @@ HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab"
   the exact-head review and dispositions in the ticket. The code lead
   verifies checks, independent review and the merge when required. Use the
   PR URL, `@` and the full head SHA for PR-backed evidence. The coordinator
-  cites `linear:TICKET` for verified tracker completion. This guard version
-  has no source to verify reviewer `done`. Keep the review assignment open
+  cites `linear:TICKET` for verified tracker-only completion. This guard
+  version has no source to verify reviewer `done` or a coordinator's
+  PR-backed `done`. Keep the assignment open
   or use a different disposition with verified evidence. A repository
   approval by itself does not establish who completed the assigned review.
 - **Blocked.** Name the active recorded blocker and its evidence. For an
