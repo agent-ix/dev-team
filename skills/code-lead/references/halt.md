@@ -9,10 +9,11 @@ guard can resolve the child's assigned ticket. Other subagents follow the
 parent harness handback path. An empty queue verified by the coordinator
 needs no declaration.
 
-The declaration is evidence for the Stop check. The controller decides
-which obligations are still open from the assigned case and its recorded
-moves. A question, a pending approval or a queued job alone does not close
-an obligation. A stand-in cannot satisfy a required live check.
+The declaration is evidence for the Stop check. Case-based verification
+of the assigned lifecycle and its recorded moves still needs a trusted
+process source. A question, a pending approval or a queued job alone
+does not close an obligation. A stand-in cannot satisfy a required live
+check.
 
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
