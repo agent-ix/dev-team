@@ -54,6 +54,25 @@ lifecycle permits it and its evidence is independent. A wait does not erase
 other obligations. The role SHALL NOT infer that a wait, handoff, review,
 build, merge, decision or completion succeeded from a sent request.
 
+Move selection SHALL use one immutable case revision and one evidence snapshot.
+From the case's `current_state`, the controller SHALL consider only transitions
+whose source state equals `current_state`, whose role ownership includes the
+assigned role and whose triggering event is recorded for that revision. It
+SHALL evaluate every transition guard against that same snapshot:
+
+| Eligible transitions | Result |
+|---|---|
+| Exactly one guard is true and all required evidence is current and attributable. | Return that transition as the sole next move with its command or producer, owner and evidence requirements. |
+| No guard is true and a declared terminal predicate is true. | Return `terminal` with the lifecycle's terminal state and its verified evidence identifiers. |
+| No guard is true and a declared wait has a current, registered resume. | Return `waiting` with the resume owner, event and session generation. |
+| No guard is true, no terminal predicate holds, and one or more guards are false or unknown. | Return `blocked` with each false or unknown guard, its source and the owner/evidence needed to resolve it. Unknown is never treated as false or as completion. |
+| More than one guard is true, or lifecycle ownership/transition data conflicts. | Return `ambiguous`, record a state divergence and allow no state-changing side effect until the lifecycle is corrected or a recorded event disambiguates the case. |
+
+The controller SHALL NOT break ties by table order, priority or model
+judgement. A terminal result is valid only for a lifecycle-declared terminal
+predicate; absence of an eligible move alone is not completion. This rule makes
+the selection deterministic and keeps a blocked or ambiguous case open.
+
 ## Move failure and compensation
 
 Each operation SHALL name a compensation policy. The case controller records
@@ -94,6 +113,18 @@ occurrence. Enforcement is enabled per divergence type only after that type's
 producer and evidence are qualified; before then the type is observed and
 reviewed while existing protected actions keep their current guards.
 
+One observation may match multiple divergence types. The evaluator SHALL retain
+every supported type on that observation; it SHALL NOT discard a secondary type
+because another type was selected for routing. For a single primary routing
+label, use the first supported cause in this order: `authority`, `scope`,
+`evidence`, `effect`, `state`, `timing`. This ordering selects only the first
+owner to contact; it does not alter the recorded types. Apply each independently
+qualified enforcement control. If qualified controls overlap, record all
+controls and apply the most restrictive permitted response (fence, then hold,
+then reconcile, then notify); an unqualified type cannot independently trigger
+enforcement or weaken a qualified control. Unknown evidence cannot qualify a
+type.
+
 ## Role bindings
 
 | Role | Lifecycle | Turn state and next move source |
@@ -111,10 +142,10 @@ or a supersession; it does not inherit the old review's evidence.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-019-AC-1 | Each of the four role references identifies its exact lifecycle, owned states, permitted moves, evidence source and the way the current state yields one next move. | Inspection of generated references against the role spec and lifecycle export |
+| FR-019-AC-1 | Each of the four generated role references identifies its lifecycle, owned states, permitted moves and evidence source. For one immutable case revision and evidence snapshot, the controller filters transitions by current state, role ownership and recorded trigger, then evaluates all guards: exactly one true guard yields the sole next move; zero true guards yields `terminal` only when a declared terminal predicate holds, `waiting` only with a registered resume, and otherwise `blocked` with false/unknown guards and owners; multiple true guards yield `ambiguous` and no side effect. | Inspection plus transition-selection tests |
 | FR-019-AC-2 | A role with unavailable or contradictory state evidence reports `unknown` and performs no guarded side effect or state advance. | Managed case-controller integration test |
 | FR-019-AC-3 | Refusal, timeout, crash and illegal-stop outcomes each produce the compensation in the table for the original attempt, revision and session generation before retry or reassignment. | Managed case-controller fault-injection test |
-| FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities; only a qualified type can trigger its declared enforcement. | Typed divergence fixtures and live source qualification |
+| FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities. One observation may retain multiple types; routing uses the stated primary-cause precedence, while enforcement is evaluated independently per qualified type and applies the most restrictive qualified control. | Typed overlapping-divergence fixtures and live source qualification |
 | FR-019-AC-5 | A reviewer record for a stale or differently assigned head cannot satisfy the current review case. | Exact-head integration test on the protected review provider |
 | FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and next move on start, after a recorded move and after Stop refusal; a missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance and refusal on both harnesses |
 
@@ -126,3 +157,17 @@ Stop enforcement. This specification does not supply that producer, host a
 case controller, qualify a divergence type, or claim native Codex/Claude
 acceptance. Those are implementation and live-qualification obligations;
 until their producers exist, the corresponding criteria remain open.
+
+## Dependencies
+
+- [FR-001](FR-001-evidence-contract.md), for source identity, attribution,
+  freshness and explicit unavailable evidence.
+- [FR-006](FR-006-role-spec-format.md), for role-to-lifecycle mapping and
+  skill/role-spec version traceability.
+- [FR-017](FR-017-role-evaluation-records.md), for durable role and review
+  records and transcript terms.
+- The canonical change, review and coordinator lifecycle definitions and
+  factory event/compensation contract in the KB process pack.
+- The protected process-case source and native session adapters that will
+  supply the case revision, current state, exact assignment, events and
+  verified provider results. These producers are not present in this slice.
