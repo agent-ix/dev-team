@@ -21,17 +21,18 @@ HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab"
   the exact-head review and dispositions in the ticket. The code lead
   verifies checks, independent review and the merge when required. Use the
   PR URL, `@` and the full head SHA for PR-backed evidence. The coordinator
-  cites `linear:TICKET` for verified tracker completion. A reviewer must
-  have an attributable review record. A repository approval by itself
-  does not establish who completed the assigned review.
+  cites `linear:TICKET` for verified tracker completion. This guard version
+  has no source to verify reviewer `done`. Keep the review assignment open
+  or use a different disposition with verified evidence. A repository
+  approval by itself does not establish who completed the assigned review.
 - **Blocked.** Name the active recorded blocker and its evidence. For an
   authorized active lane pause with a reason, use `operator-pause` and
   evidence `pause:<recorded Unix timestamp in milliseconds>`.
 - **Waiting.** Name the live job and the registered wake that will resume
   this assignment. Use the existing wake path. Begin an existing session
   recurring wake prompt with `RESUME TICKET JOB` so it can be matched. The
-  guard requires a native five-field schedule that can fire within 30
-  minutes. A parent wake does not resume a child. If the harness
+  guard requires a native five-field schedule with at most 30 minutes
+  between wakes. A parent wake does not resume a child. If the harness
   cannot supply a verified live wake, keep work active or use another
   disposition supported by evidence.
 - **Handed off.** Name the verified recipient and the ticket-bound relay
