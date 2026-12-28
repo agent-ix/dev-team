@@ -8,6 +8,11 @@ procedure and use this guide as a reference.
 Use the current assigned case and its recorded moves. Commands and producer
 results become evidence after the process controller records the move.
 A wait needs a live registered resume for the assigned case and session.
+At start, after a recorded move and after a Stop refusal, use the current
+state and next command supplied for the case. If live evidence differs
+from the recorded move, report the discrepancy with its artifact or event
+and follow the next permitted move. A discrepancy under observation
+leaves an event for review.
 
 ## SM-CODE-FACTORY-COORDINATOR
 
