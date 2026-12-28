@@ -21,23 +21,25 @@ HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab"
   the exact-head review and dispositions in the ticket. The code lead
   verifies checks, independent review and the merge when required. Use the
   PR URL, `@` and the full head SHA for PR-backed evidence. The coordinator
-  cites `linear:TICKET` for verified tracker completion.
+  cites `linear:TICKET` for verified tracker completion. A reviewer must
+  have an attributable review record. A repository approval by itself
+  does not establish who completed the assigned review.
 - **Blocked.** Name the active recorded blocker and its evidence. For an
   authorized active lane pause with a reason, use `operator-pause` and
   evidence `pause:<recorded Unix timestamp in milliseconds>`.
 - **Waiting.** Name the live job and the registered wake that will resume
   this assignment. Use the existing wake path. Begin an existing session
-  wake prompt with `RESUME TICKET JOB` so it can be matched. If the harness
+  recurring wake prompt with `RESUME TICKET JOB` so it can be matched. The
+  guard requires a native five-field schedule that can fire within 30
+  minutes. A parent wake does not resume a child. If the harness
   cannot supply a verified live wake, keep work active or use another
   disposition supported by evidence.
 - **Handed off.** Name the verified recipient and the ticket-bound relay
   receipt. Verify the recipient holds the assignment and the `acted`
   event names the same ticket and current recipient session. Cite its
-  `original_id` from `agent-msg log --receipts --json`. For a transfer
-  without ticket-attributed receipts, wait for delivery and acknowledgment.
-  Have the current recipient send `HANDOFF-ACCEPT TICKET ORIGINAL_ID` as
-  the first line of a direct relay reply. Check that the recipient holds
-  the ticket before declaring the handoff.
+  `original_id` from `agent-msg log --receipts --json`. Use the authorized
+  assignment path that supplies ticket attribution. An ordinary reply
+  without a recipient-session-bound receipt cannot verify the handoff.
 
 The Stop guard records its decision. If it requests a correction, continue
 the assigned work or supply verifiable evidence. Honor operator interrupts
