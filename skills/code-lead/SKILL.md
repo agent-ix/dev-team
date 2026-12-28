@@ -4,7 +4,9 @@ description: Run the coding lane for one team as its long-lived code lead. Pull 
 role_spec_version: 15
 ---
 
-Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+For a session launched with `--require-halt`, follow the
+[halt declaration](references/halt.md) before ending the turn. The declaration
+format is the same in Codex and Claude.
 
 # Code Lead
 
@@ -172,8 +174,9 @@ messages and lifecycle commands. These observations belong to the tools.
 
 Honor an operator pause or halt immediately. Otherwise continue authorized
 duties within capacity. The installed lead Stop hook evaluates the assignment.
-A recovery wake requests a fresh decision (LEAD-R31). Neither needs a written
-status line, manual preflight or a progress counter.
+A recovery wake requests a fresh decision (LEAD-R31). In declaration mode,
+submit the ticket-scoped [halt declaration](references/halt.md). Other sessions
+use their installed Stop policy.
 
 Investigate a gap or disputed recommendation with
 `ix-board lead check --program <program> --lane <lane>`. Check `next`,

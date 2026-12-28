@@ -4,7 +4,7 @@ description: Run a ticket's coding stage as the dedicated coder role. Work in on
 role_spec_version: 9
 ---
 
-Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
 
 # Coder
 

@@ -1,34 +1,39 @@
 # Declare a halt
 
-Before ending a factory turn, put one plain `HALT` line in the final
-response for each ticket covered by this invocation. Use the current
-assignment and the evidence references the controller can verify. Put the
-JSON on the same line as `HALT`. The rule applies in Codex and Claude.
+In a native session launched with `--require-halt`, put one plain `HALT`
+line in the final response for each assigned ticket. Use evidence the
+controller can verify. Put the JSON on the same line as `HALT`. The
+declaration applies in Codex and Claude. A worker invoked as a subagent
+follows the parent harness handback path pending native identity support.
+An empty queue verified by the coordinator needs no declaration.
 
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
 HALT {"ticket":"SWM-123","state":"blocked","blocker":"SWM-124","evidence":"linear:SWM-124"}
 HALT {"ticket":"SWM-123","state":"waiting","job":"build-digest","wake":"wake-id"}
-HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab","receipt":"message-id"}
+HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab","receipt":"original-id"}
 ```
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
   the exact-head review and dispositions in the ticket. The code lead
-  verifies checks, independent review and the merge when required. The
-  coordinator checks completed work and remaining obligations.
-- **Blocked.** Name the active recorded blocker and its evidence. A guess,
-  missing source or unrecorded dependency does not establish a blocker.
+  verifies checks, independent review and the merge when required. Use the
+  PR URL, `@` and the full head SHA for PR-backed evidence. The coordinator
+  cites `linear:TICKET` for verified tracker completion.
+- **Blocked.** Name the active recorded blocker and its evidence. For an
+  authorized active lane pause with a reason, use `operator-pause` and
+  evidence `pause:<recorded Unix timestamp in milliseconds>`.
 - **Waiting.** Name the live job and the registered wake that will resume
-  this assignment. Use the existing wake path. A running job by itself
-  does not establish a resumption path.
-- **Handed off.** Name the verified recipient and the relay receipt for the
-  ticket. Confirm that the recipient has the assignment. Enqueue alone
-  does not establish transfer.
-
-For a PR-backed result, use the exact PR URL followed by `@` and its full
-head SHA. For a session wake, begin its prompt with `RESUME TICKET JOB` so
-the verifier can match it to the declared job and ticket.
+  this assignment. Use the existing wake path. Begin an existing session
+  wake prompt with `RESUME TICKET JOB` so it can be matched. If the harness
+  cannot supply a verified live wake, keep work active or use another
+  disposition supported by evidence.
+- **Handed off.** Name the verified recipient and the ticket-bound relay
+  receipt. Verify the recipient holds the assignment and the `acted`
+  event names the same ticket and current recipient session. Cite its
+  `original_id` from `agent-msg log --receipts --json`. Use the authorized
+  assignment path that supplies ticket attribution. An ordinary send or
+  a receipt without ticket attribution cannot verify this disposition.
 
 The Stop guard records its decision. If it requests a correction, continue
 the assigned work or supply verifiable evidence. Honor operator interrupts

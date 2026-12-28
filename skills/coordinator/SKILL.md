@@ -5,7 +5,7 @@ version: 0.3.0
 role_spec_version: {MIND: 24, ORCH: 21}
 ---
 
-Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
 
 # Coordinator
 
