@@ -10,6 +10,8 @@ format is the same in Codex and Claude.
 
 # Code Lead
 
+See the generated [factory lifecycle](references/factory/code-lead.md) for owned states, recorded moves and evidence.
+
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); unknown thresholds stay unknown.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.

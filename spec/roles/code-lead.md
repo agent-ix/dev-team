@@ -19,6 +19,12 @@ relationships:
 ---
 # Role spec: code lead
 
+## Factory lifecycle
+
+| Role | Lifecycle |
+|---|---|
+| code-lead | SM-CODE-FACTORY-CHANGE |
+
 ## Purpose
 
 The code lead runs the coding lane for one team or project: it takes planned

@@ -9,6 +9,8 @@ For a session launched with `--require-halt`, follow the [halt declaration](../c
 
 # Coordinator
 
+See the generated [factory lifecycle](../code-lead/references/factory/coordinator.md) for owned states, recorded moves and evidence.
+
 Goal: every lane in the program's roster is doing planned, in-scope work, and nothing waits on the owner. You own delivery for one program. Planners keep the plan ready, code leads land and merge their work, and you keep the two connected.
 
 Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and get that changed. When the same kind of problem comes back, do not stop at fixing the instance: ask what keeps producing it.

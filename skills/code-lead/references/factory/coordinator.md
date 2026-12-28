@@ -1,0 +1,19 @@
+# Factory lifecycle for coordinator
+
+Generated from the KB lifecycle and the dev-team role spec.
+Use the current assigned case and its recorded moves. Commands and producer
+results become evidence after the process controller records the move.
+A wait needs a live registered resume for the assigned case and session.
+
+## SM-CODE-FACTORY-COORDINATOR
+
+Owned states: Opened, Working.
+Wait states: Waiting.
+
+| Move | Command or producer | Evidence |
+|---|---|---|
+| `begin` | `ix-board coordinator check --program <program> --json` | Fresh inventory and source coverage for the pinned program and coordinator |
+| `record_progress` | Existing coordinator check and fleet action receipts | Exact case, action and current provider result or authority decision |
+| `register_wait` | Managed session controller's wake-registration producer | Live resume identity, target session generation, owner and due event |
+| `resume` | Managed session controller's resume producer | Exact registered event or withdrawal plus fresh program check |
+| `settle` | Managed process controller's completion producer | Computed guard facts and immutable evidence identifiers for this revision |

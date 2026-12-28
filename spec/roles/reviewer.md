@@ -15,6 +15,12 @@ relationships:
 ---
 # Role spec: reviewer
 
+## Factory lifecycle
+
+| Role | Lifecycle |
+|---|---|
+| reviewer | SM-CODE-FACTORY-REVIEW |
+
 ## Purpose
 
 The reviewer gives one pull request its one independent review: it runs every

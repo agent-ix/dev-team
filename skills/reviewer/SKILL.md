@@ -8,6 +8,8 @@ For a session launched with `--require-halt`, follow the [halt declaration](../c
 
 # Reviewer
 
+See the generated [factory lifecycle](../code-lead/references/factory/reviewer.md) for owned states, recorded moves and evidence.
+
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
 reviewer is the reviewer role of the
