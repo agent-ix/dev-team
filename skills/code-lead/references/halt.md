@@ -3,9 +3,11 @@
 In a native session launched with `--require-halt`, put one plain `HALT`
 line in the final response for each assigned ticket. Use evidence the
 controller can verify. Put the JSON on the same line as `HALT`. The
-declaration applies in Codex and Claude. A worker invoked as a subagent
-follows the parent harness handback path pending native identity support.
-An empty queue verified by the coordinator needs no declaration.
+declaration applies in Codex and Claude. A coder or reviewer subagent uses
+it when the parent has configured the native `SubagentStop` hook and the
+guard can resolve the child's assigned ticket. Other subagents follow the
+parent harness handback path. An empty queue verified by the coordinator
+needs no declaration.
 
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
@@ -31,9 +33,11 @@ HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab"
 - **Handed off.** Name the verified recipient and the ticket-bound relay
   receipt. Verify the recipient holds the assignment and the `acted`
   event names the same ticket and current recipient session. Cite its
-  `original_id` from `agent-msg log --receipts --json`. Use the authorized
-  assignment path that supplies ticket attribution. An ordinary send or
-  a receipt without ticket attribution cannot verify this disposition.
+  `original_id` from `agent-msg log --receipts --json`. For a transfer
+  without ticket-attributed receipts, wait for delivery and acknowledgment.
+  Have the current recipient send `HANDOFF-ACCEPT TICKET ORIGINAL_ID` as
+  the first line of a direct relay reply. Check that the recipient holds
+  the ticket before declaring the handoff.
 
 The Stop guard records its decision. If it requests a correction, continue
 the assigned work or supply verifiable evidence. Honor operator interrupts
