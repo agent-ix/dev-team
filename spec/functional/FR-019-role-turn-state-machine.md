@@ -48,6 +48,11 @@ For every session start, recorded move, wake or Stop refusal, the role SHALL:
 4. Re-read the case after the move. Continue from the new current state and
    its next permitted move, or enter a declared wait that has a verified
    resume for the same case and native session generation.
+5. Report the case complete and end the role turn only when the controller
+   returns `terminal` with the lifecycle's terminal state, all obligations
+   settled, current evidence identifiers and no live resume. `waiting`,
+   `blocked`, `unknown`, `ambiguous` and `no_applicable_transition` are not
+   completion results.
 
 An independent move may proceed while another obligation waits only when the
 lifecycle permits it and its evidence is independent. A wait does not erase
@@ -55,23 +60,32 @@ other obligations. The role SHALL NOT infer that a wait, handoff, review,
 build, merge, decision or completion succeeded from a sent request.
 
 Move selection SHALL use one immutable case revision and one evidence snapshot.
-From the case's `current_state`, the controller SHALL consider only transitions
+From the case's `current_state`, the controller SHALL first collect transitions
 whose source state equals `current_state`, whose role ownership includes the
 assigned role and whose triggering event is recorded for that revision. It
-SHALL evaluate every transition guard against that same snapshot:
+SHALL evaluate every collected transition guard against that same snapshot.
+For this selection, a guard is *potentially applicable* when the source state,
+role and trigger match, even if evidence needed to evaluate the guard is
+unavailable. Apply these outcomes in order:
 
-| Eligible transitions | Result |
+| Selection condition | Result |
 |---|---|
-| Exactly one guard is true and all required evidence is current and attributable. | Return that transition as the sole next move with its command or producer, owner and evidence requirements. |
-| No guard is true and a declared terminal predicate is true. | Return `terminal` with the lifecycle's terminal state and its verified evidence identifiers. |
-| No guard is true and a declared wait has a current, registered resume. | Return `waiting` with the resume owner, event and session generation. |
-| No guard is true, no terminal predicate holds, and one or more guards are false or unknown. | Return `blocked` with each false or unknown guard, its source and the owner/evidence needed to resolve it. Unknown is never treated as false or as completion. |
-| More than one guard is true, or lifecycle ownership/transition data conflicts. | Return `ambiguous`, record a state divergence and allow no state-changing side effect until the lifecycle is corrected or a recorded event disambiguates the case. |
+| Any potentially applicable guard is unknown. | Return `unknown` with all unknown guards and missing/stale evidence; allow no state-changing side effect, even if another guard is true. |
+| No transition is potentially applicable. | If the declared terminal predicate is true and all completion evidence is current, return `terminal` only after any registered wait is withdrawn and read back; if terminal is false but the current state declares a wait with a registered resume, return `waiting`; otherwise return `no_applicable_transition` with the state, event and lifecycle revision. If wait withdrawal cannot be verified, return `unknown`. |
+| One or more transitions are potentially applicable, no guard is true, and the declared terminal predicate is true with all completion evidence current. | Return `terminal`. Any registered wait must be withdrawn and its withdrawal read back; if that cannot be verified, return `unknown` instead. |
+| One or more transitions are potentially applicable, no guard is true, the terminal predicate is false, and a declared wait has a current registered resume. | Return `waiting` with the resume owner, event and session generation. |
+| One or more transitions are potentially applicable, no guard is true, and neither terminal nor wait applies. | Return `blocked` with every false guard, its source and the owner/evidence needed to resolve it. |
+| Exactly one guard is true and no potentially applicable guard is unknown. | Return that transition as the sole next move with its command or producer, owner and evidence requirements. |
+| More than one guard is true and no potentially applicable guard is unknown. | Return `ambiguous`, record a state divergence and allow no state-changing side effect until the lifecycle is corrected or a recorded event disambiguates the case. |
 
 The controller SHALL NOT break ties by table order, priority or model
-judgement. A terminal result is valid only for a lifecycle-declared terminal
-predicate; absence of an eligible move alone is not completion. This rule makes
-the selection deterministic and keeps a blocked or ambiguous case open.
+judgement. `terminal` means the lifecycle's declared terminal predicate is
+true, all obligations for the case are settled, and no live resume remains;
+the result includes the terminal state and verified evidence identifiers.
+`no_applicable_transition` is an explicit nonterminal result that leaves the
+case open for lifecycle correction or a new recorded event. A registered wait
+does not outrank verified completion, and completion cannot be returned until
+the wait's withdrawal is verified.
 
 ## Move failure and compensation
 
@@ -113,17 +127,17 @@ occurrence. Enforcement is enabled per divergence type only after that type's
 producer and evidence are qualified; before then the type is observed and
 reviewed while existing protected actions keep their current guards.
 
-One observation may match multiple divergence types. The evaluator SHALL retain
-every supported type on that observation; it SHALL NOT discard a secondary type
-because another type was selected for routing. For a single primary routing
-label, use the first supported cause in this order: `authority`, `scope`,
-`evidence`, `effect`, `state`, `timing`. This ordering selects only the first
-owner to contact; it does not alter the recorded types. Apply each independently
-qualified enforcement control. If qualified controls overlap, record all
-controls and apply the most restrictive permitted response (fence, then hold,
-then reconcile, then notify); an unqualified type cannot independently trigger
-enforcement or weaken a qualified control. Unknown evidence cannot qualify a
-type.
+One observation may support several divergence types. The evaluator SHALL
+classify and retain every type supported by the observation; choosing a primary
+routing label SHALL NOT erase any other supported classification. For routing
+only, choose the first supported cause in this order: `authority`, `scope`,
+`evidence`, `effect`, `state`, `timing`. For every retained type, preserve and
+perform its required reconciliation. Then apply each independently qualified
+enforcement control. When controls overlap, apply the strongest control
+(`fence`, then `hold`, then `reconcile`, then `notify`) in addition to, never in
+place of, the required reconciliation for every retained type. An unqualified
+type cannot independently trigger enforcement or weaken a qualified control;
+unknown evidence cannot qualify a type.
 
 ## Role bindings
 
@@ -142,12 +156,12 @@ or a supersession; it does not inherit the old review's evidence.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-019-AC-1 | Each of the four generated role references identifies its lifecycle, owned states, permitted moves and evidence source. For one immutable case revision and evidence snapshot, the controller filters transitions by current state, role ownership and recorded trigger, then evaluates all guards: exactly one true guard yields the sole next move; zero true guards yields `terminal` only when a declared terminal predicate holds, `waiting` only with a registered resume, and otherwise `blocked` with false/unknown guards and owners; multiple true guards yield `ambiguous` and no side effect. | Inspection plus transition-selection tests |
+| FR-019-AC-1 | Each of the four generated role references identifies its lifecycle, owned states, permitted moves and evidence source. For one immutable case revision and evidence snapshot, selection returns `unknown` with no side effect for any unknown potentially applicable guard; the sole move for exactly one true guard; and `ambiguous` with no side effect for multiple true guards. A verified terminal predicate with all obligations settled and no unknown guard yields `terminal` after any live resume is withdrawn and read back. A nonterminal registered resume yields `waiting`. No matching transition with neither terminal nor wait yields `no_applicable_transition`; matching transitions with only false guards and neither terminal nor wait yield `blocked`. | Inspection plus transition-selection tests |
 | FR-019-AC-2 | A role with unavailable or contradictory state evidence reports `unknown` and performs no guarded side effect or state advance. | Managed case-controller integration test |
 | FR-019-AC-3 | Refusal, timeout, crash and illegal-stop outcomes each produce the compensation in the table for the original attempt, revision and session generation before retry or reassignment. | Managed case-controller fault-injection test |
-| FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities. One observation may retain multiple types; routing uses the stated primary-cause precedence, while enforcement is evaluated independently per qualified type and applies the most restrictive qualified control. | Typed overlapping-divergence fixtures and live source qualification |
+| FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities. One observation retains every supported type; routing uses the stated precedence without erasing classifications; required reconciliation for every type runs even when a stronger qualified control also applies. Enforcement is evaluated independently per qualified type and applies the strongest qualified control. | Typed overlapping-divergence fixtures and live source qualification |
 | FR-019-AC-5 | A reviewer record for a stale or differently assigned head cannot satisfy the current review case. | Exact-head integration test on the protected review provider |
-| FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and next move on start, after a recorded move and after Stop refusal; a missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance and refusal on both harnesses |
+| FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and next move on start, after a recorded move and after Stop refusal; they report completion only from a terminal result with settled obligations, verified evidence and no live resume. A missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance, refusal and terminal-result checks on both harnesses |
 
 ## Implementation boundary
 
