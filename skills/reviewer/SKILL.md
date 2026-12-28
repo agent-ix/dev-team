@@ -4,6 +4,8 @@ description: Run a PR's review stage as the dedicated reviewer role — select r
 role_spec_version: 7
 ---
 
+Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+
 # Reviewer
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.

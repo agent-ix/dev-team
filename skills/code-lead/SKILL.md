@@ -4,6 +4,8 @@ description: Run the coding lane for one team as its long-lived code lead. Pull 
 role_spec_version: 15
 ---
 
+Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+
 # Code Lead
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); unknown thresholds stay unknown.

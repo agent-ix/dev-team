@@ -4,6 +4,8 @@ description: Run a ticket's coding stage as the dedicated coder role. Work in on
 role_spec_version: 9
 ---
 
+Before ending a managed factory turn, follow the [halt declaration](../code-lead/references/halt.md). Use the same declaration in Codex and Claude.
+
 # Coder
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
