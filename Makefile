@@ -1,13 +1,19 @@
 IX_BOARD ?= ix-board
+KB_LIFECYCLE_ROOT ?= ../kb
 
-.PHONY: check-skills
+.PHONY: check-skills check-lifecycle-skills check-release-skills
 
 # Fails on any ix-board or agent-msg subcommand or flag a skill cites that the
 # installed tools do not have, and unless every role has a Claude and a Codex
-# wrapper naming the same skill. Required before every release.
+# wrapper naming the same skill.
 check-skills:
 	$(IX_BOARD) skills check skills/
 	python3 -m unittest tests.test_role_agents
+
+check-lifecycle-skills:
+	$(PYTHON) "$(KB_LIFECYCLE_ROOT)/scripts/export_lifecycle_execution.py" --check --role-specs spec/roles --skills skills/code-lead/references/factory
+
+check-release-skills: check-lifecycle-skills check-skills
 
 IXD ?= ixd
 

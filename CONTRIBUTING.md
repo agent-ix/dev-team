@@ -42,7 +42,7 @@ Check the light and dark images at desktop and phone widths. Keep each image's a
 
 ## Release
 
-Update the plugin version in `plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `.codex-plugin/plugin.json`. Update changed skill versions in [the catalog](skills/index.json). Require zero findings from the skill check.
+Update the plugin version in `plugin.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `.codex-plugin/plugin.json`. Update changed skill versions in [the catalog](skills/index.json). Run `make check-release-skills KB_LIFECYCLE_ROOT=<approved-policy-checkout>`. This checks the published guides against the lifecycle and role records selected for the release before running the skill and harness checks.
 
 Claude Code loads its own manifest. Codex and Copilot use the portable root manifest. The Codex manifest also supports older loaders. OpenCode reads the catalog.
 
