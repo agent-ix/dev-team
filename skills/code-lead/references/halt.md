@@ -9,6 +9,11 @@ guard can resolve the child's assigned ticket. Other subagents follow the
 parent harness handback path. An empty queue verified by the coordinator
 needs no declaration.
 
+The declaration is evidence for the Stop check. The controller decides
+which obligations are still open from the assigned case and its recorded
+moves. A question, a pending approval or a queued job alone does not close
+an obligation. A stand-in cannot satisfy a required live check.
+
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
 HALT {"ticket":"SWM-123","state":"blocked","blocker":"SWM-124","evidence":"linear:SWM-124"}
@@ -46,3 +51,8 @@ HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab"
 The Stop guard records its decision. If it requests a correction, continue
 the assigned work or supply verifiable evidence. Honor operator interrupts
 and pauses under the existing control rules.
+
+The coordinator also checks fresh staffing and outstanding actions. A
+quiet scheduler wake leaves eligible work open until a working lane is
+verified. Follow the current coordinator check when the guard reports a
+staffing or source obligation.
