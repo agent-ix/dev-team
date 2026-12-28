@@ -10,6 +10,16 @@ For a session launched with `--require-halt`, follow the [halt declaration](../c
 
 See the generated [factory lifecycle](../code-lead/references/factory/coder.md) for owned states, recorded moves and evidence.
 
+The managed-case protocol in the [role-turn process
+contract](../../spec/functional/FR-019-role-turn-state-machine.md) is operative
+only when an authoritative case source supplies this exact assignment,
+worktree and session. With a case, reconcile its current evidence and take one
+permitted next move; unknown or contradictory evidence blocks that move. Apply
+the declared compensation before retrying and read back irreversible provider
+effects. Record typed divergence with stable case and artifact identities.
+Until the managed case source is installed, keep using this skill's current
+procedure; the generated reference does not establish native Stop enforcement.
+
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
 coder is the coder role of the [coder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/coder.md), version 8, and a sibling of `skills/code-lead/` and `skills/reviewer/`, one skill per role. Instructions below cite the rule they implement as `CODE-Rnn`; evaluations and feedback point at those ids. A code lead dispatches one coder per ticket or batch of like tickets. The coder writes the spec change, code and tests, opens the PR, and reports. It never reviews its own work, never merges (CODE-R11), and never posts review findings.
