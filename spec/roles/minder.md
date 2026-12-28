@@ -31,6 +31,12 @@ relationships:
 ---
 # Role spec: minder
 
+## Factory lifecycle
+
+| Role | Lifecycle |
+|---|---|
+| coordinator | SM-CODE-FACTORY-COORDINATOR |
+
 ## Purpose
 
 The minder keeps every registered lane doing planned work. Each tick it runs

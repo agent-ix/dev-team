@@ -4,7 +4,13 @@ description: Run the coding lane for one team as its long-lived code lead. Pull 
 role_spec_version: 15
 ---
 
+For a session launched with `--require-halt`, follow the
+[halt declaration](references/halt.md) before ending the turn. The declaration
+format is the same in Codex and Claude.
+
 # Code Lead
+
+See the generated [factory lifecycle](references/factory/code-lead.md) for owned states, recorded moves and evidence.
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); unknown thresholds stay unknown.
 
@@ -170,8 +176,9 @@ messages and lifecycle commands. These observations belong to the tools.
 
 Honor an operator pause or halt immediately. Otherwise continue authorized
 duties within capacity. The installed lead Stop hook evaluates the assignment.
-A recovery wake requests a fresh decision (LEAD-R31). Neither needs a written
-status line, manual preflight or a progress counter.
+A recovery wake requests a fresh decision (LEAD-R31). In declaration mode,
+submit the ticket-scoped [halt declaration](references/halt.md). Other sessions
+use their installed Stop policy.
 
 Investigate a gap or disputed recommendation with
 `ix-board lead check --program <program> --lane <lane>`. Check `next`,

@@ -19,6 +19,12 @@ relationships:
 ---
 # Role spec: coder
 
+## Factory lifecycle
+
+| Role | Lifecycle |
+|---|---|
+| coder | SM-CODE-FACTORY-CHANGE |
+
 ## Purpose
 
 The coder turns one assigned ticket, or one batch of like tickets, into one

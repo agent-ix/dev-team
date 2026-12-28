@@ -4,7 +4,11 @@ description: Run a PR's review stage as the dedicated reviewer role — select r
 role_spec_version: 7
 ---
 
+For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
+
 # Reviewer
+
+See the generated [factory lifecycle](../code-lead/references/factory/reviewer.md) for owned states, recorded moves and evidence.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
@@ -612,8 +616,10 @@ command once per record and read its JSON (REV-R13):
 | 6 | SR id collision: run the same command again. |
 | 7 | Posted; set the SR file's frontmatter `id` to the output's `sr_id` before any disposition round. |
 
-Stop and report rather than looping if the same refusal returns three times
-running.
+After three identical refusals, stop retrying the tool and report the evidence
+to the lead. In declaration mode, keep the assignment open while verifying a
+blocker or arranging an acknowledged ticket handoff. A tool refusal alone
+does not complete the review.
 
 ## 10. Other trackers
 

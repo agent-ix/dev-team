@@ -4,7 +4,11 @@ description: Run a ticket's coding stage as the dedicated coder role. Work in on
 role_spec_version: 9
 ---
 
+For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
+
 # Coder
+
+See the generated [factory lifecycle](../code-lead/references/factory/coder.md) for owned states, recorded moves and evidence.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 

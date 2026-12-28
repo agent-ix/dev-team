@@ -5,7 +5,11 @@ version: 0.3.0
 role_spec_version: {MIND: 24, ORCH: 21}
 ---
 
+For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
+
 # Coordinator
+
+See the generated [factory lifecycle](../code-lead/references/factory/coordinator.md) for owned states, recorded moves and evidence.
 
 Goal: every lane in the program's roster is doing planned, in-scope work, and nothing waits on the owner. You own delivery for one program. Planners keep the plan ready, code leads land and merge their work, and you keep the two connected.
 
