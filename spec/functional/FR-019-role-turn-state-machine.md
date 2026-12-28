@@ -121,7 +121,7 @@ applicable classification:
 
 | Type | Example | Required response |
 |---|---|---|
-| `state` | Provider facts imply a state different from the recorded state. | Record case revision, source event and conflicting states; hold state-changing work pending reconciliation. |
+| `state` | Provider facts imply a state different from the recorded state. | Record case revision, source event and conflicting states; apply any qualified hold to state-changing work immediately, before provider reconciliation, and keep it until reconciliation resolves the discrepancy. |
 | `authority` | The actor, assignment, lane or native session generation differs from the case owner. | Record the identity mismatch; prevent the side effect and fence or reassign only through the session owner's qualified procedure. |
 | `scope` | The ticket, repository, candidate or pull-request head differs from the pinned assignment. | Record the expected and observed identities; do not use evidence from the other scope or head. |
 | `evidence` | A required receipt is missing, stale, un-attributed or invalid. | Keep the guard unknown or false; name the source owner and evidence needed to resolve it. |
@@ -140,12 +140,12 @@ retain every type supported by the observation; choosing a primary routing
 label SHALL NOT erase any other supported classification. For routing only,
 choose the first supported cause in this order: `authority`, `scope`,
 `evidence`, `effect`, `state`, `timing`. For every retained type, keep its
-required reconciliation in the action set. If a qualified control requires a
-fence, fence the affected session generation before provider reconciliation.
-Then perform every required reconciliation; fencing does not discharge or
-replace reconciliation. After reconciliation, apply any remaining qualified
-controls, with `hold` stronger than `reconcile`, and `reconcile` stronger than
-`notify`. An unqualified type cannot independently trigger enforcement or
+required reconciliation in the action set. Before any provider reconciliation,
+apply every qualified immediate control: fence each affected session generation
+and place every required hold on state-changing work. Then perform every
+required reconciliation; fencing and holding do not discharge or replace it.
+After reconciliation, apply remaining qualified controls, including required
+notifications. An unqualified type cannot independently trigger enforcement or
 weaken a qualified control; unknown evidence cannot qualify a type.
 
 ## Role bindings
