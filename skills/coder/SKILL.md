@@ -11,9 +11,9 @@ process's current state and result with `ix-board role-state --role coder
 --state STATE --result RESULT`; include `--next-move MOVE` only when the result
 is `move`, using the exact move the process supplies. Copy the exact single
 `ROLE_STATE` output line into the current final response beside the ticket's
-`HALT` line. The line reports process output and does not establish authority;
-see the shared [halt guide](../code-lead/references/halt.md) for semantics and
-exit codes.
+`HALT` line. The managed process records moves and verifies their effects.
+See the shared [halt guide](../code-lead/references/halt.md) for exit codes and
+reporting cadence.
 
 # Coder
 
