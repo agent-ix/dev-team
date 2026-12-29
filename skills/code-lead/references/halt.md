@@ -15,12 +15,54 @@ process source. A question, a pending approval or a queued job alone
 does not close an obligation. A stand-in cannot satisfy a required live
 check.
 
+## Examples
+
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
 HALT {"ticket":"SWM-123","state":"blocked","blocker":"SWM-124","evidence":"linear:SWM-124"}
 HALT {"ticket":"SWM-123","state":"waiting","job":"build-digest","wake":"wake-id"}
 HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab","receipt":"original-id"}
 ```
+
+## Usage
+
+When the managed process source supplies the assigned case, report its current
+role state at session start, after each recorded move, after a recovery wake,
+and after a Stop refusal. Use the exact role, state, result, and permitted next
+move it returns:
+
+```text
+ix-board role-state --role code_lead --state ready --result move --next-move assign
+ROLE_STATE {"role":"code_lead","state":"ready","result":"move","next_move":"assign"}
+```
+
+Copy the command's one `ROLE_STATE` stdout line into the current final
+response, alongside the ticket's `HALT` line. Include `--next-move` only for
+`move`, with the exact permitted move. Use `terminal` only when the controller
+returns it after verifying current evidence, settled obligations, and no live
+resume. It is the only process case completion result. `waiting`, `blocked`,
+`unknown`, `ambiguous`, and `no_applicable_transition` leave the case open.
+The command's exit codes are `0` for terminal, `10` for move, `11` for
+waiting, `12` for blocked, `13` for unknown, `14` for ambiguous, `15` for no
+applicable transition, and `2` for invalid input.
+
+Configure each scoped native Stop hook with this role-specific command:
+
+```sh
+ix-board lead stop --program PROGRAM --lane server:workspace:tab --enforce --require-halt --role-state code_lead
+```
+
+Replace `PROGRAM` and `server:workspace:tab` with the assigned program and
+exact lane. Use `coder` or `reviewer` in place of `code_lead` for those role
+sessions. For either OpenShell harness, pass `--assignment-file` with the
+protected assignment path. Add `--assignment-harness claude` for Claude.
+Codex is the default.
+The role-state line reports process output. The authoritative process records
+moves and verifies effects. The host Stop guard checks current authority, and
+the scoped OpenShell hook reports an accepted declaration as waiting on the
+coordinator. On a recovery wake or Stop refusal, reread the authoritative case
+before choosing or reporting its current move. If the assigned case source is
+unavailable, report it as a blocker and leave guarded moves pending.
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
