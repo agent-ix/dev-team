@@ -28,6 +28,10 @@ def response_stream(index, text):
          "item_id": message["id"], "part": dict(part, text="")},
         {"type": "response.output_text.delta", "output_index": 0, "content_index": 0,
          "item_id": message["id"], "delta": text},
+        {"type": "response.output_text.done", "output_index": 0, "content_index": 0,
+         "item_id": message["id"], "text": text},
+        {"type": "response.content_part.done", "output_index": 0, "content_index": 0,
+         "item_id": message["id"], "part": part},
         {"type": "response.output_item.done", "output_index": 0, "item": message},
         {"type": "response.completed", "response": dict(
             response, status="completed", output=[message],
@@ -40,26 +44,20 @@ def response_stream(index, text):
     ).encode()
 
 
-def request_shape(body):
-    result = []
-    for item in body.get("input", []):
+def continuation_stage(body, refusal_reasons):
+    for item in reversed(body.get("input", [])):
         content = item.get("content", [])
         if isinstance(content, str):
             content = [{"text": content}]
-        texts = [part.get("text", "").strip() for part in content]
-        result.append((
-            item.get("type"), item.get("role"),
-            any(text.startswith("<hook_prompt") for text in texts),
-            any(text.startswith("Role code_lead, state unknown") for text in texts),
-            any(text.startswith("Declared ROLE_STATE") for text in texts),
-            any(text.startswith("Native Stop check has started.") for text in texts),
-            any(text.startswith("ROLE_STATE ") for text in texts),
-        ))
-    return result
+        for part in reversed(content):
+            text = part.get("text", "").strip()
+            if text.startswith('<hook_prompt hook_run_id="stop:') and text.endswith("</hook_prompt>"):
+                return next((index for index, reason in enumerate(refusal_reasons, 1) if reason in text), None)
+    return 0
 
 
 @contextmanager
-def model_server(answers):
+def model_server(answers, refusal_reasons):
     received = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -82,12 +80,12 @@ def model_server(answers):
                 self.send_error(413)
                 return
             request = json.loads(self.rfile.read(size))
-            index = len(received)
-            if request.get("model") != MODEL or index >= len(answers):
-                self.send_error(409, "Unexpected model or extra continuation")
+            stage = continuation_stage(request, refusal_reasons)
+            if request.get("model") != MODEL or stage is None or len(received) >= 8:
+                self.send_error(409, "Unexpected model or native continuation")
                 return
-            received.append(request_shape(request))
-            data = response_stream(index, answers[index])
+            received.append(stage)
+            data = response_stream(stage, answers[stage])
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Content-Length", str(len(data)))

@@ -230,7 +230,7 @@ def execute(args, scratch, env, processes, clients):
     generated_hooks(home, args.board, args.herdr_hook)
     if args.scripted_model:
         answers = ["Native Stop check has started.", pending, blocked + "\n" + halt]
-        endpoint, received = clients.enter_context(model_server(answers))
+        endpoint, received = clients.enter_context(model_server(answers, [MISSING, PENDING]))
         with (home / "config.toml").open("a") as config_file:
             config_file.write(f'''
 model_provider = "native_stop_input"
@@ -275,14 +275,14 @@ stream_max_retries = 0
         result = verify_rollout(rollout, session, home, pending, blocked, halt)
         result["blocked_decision"] = verify_journal(events, session, args.ticket, pause["at_ms"])
         if args.scripted_model:
-            assert len(received) == 3
+            assert set(received) == {0, 1, 2}
         result["model_input"] = "loopback scripted responses" if args.scripted_model else model
     except AssertionError as error:
         actions = [row["event"].get("action") for row in events if "action" in row["event"]]
         calls = sum(row["payload"].get("type") == "function_call" for row in records(rollout))
         detail = f"{error} (real Board actions: {actions}, native tool calls: {calls})"
         if args.scripted_model:
-            detail += f" Loopback input shape: {received}"
+            detail += f" Loopback stages: {received}"
         raise AssertionError(detail) from error
     return result
 
