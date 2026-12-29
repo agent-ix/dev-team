@@ -131,7 +131,8 @@ def verify_rollout(rollout, session, home, pending, blocked, halt):
             for fragment in item["fragments"]:
                 assert fragment["hookRunId"].endswith(f":{home / 'hooks.json'}")
                 trace.append(("stop", fragment["text"], payload["turn_id"]))
-    assert len(trace) == 6, f"Expected one turn with two Stop continuations, observed {[kind for kind, _, _ in trace]}"
+    kinds = [(kind, text.startswith("ROLE_STATE "), MISSING in text, PENDING in text) for kind, text, _ in trace]
+    assert len(trace) == 6, f"Expected two Stop continuations; observed (kind, role state, missing, pending) {kinds}"
     assert len({turn for _, _, turn in trace}) == 1
     assert trace[0][:2] == ("assistant", "Native Stop check has started.")
     assert trace[1][0] == "stop" and MISSING in trace[1][1]
@@ -145,10 +146,13 @@ def verify_rollout(rollout, session, home, pending, blocked, halt):
     return {"session_id": session, "turn_id": trace[0][2], "refusals": [trace[1][1], trace[3][1]]}
 
 
-def verify_journal(env, socket, session, ticket, pause):
+def halt_events(env, socket):
     key = f"{env['IX_RELAY_PREFIX']}board:halt:events:v1:{PROGRAM.lower()}"
     rows = read_json(env, "redis-cli", "-s", socket, "--json", "XRANGE", key, "-", "+")
-    data = [json.loads(fields[1]) for _, fields in rows]
+    return [json.loads(fields[1]) for _, fields in rows]
+
+
+def verify_journal(data, session, ticket, pause):
     assert data and all(row["program"] == PROGRAM and row["lane"] == LANE and row["session"] == session for row in data)
     decisions = [row["event"] for row in data if row["event"].get("decision_point") == "stop_legitimacy"]
     assert [decision["action"] for decision in decisions] == ["refuse", "refuse", "allow"]
@@ -232,12 +236,20 @@ def execute(args, scratch, env, processes):
     wait_for("the native turn to complete", args.timeout, lambda: any(
         row["type"] == "event_msg" and row["payload"]["type"] == "task_complete" for row in records(rollout)
     ))
-    result = verify_rollout(rollout, session, home, pending, blocked, halt)
-    result["blocked_decision"] = verify_journal(env, socket, session, args.ticket, pause["at_ms"])
+    events = halt_events(env, socket)
+    try:
+        result = verify_rollout(rollout, session, home, pending, blocked, halt)
+        result["blocked_decision"] = verify_journal(events, session, args.ticket, pause["at_ms"])
+    except AssertionError as error:
+        actions = [row["event"].get("action") for row in events if "action" in row["event"]]
+        calls = sum(row["payload"].get("type") == "function_call" for row in records(rollout))
+        raise AssertionError(f"{error} (real Board actions: {actions}, native tool calls: {calls})") from error
     return result
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("Run this assertion-based integration test without Python optimization")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--board", type=Path, required=True, help="Installed ix-board with worker role-state Stop")
     parser.add_argument("--board-cache", type=Path, required=True, help="Existing private tracker cache")
