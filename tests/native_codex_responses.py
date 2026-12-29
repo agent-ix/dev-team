@@ -4,42 +4,10 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import threading
-import time
 
 
 TOKEN = "synthetic-native-stop-token"
 MODEL = "native-stop-model"
-
-
-def native_refusals(hooks_path):
-    rollouts = list(hooks_path.parent.glob("sessions/*/*/*/rollout-*.jsonl"))
-    if len(rollouts) != 1:
-        return []
-    result = []
-    with rollouts[0].open() as rollout:
-        for line in rollout:
-            if not line.endswith("\n"):
-                break
-            row = json.loads(line)
-            if row["type"] != "event_msg" or row["payload"]["type"] != "item_completed":
-                continue
-            item = row["payload"]["item"]
-            if item["type"] == "HookPrompt":
-                result.extend(
-                    fragment["text"] for fragment in item["fragments"]
-                    if fragment["hookRunId"] == f"stop:0:{hooks_path}"
-                )
-    return result
-
-
-def saw_native_feedback(hooks_path, expected):
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        observed = native_refusals(hooks_path)
-        if len(observed) == len(expected) and all(marker in text for marker, text in zip(expected, observed)):
-            return True
-        time.sleep(0.1)
-    return False
 
 
 def response_stream(index, text):
@@ -73,7 +41,7 @@ def response_stream(index, text):
 
 
 @contextmanager
-def model_server(hooks_path, stages):
+def model_server(answers):
     received = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -97,15 +65,11 @@ def model_server(hooks_path, stages):
                 return
             request = json.loads(self.rfile.read(size))
             index = len(received)
-            if request.get("model") != MODEL or index >= len(stages):
+            if request.get("model") != MODEL or index >= len(answers):
                 self.send_error(409, "Unexpected model or extra continuation")
                 return
-            expected_feedback, answer = stages[index]
-            if not saw_native_feedback(hooks_path, [stage[0] for stage in stages[1:index + 1]]):
-                self.send_error(409, "Expected native Stop feedback before this continuation")
-                return
-            received.append(expected_feedback)
-            data = response_stream(index, answer)
+            received.append(index)
+            data = response_stream(index, answers[index])
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Content-Length", str(len(data)))

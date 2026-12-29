@@ -103,7 +103,7 @@ socket. It leaves the tracker ticket and the shared relay untouched. A pass
 requires two native Stop continuations in one Codex turn, then a completed
 Codex turn backed by the accepted blocked disposition in the ix-board journal.
 Scripted input sends exact assistant responses over loopback with synthetic
-credentials. It reads each native refusal before providing the next response.
+credentials. The native Codex rollout provides the refusal evidence.
 Use `--model "$model"` in place of `--scripted-model` to probe a real model
 through the linked host login. That run depends on the model following the
 exact response sequence.
