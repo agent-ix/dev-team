@@ -31,8 +31,8 @@ role state at session start, after each recorded move, and after a Stop
 refusal. Use the exact role, state, result, and permitted next move it returns:
 
 ```text
-ix-board role-state --role ROLE --state STATE --result RESULT [--next-move MOVE]
-ROLE_STATE {"role":"ROLE","state":"STATE","result":"move","next_move":"MOVE"}
+ix-board role-state --role code_lead --state STATE --result RESULT [--next-move MOVE]
+ROLE_STATE {"role":"code_lead","state":"STATE","result":"move","next_move":"MOVE"}
 ```
 
 Copy the command's one `ROLE_STATE` stdout line into the current final
@@ -45,8 +45,8 @@ unknown, `14` for ambiguous, `15` for no applicable transition, and `2` for
 invalid input.
 
 Configure each scoped native Stop hook with
-`ix-board lead stop --enforce --require-halt --role-state ROLE`, using the
-assigned `code-lead`, `coder`, or `reviewer` role. Codex is the default
+`ix-board lead stop --enforce --require-halt --role-state code_lead`. Use
+`coder` or `reviewer` for those role sessions. Codex is the default
 assignment harness. For Claude, also pass `--assignment-harness claude` and
 provide its required `--assignment-file`. The role-state line reports process
 output; it does not record a move or prove an effect. Stop refusal requires
