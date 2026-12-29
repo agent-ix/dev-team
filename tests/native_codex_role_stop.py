@@ -84,7 +84,7 @@ def trust_generated_hooks(env, pane, home):
                 call(env, "herdr", "pane", "send-keys", pane, "enter")
                 approved.add("workspace")
             return None
-        return agent.get("agent_status") in ("idle", "done")
+        return "hooks" in approved and agent.get("agent_status") in ("idle", "done")
 
     wait_for("the expected Codex trust prompts and idle pane", 45, observe)
 
@@ -204,6 +204,12 @@ def execute(args, scratch, env, processes):
     definition.write_text(json.dumps(dict(role=ROLE, lane=LANE, program=PROGRAM, hooks=["board_stop", "herdr_session"])))
     call(env, LAUNCHER, "setup", home, definition, args.board, "-", args.herdr_hook, args.host_codex_home)
     generated_hooks(home, args.board, args.herdr_hook)
+
+    def shell_ready():
+        info = read_json(env, "herdr", "pane", "process-info", "--pane", pane)["result"]["process_info"]
+        return [process["pid"] for process in info["foreground_processes"]] == [info["shell_pid"]]
+
+    wait_for("the disposable pane's shell prompt", 15, shell_ready)
     call(env, LAUNCHER, "launch", home, pane, AGENT, checkout, args.model, args.effort, timeout=45)
     trust_generated_hooks(env, pane, home)
     pause = read_json(
