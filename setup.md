@@ -51,6 +51,26 @@ cp <path-to-dev-team>/codex-agents/*.toml .codex/agents/
 
 Start a fresh Codex session there and ask it to list its agents. Each agent loads the matching dev-team skill, so the plugin must also be installed.
 
+### Configure a Herdr Codex worker lane
+
+From the dev-team checkout, set up a private Codex home for one lane. The home links the host's existing file login and lock. Its hooks bind the exact worker role and lane, associate the Herdr session before relay registration, and call the worker Stop guard directly. Keep the checkout and helper binaries available while the lane uses this home.
+
+```sh
+scripts/codex-role-lane setup "$role_home" "$program" "$lane" code_lead \
+  "$ix_board_bin" "$agent_msg_bin" "$herdr_session_script" "$HOME/.codex"
+```
+
+Use `coder` or `reviewer` for those roles. Supply absolute paths for the home and helper files. To resume a host thread, append the exact `$HOME/.codex/sessions/YYYY/MM/DD/rollout-….jsonl` path to setup. Only that rollout is linked.
+
+With the target pane at its shell prompt, launch into its exact Herdr pane ID and give the agent a name. Append the thread UUID to resume the linked thread.
+
+```sh
+scripts/codex-role-lane launch "$role_home" "$pane_id" "$agent_name" \
+  "$checkout" "$model" "$effort"
+```
+
+Use the dedicated home's hook trust prompt to review and approve the generated commands. Launch defaults to the `workspace-write` sandbox and `on-request` approvals. Set `CODEX_ROLE_SANDBOX_MODE` and `CODEX_ROLE_APPROVAL_POLICY` to the lane's approved settings when they differ.
+
 ## Department monitoring
 
 For a retrospective, run the help command in the same terminal.

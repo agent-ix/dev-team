@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+die() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+shell_word() {
+  local word=$1
+  printf "'%s'" "${word//\'/\'\\\'\'}"
+}
+
+link_file() {
+  local source=$1 destination=$2
+  if [[ -L $destination && $(readlink "$destination") == "$source" ]]; then
+    return
+  fi
+  [[ ! -L $destination && ! -e $destination ]] || die "Role link differs at $destination"
+  ln -s "$source" "$destination"
+}
+
+write_config() {
+  local path=$1 content=$2
+  if [[ -L $path || ( -e $path && ! -f $path ) ]]; then
+    die "Expected role configuration file at $path"
+  fi
+  if [[ -e $path ]]; then
+    cmp -s "$path" <(printf '%s\n' "$content") || die "Role configuration differs at $path"
+  else
+    (set -o noclobber; printf '%s\n' "$content" > "$path")
+  fi
+}
+
+setup() {
+  [[ $# == 8 || $# == 9 ]] || usage
+  local home=$1 program=$2 lane=$3 role=$4 board=$5 relay=$6 association=$7 host_home=$8
+  local rollout=${9:-} relative skill hooks stop relay_command role_instructions
+  local script repo
+  [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
+  [[ $program =~ ^[A-Za-z0-9_-]+$ && $lane =~ ^[^:/[:space:]]+:[^:/[:space:]]+:[^:/[:space:]]+$ ]] ||
+    die "Supply a program and a server:workspace:tab lane"
+  case "$role" in
+    code_lead) skill=code-lead ;;
+    coder|reviewer) skill=$role ;;
+    *) die "Unsupported worker role: $role" ;;
+  esac
+  script=$(readlink -f "${BASH_SOURCE[0]}")
+  repo=$(cd "$(dirname "$script")/.." && pwd -P)
+  role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
+    '"Read " + $skill + " and follow its role, evidence, and Stop guidance for the assigned work."')
+  [[ $board == /* && -x $board && $relay == /* && -x $relay && $association == /* && -r $association ]] ||
+    die "Supply absolute paths to the board, relay and Herdr session helper"
+  host_home=$(cd "$host_home" && pwd -P)
+  [[ -f $host_home/auth.json && -f $host_home/auth.lock ]] ||
+    die "The host home needs an existing Codex file login and auth lock"
+  if [[ -n $rollout ]]; then
+    relative=${rollout#"$host_home/sessions/"}
+    [[ $relative =~ ^[0-9]{4}/[0-9]{2}/[0-9]{2}/rollout-[^/]+\.jsonl$ && -f $rollout ]] ||
+      die "Use the exact rollout file under $host_home/sessions"
+  fi
+  mkdir -p "$home"
+  home=$(cd "$home" && pwd -P)
+  [[ $home != "$host_home" && -O $home ]] || die "The role home must be separate and owned by you"
+  chmod 700 "$home"
+
+  stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
+  relay_command="$(shell_word "$relay") hook codex"
+  hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" \
+    --arg session_start "bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")" '
+    def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
+    {hooks:{
+      SessionStart:[{hooks:[handler($session_start;7)]}],
+      UserPromptSubmit:[{hooks:[handler($relay;2)]}],
+      PostToolUse:[{hooks:[handler($relay;2)]}],
+      Stop:[{hooks:[handler($relay;2),handler($stop;8)]}]
+    }}')
+  write_config "$home/config.toml" "cli_auth_credentials_store = \"file\"
+developer_instructions = $role_instructions"
+  write_config "$home/hooks.json" "$hooks"
+  link_file "$host_home/auth.json" "$home/auth.json"
+  link_file "$host_home/auth.lock" "$home/auth.lock"
+  if [[ -n $rollout ]]; then
+    mkdir -p "$home/sessions/${relative%/*}"
+    link_file "$rollout" "$home/sessions/$relative"
+  fi
+}
+
+session_start() {
+  [[ $# == 2 ]] || usage
+  local association=$1 relay=$2 event LC_ALL=C
+  IFS= read -r -d '' -n 131073 event || true
+  [[ -n $event && ${#event} -lt 131073 ]] || die "Expected a SessionStart payload of at most 128 KiB"
+  printf '%s' "$event" | bash "$association" session >/dev/null
+  printf '%s' "$event" | "$relay" hook codex
+}
+
+launch() {
+  [[ $# == 6 || $# == 7 ]] || usage
+  local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
+  local codex command caller info started argument
+  local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
+  local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
+  local -a args
+  [[ $home == /* && -f $home/config.toml && -f $home/hooks.json && -L $home/auth.json && -L $home/auth.lock ]] ||
+    die "Set up the dedicated role home before launching"
+  [[ $pane =~ ^w[[:alnum:]]+:p[[:alnum:]]+$ && $name =~ ^[a-z][a-z0-9_-]{0,31}$ &&
+     $cwd == /* && -d $cwd && -n $model ]] || die "Supply an exact pane, agent name, directory and model"
+  case "$effort" in none|minimal|low|medium|high|xhigh) ;; *) die "Unsupported reasoning effort: $effort" ;; esac
+  case "$sandbox" in read-only|workspace-write|danger-full-access) ;; *) die "Unsupported sandbox: $sandbox" ;; esac
+  case "$approval" in on-request|never|untrusted|on-failure) ;; *) die "Unsupported approval policy: $approval" ;; esac
+  case "$thread" in
+    '') ;;
+    *) [[ $thread =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
+         die "Supply the exact thread UUID to resume" ;;
+  esac
+  codex=$(command -v codex)
+  [[ $codex == /* && -x $codex ]] || die "Codex is unavailable"
+
+  info=$(herdr pane process-info --pane "$pane")
+  jq -e --arg pane "$pane" '.result.process_info |
+    .pane_id == $pane and (.foreground_processes | length == 1) and
+    .foreground_processes[0].pid == .shell_pid' <<<"$info" >/dev/null ||
+    die "The target pane must be at its shell prompt"
+  caller=$(herdr agent list)
+  jq -e --arg name "$name" --arg pane "$pane" '
+    all(.result.agents[]; .name != $name and .pane_id != $pane)' <<<"$caller" >/dev/null ||
+    die "The target pane or agent name is already in use"
+
+  args=(/usr/bin/env "CODEX_HOME=$home" "$codex")
+  if [[ -n $thread ]]; then args+=(resume); fi
+  args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
+  if [[ -n $thread ]]; then args+=("$thread"); fi
+  command=
+  for argument in "${args[@]}"; do
+    command+="$(shell_word "$argument") "
+  done
+  herdr pane run "$pane" "$command" >/dev/null
+
+  started=$SECONDS
+  while (( SECONDS - started < 30 )); do
+    if info=$(herdr agent get "$pane" 2>/dev/null) &&
+      jq -e --arg pane "$pane" '.result.agent | .pane_id == $pane and .agent == "codex"' <<<"$info" >/dev/null &&
+      info=$(herdr pane process-info --pane "$pane") &&
+      jq -e --arg pane "$pane" --arg cwd "$cwd" --arg model "$model" --arg thread "$thread" '
+        .result.process_info | .pane_id == $pane and
+        any(.foreground_processes[];
+          .name == "codex" and .cwd == $cwd and
+          (.argv | index("--no-daemon") != null and index($model) != null and
+            ($thread == "" or index($thread) != null)))' <<<"$info" >/dev/null; then
+      herdr agent rename "$pane" "$name"
+      return
+    fi
+    sleep 0.2
+  done
+  die "Launch submitted to $pane but matching Codex detection timed out. Inspect that pane before retrying."
+}
+
+usage() {
+  die 'Usage: codex-role-lane setup HOME PROGRAM LANE ROLE BOARD_BIN RELAY_BIN HERDR_SESSION_SCRIPT HOST_CODEX_HOME [ROLLOUT_FILE]
+       codex-role-lane launch HOME PANE NAME CWD MODEL EFFORT [THREAD_ID]'
+}
+
+case "${1:-}" in
+  setup) shift; setup "$@" ;;
+  launch) shift; launch "$@" ;;
+  session-start) shift; session_start "$@" ;;
+  *) usage ;;
+esac
