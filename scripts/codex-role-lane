@@ -33,11 +33,16 @@ write_config() {
   fi
 }
 
+herdr_socket() {
+  herdr status server --json |
+    jq -er 'select(.running == true and .compatible == true) | .socket | strings | select(startswith("/"))'
+}
+
 setup() {
   [[ $# == 8 || $# == 9 ]] || usage
   local home=$1 program=$2 lane=$3 role=$4 board=$5 relay=$6 association=$7 host_home=$8
   local rollout=${9:-} relative skill hooks stop relay_command role_instructions
-  local script repo
+  local script repo socket
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
   [[ $program =~ ^[A-Za-z0-9_-]+$ && $lane =~ ^[^:/[:space:]]+:[^:/[:space:]]+:[^:/[:space:]]+$ ]] ||
     die "Supply a program and a server:workspace:tab lane"
@@ -52,6 +57,7 @@ setup() {
     '"Read " + $skill + " and follow its role, evidence, and Stop guidance for the assigned work."')
   [[ $board == /* && -x $board && $relay == /* && -x $relay && $association == /* && -r $association ]] ||
     die "Supply absolute paths to the board, relay and Herdr session helper"
+  socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   host_home=$(cd "$host_home" && pwd -P)
   [[ -f $host_home/auth.json && -f $host_home/auth.lock ]] ||
     die "The host home needs an existing Codex file login and auth lock"
@@ -65,6 +71,7 @@ setup() {
   [[ $home != "$host_home" && -O $home ]] || die "The role home must be separate and owned by you"
   chmod 700 "$home"
 
+  write_config "$home/.codex-role-lane.json" "$(jq -n --arg lane "$lane" --arg socket "$socket" '{lane:$lane,socket:$socket}')"
   stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
   relay_command="$(shell_word "$relay") hook codex"
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" \
@@ -99,11 +106,13 @@ session_start() {
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
-  local codex command caller info started argument
+  local codex command caller info started argument binding socket lane snapshot
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local -a args
-  [[ $home == /* && -f $home/config.toml && -f $home/hooks.json && -L $home/auth.json && -L $home/auth.lock ]] ||
+  binding="$home/.codex-role-lane.json"
+  [[ $home == /* && -f $binding && ! -L $binding && -f $home/config.toml &&
+     -f $home/hooks.json && -L $home/auth.json && -L $home/auth.lock ]] ||
     die "Set up the dedicated role home before launching"
   [[ $pane =~ ^w[[:alnum:]]+:p[[:alnum:]]+$ && $name =~ ^[a-z][a-z0-9_-]{0,31}$ &&
      $cwd == /* && -d $cwd && -n $model ]] || die "Supply an exact pane, agent name, directory and model"
@@ -117,7 +126,22 @@ launch() {
   esac
   codex=$(command -v codex)
   [[ $codex == /* && -x $codex ]] || die "Codex is unavailable"
+  cwd=$(cd "$cwd" && pwd -P)
 
+  socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
+  jq -e --arg socket "$socket" '.socket == $socket' "$binding" >/dev/null ||
+    die "This role home belongs to a different Herdr socket"
+  lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
+  local -x HERDR_SOCKET_PATH="$socket"
+  snapshot=$(herdr api snapshot)
+  jq -e --arg pane "$pane" --arg lane "$lane" '
+    ($lane | split(":")) as [$server, $workspace, $tab] |
+    .result.snapshot as $snapshot |
+    any($snapshot.panes[]; .pane_id == $pane and
+      (.workspace_id as $workspace_id | .tab_id as $tab_id |
+        any($snapshot.workspaces[]; .workspace_id == $workspace_id and .label == $workspace) and
+        any($snapshot.tabs[]; .tab_id == $tab_id and .workspace_id == $workspace_id and .label == $tab)))
+  ' <<<"$snapshot" >/dev/null || die "The target pane does not belong to role lane $lane"
   info=$(herdr pane process-info --pane "$pane")
   jq -e --arg pane "$pane" '.result.process_info |
     .pane_id == $pane and (.foreground_processes | length == 1) and
@@ -132,7 +156,7 @@ launch() {
   if [[ -n $thread ]]; then args+=(resume); fi
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
   if [[ -n $thread ]]; then args+=("$thread"); fi
-  command=
+  command="cd $(shell_word "$cwd") && "
   for argument in "${args[@]}"; do
     command+="$(shell_word "$argument") "
   done
