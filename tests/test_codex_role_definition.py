@@ -1,4 +1,4 @@
-"""Generator coverage for FR-019-AC-7."""
+"""Tests for declarative Codex worker lane generation."""
 
 import json
 import os
@@ -9,6 +9,8 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 GENERATOR = REPO / "scripts/codex-role-lane"
@@ -73,6 +75,7 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
             timeout=5,
         )
 
+    @pytest.mark.trace("FR-019-AC-7")
     def test_declared_identity_and_grants_generate_current_role_config(self):
         cases = (
             (
@@ -127,6 +130,7 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
                         ["bash", str(GENERATOR), "session-start", self.herdr_hook, self.relay],
                     )
 
+    @pytest.mark.trace("FR-019-AC-7")
     def test_invalid_definitions_never_create_a_home(self):
         valid = self.define("reviewer", ["board_stop"])
         cases = (
@@ -150,6 +154,7 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
                 self.assertIn("Invalid role definition", setup.stderr)
                 self.assertFalse(self.home.exists())
 
+    @pytest.mark.trace("FR-019-AC-7")
     def test_regeneration_is_idempotent_and_grant_changes_do_not_edit_hooks(self):
         host_hooks = self.host / "hooks.json"
         host_hooks.write_text('{"hooks":{} }\n')
