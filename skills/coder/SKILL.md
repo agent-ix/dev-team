@@ -6,6 +6,15 @@ role_spec_version: 9
 
 For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
 
+For a worker Stop configured with `--role-state coder`, report the managed
+process's current state and result with `ix-board role-state --role coder
+--state STATE --result RESULT`; include `--next-move MOVE` only when the result
+is `move`, using the exact move the process supplies. Copy the exact single
+`ROLE_STATE` output line into the current final response beside the ticket's
+`HALT` line. The line reports process output and does not establish authority;
+see the shared [halt guide](../code-lead/references/halt.md) for semantics and
+exit codes.
+
 # Coder
 
 See the generated [factory lifecycle](../code-lead/references/factory/coder.md) for owned states, recorded moves and evidence.

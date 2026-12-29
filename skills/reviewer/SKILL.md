@@ -6,6 +6,15 @@ role_spec_version: 7
 
 For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
 
+For a worker Stop configured with `--role-state reviewer`, report the managed
+process's current state and result with `ix-board role-state --role reviewer
+--state STATE --result RESULT`; include `--next-move MOVE` only when the result
+is `move`, using the exact move the process supplies. Copy the exact single
+`ROLE_STATE` output line into the current final response beside the ticket's
+`HALT` line. The line reports process output and does not establish authority;
+see the shared [halt guide](../code-lead/references/halt.md) for semantics and
+exit codes.
+
 # Reviewer
 
 See the generated [factory lifecycle](../code-lead/references/factory/reviewer.md) for owned states, recorded moves and evidence.
