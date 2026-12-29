@@ -161,6 +161,12 @@ The reviewer is complete only for the assigned head and requested method after
 its typed review record is read back. A later head is a separate review state
 or a supersession; it does not inherit the old review's evidence.
 
+Each configured Herdr Codex worker lane SHALL generate its Codex home from one
+role definition declaring the worker role, program, full lane and hook grants.
+The home SHALL supply current FR-019 guidance for that role and configure the
+native worker Stop guard for the exact declared identity. The generator SHALL
+reject unknown or inconsistent definitions and install only the granted hooks.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
@@ -171,6 +177,7 @@ or a supersession; it does not inherit the old review's evidence.
 | FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities. One observation retains every supported type; routing uses the stated precedence without erasing classifications; required reconciliation for every type runs even when a stronger qualified control also applies. Enforcement is evaluated independently per qualified type and applies the strongest qualified control. | Typed overlapping-divergence fixtures and live source qualification |
 | FR-019-AC-5 | A reviewer record for a stale or differently assigned head cannot satisfy the current review case. | Exact-head integration test on the protected review provider |
 | FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and either one permitted next move or an explicit terminal/nonterminal result on start, after a recorded move and after Stop refusal. They report completion only from a terminal result with settled obligations, verified evidence, a fresh revision and no live resume. A missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance, refusal and terminal-result checks on both harnesses |
+| FR-019-AC-7 | A declared Herdr Codex worker role generates current role guidance and a native Stop guard bound to the exact role, lane and program. Unlisted hooks are absent and an invalid definition produces no home. | Generator checks and a focused stock Codex Stop refusal and acceptance check |
 
 ## Implementation boundary
 
