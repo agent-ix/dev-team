@@ -71,6 +71,8 @@ scripts/codex-role-lane launch "$role_home" "$pane_id" "$agent_name" \
 
 The command returns after detecting and naming the intended Codex process. Review and approve the generated commands if the dedicated home prompts for hook trust. Launch defaults to the `workspace-write` sandbox and `on-request` approvals. Set `CODEX_ROLE_SANDBOX_MODE` and `CODEX_ROLE_APPROVAL_POLICY` to the lane's approved settings when they differ.
 
+Set `CODEX_ROLE_BOARD_CACHE_PATH` to an existing absolute board cache file when the Stop guard uses a nondefault cache.
+
 ## Department monitoring
 
 For a retrospective, run the help command in the same terminal.

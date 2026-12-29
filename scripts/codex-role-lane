@@ -109,6 +109,7 @@ launch() {
   local codex command caller info started argument binding socket lane snapshot
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
+  local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
   local -a args
   binding="$home/.codex-role-lane.json"
   [[ $home == /* && -f $binding && ! -L $binding && -f $home/config.toml &&
@@ -119,6 +120,8 @@ launch() {
   case "$effort" in none|minimal|low|medium|high|xhigh) ;; *) die "Unsupported reasoning effort: $effort" ;; esac
   case "$sandbox" in read-only|workspace-write|danger-full-access) ;; *) die "Unsupported sandbox: $sandbox" ;; esac
   case "$approval" in on-request|never|untrusted|on-failure) ;; *) die "Unsupported approval policy: $approval" ;; esac
+  [[ -z $board_cache || ( $board_cache == /* && -f $board_cache && -r $board_cache ) ]] ||
+    die "Use an absolute path to an existing readable board cache file"
   case "$thread" in
     '') ;;
     *) [[ $thread =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] ||
@@ -152,7 +155,9 @@ launch() {
     all(.result.agents[]; .name != $name and .pane_id != $pane)' <<<"$caller" >/dev/null ||
     die "The target pane or agent name is already in use"
 
-  args=(/usr/bin/env "CODEX_HOME=$home" "$codex")
+  args=(/usr/bin/env "CODEX_HOME=$home")
+  if [[ -n $board_cache ]]; then args+=("IX_BOARD_CACHE_PATH=$board_cache"); fi
+  args+=("$codex")
   if [[ -n $thread ]]; then args+=(resume); fi
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
   if [[ -n $thread ]]; then args+=("$thread"); fi
