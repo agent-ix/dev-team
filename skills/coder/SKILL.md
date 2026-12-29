@@ -8,7 +8,7 @@ For a session launched with `--require-halt`, follow the [halt declaration](../c
 
 For a worker Stop configured with `--role-state coder`, report the managed
 process's current state and result with `ix-board role-state --role coder
---state STATE --result RESULT`; include `--next-move MOVE` only when the result
+--state STATE --result RESULT`. Include `--next-move MOVE` only when the result
 is `move`, using the exact move the process supplies. Copy the exact single
 `ROLE_STATE` output line into the current final response beside the ticket's
 `HALT` line. The managed process records moves and verifies their effects.
