@@ -2,14 +2,19 @@
 """Exercise FR-019-AC-7 using installed Codex, Herdr, ix-board and a private relay."""
 
 import argparse
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
 import time
+
+from native_codex_responses import MODEL, TOKEN, model_server
 
 
 ROLE = "code_lead"
@@ -142,6 +147,7 @@ def verify_rollout(rollout, session, home, pending, blocked, halt):
         assert trace[index][0] == kind
         role_line, halt_line = trace[index][1].splitlines()
         assert role_line == blocked
+        assert halt_line.startswith("HALT ")
         assert json.loads(halt_line.removeprefix("HALT ")) == json.loads(halt.removeprefix("HALT "))
     return {"session_id": session, "turn_id": trace[0][2], "refusals": [trace[1][1], trace[3][1]]}
 
@@ -161,7 +167,7 @@ def verify_journal(data, session, ticket, pause):
     return decisions[-1]["action"]
 
 
-def execute(args, scratch, env, processes):
+def execute(args, scratch, env, processes, clients):
     socket = scratch / "relay.sock"
     config = scratch / "relay.toml"
     config.write_text("")
@@ -188,6 +194,11 @@ def execute(args, scratch, env, processes):
     ):
         call(env, args.board, *operation)
     call(env, "agent-msg", "work", "pause", "--lane", LANE, "--until", "10m", "--reason", "Native Stop regression")
+    pause = read_json(
+        env, "redis-cli", "-s", socket, "--raw", "HGET", f"{env['IX_RELAY_PREFIX']}lane:pause", LANE,
+    )
+    assert pause["by"] != LANE and pause["until_ms"] > time.time() * 1000
+    prompt, pending, blocked, halt = prompt_for(args.ticket, pause["at_ms"])
 
     name = scratch.name
     herdr = ("herdr", "--session", name)
@@ -206,21 +217,45 @@ def execute(args, scratch, env, processes):
     home = scratch / "codex"
     definition = scratch / "role.json"
     definition.write_text(json.dumps(dict(role=ROLE, lane=LANE, program=PROGRAM, hooks=["board_stop", "herdr_session"])))
-    call(env, LAUNCHER, "setup", home, definition, args.board, "-", args.herdr_hook, args.host_codex_home)
+    source_home = args.host_codex_home
+    if args.scripted_model:
+        source_home = scratch / "synthetic-login"
+        source_home.mkdir()
+        (source_home / "auth.json").write_text("{}")
+        (source_home / "auth.lock").touch()
+    call(env, LAUNCHER, "setup", home, definition, args.board, "-", args.herdr_hook, source_home)
     generated_hooks(home, args.board, args.herdr_hook)
+    if args.scripted_model:
+        stages = [
+            ("", "Native Stop check has started."),
+            (MISSING, pending),
+            (PENDING, blocked + "\n" + halt),
+        ]
+        endpoint, received = clients.enter_context(model_server(home / "hooks.json", stages))
+        with (home / "config.toml").open("a") as config_file:
+            config_file.write(f'''
+model_provider = "native_stop_input"
+[model_providers.native_stop_input]
+name = "Native Stop scripted input"
+base_url = "{endpoint}"
+wire_api = "responses"
+env_key = "NATIVE_CODEX_STOP_TOKEN"
+requires_openai_auth = false
+supports_websockets = false
+request_max_retries = 0
+stream_max_retries = 0
+''')
+        model = MODEL
+    else:
+        model = args.model
 
     def shell_ready():
         info = read_json(env, "herdr", "pane", "process-info", "--pane", pane)["result"]["process_info"]
         return [process["pid"] for process in info["foreground_processes"]] == [info["shell_pid"]]
 
     wait_for("the disposable pane's shell prompt", 15, shell_ready)
-    call(env, LAUNCHER, "launch", home, pane, AGENT, checkout, args.model, args.effort, timeout=45)
+    call(env, LAUNCHER, "launch", home, pane, AGENT, checkout, model, args.effort, timeout=45)
     trust_generated_hooks(env, pane, home)
-    pause = read_json(
-        env, "redis-cli", "-s", socket, "--raw", "HGET", f"{env['IX_RELAY_PREFIX']}lane:pause", LANE,
-    )
-    assert pause["by"] != LANE and pause["until_ms"] > time.time() * 1000
-    prompt, pending, blocked, halt = prompt_for(args.ticket, pause["at_ms"])
     call(env, "herdr", "agent", "prompt", AGENT, prompt)
 
     def native_session():
@@ -240,11 +275,48 @@ def execute(args, scratch, env, processes):
     try:
         result = verify_rollout(rollout, session, home, pending, blocked, halt)
         result["blocked_decision"] = verify_journal(events, session, args.ticket, pause["at_ms"])
+        if args.scripted_model:
+            assert received == ["", MISSING, PENDING]
+        result["model_input"] = "loopback scripted responses" if args.scripted_model else model
     except AssertionError as error:
         actions = [row["event"].get("action") for row in events if "action" in row["event"]]
         calls = sum(row["payload"].get("type") == "function_call" for row in records(rollout))
         raise AssertionError(f"{error} (real Board actions: {actions}, native tool calls: {calls})") from error
     return result
+
+
+def stop_process(process):
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
+
+
+def cleanup(scratch, env, processes):
+    failures = []
+
+    def attempt(action, *args, **kwargs):
+        try:
+            action(*args, **kwargs)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            failures.append(str(error))
+
+    if "HERDR_SOCKET_PATH" in env:
+        attempt(call, env, "herdr", "server", "stop", timeout=5)
+    for process in reversed(processes):
+        attempt(stop_process, process)
+    if len(processes) == 2 and processes[-1].poll() is not None:
+        isolated_env = {key: value for key, value in env.items() if key != "HERDR_SOCKET_PATH"}
+        attempt(call, isolated_env, "herdr", "session", "delete", scratch.name, timeout=5)
+    if all(process.poll() is not None for process in processes):
+        attempt(shutil.rmtree, scratch)
+    else:
+        failures.append(f"Retained the temporary directory {scratch} for a process that did not exit")
+    return failures
 
 
 def main():
@@ -254,13 +326,18 @@ def main():
     parser.add_argument("--board", type=Path, required=True, help="Installed ix-board with worker role-state Stop")
     parser.add_argument("--board-cache", type=Path, required=True, help="Existing private tracker cache")
     parser.add_argument("--ticket", required=True, help="Authorized readable tracker ticket, used without edits")
-    parser.add_argument("--model", required=True, help="Real Codex model available to the linked host login")
+    model = parser.add_mutually_exclusive_group(required=True)
+    model.add_argument("--model", help="Real Codex model available to the linked host login")
+    model.add_argument("--scripted-model", action="store_true", help="Use isolated loopback Responses input")
     parser.add_argument("--effort", default="low")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--host-codex-home", type=Path, default=Path.home() / ".codex")
     parser.add_argument("--herdr-hook", type=Path, default=Path.home() / ".codex" / "herdr-agent-state.sh")
     args = parser.parse_args()
-    for name in ("board", "board_cache", "herdr_hook", "host_codex_home"):
+    paths = ("board", "board_cache", "herdr_hook")
+    if not args.scripted_model:
+        paths += ("host_codex_home",)
+    for name in paths:
         setattr(args, name, getattr(args, name).resolve(strict=True))
     if not re.fullmatch(r"[A-Z][A-Z0-9]+-[1-9][0-9]*", args.ticket):
         parser.error("expected an exact ticket identifier")
@@ -270,21 +347,22 @@ def main():
     env = {key: value for key, value in os.environ.items() if not key.startswith("HERDR_")}
     for key in ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_HOME"):
         env.pop(key, None)
+    if args.scripted_model:
+        env = {key: value for key, value in env.items() if not key.startswith(("OPENAI_", "CHATGPT_", "CODEX_"))}
+        env.update(NATIVE_CODEX_STOP_TOKEN=TOKEN, NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
     processes = []
-    with tempfile.TemporaryDirectory(prefix="role-stop-") as directory:
-        scratch = Path(directory)
-        try:
-            print(json.dumps(execute(args, scratch, env, processes), indent=2))
-        finally:
-            if "HERDR_SOCKET_PATH" in env:
-                call(env, "herdr", "server", "stop", check=False)
-            for process in reversed(processes):
-                if process.poll() is None:
-                    process.terminate()
-                process.wait(timeout=10)
-            if len(processes) == 2:
-                env.pop("HERDR_SOCKET_PATH", None)
-                call(env, "herdr", "session", "delete", scratch.name, check=False)
+    scratch = Path(tempfile.mkdtemp(prefix="role-stop-"))
+    try:
+        with ExitStack() as clients:
+            result = execute(args, scratch, env, processes, clients)
+    finally:
+        failure = sys.exception()
+        if failures := cleanup(scratch, env, processes):
+            details = "Disposable environment cleanup failed. " + ". ".join(failures)
+            if failure is None:
+                raise RuntimeError(details)
+            failure.add_note(details)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

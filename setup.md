@@ -90,12 +90,11 @@ Set `CODEX_ROLE_BOARD_CACHE_PATH` to an existing absolute board cache file when 
 
 From a Herdr pane, run this opt-in integration check with stock Codex, the installed
 Herdr Codex integration, ix-board with role-state Stop, agent-msg, Redis and a
-current private tracker cache. Use an authorized model on the host Codex login
-and an existing ticket you can read.
+current private tracker cache. Use an existing ticket you can read.
 
 ```sh
 python3 tests/native_codex_role_stop.py --board "$ix_board_bin" \
-  --board-cache "$board_cache" --ticket "$ticket" --model "$model"
+  --board-cache "$board_cache" --ticket "$ticket" --scripted-model
 ```
 
 The check launches the generated code-lead home on a disposable Herdr session.
@@ -103,6 +102,11 @@ It scopes the ticket and records an operator pause on a temporary local Redis
 socket. It leaves the tracker ticket and the shared relay untouched. A pass
 requires two native Stop continuations in one Codex turn, then a completed
 Codex turn backed by the accepted blocked disposition in the ix-board journal.
+Scripted input sends exact assistant responses over loopback with synthetic
+credentials. It reads each native refusal before providing the next response.
+Use `--model "$model"` in place of `--scripted-model` to probe a real model
+through the linked host login. That run depends on the model following the
+exact response sequence.
 
 ## Department monitoring
 
