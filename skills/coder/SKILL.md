@@ -83,6 +83,10 @@ Run Cargo through ix-build as the [`dev-tools:ix-build`](https://github.com/agen
 current host policy selects for the work. Do not use a project or per-ticket
 shell wrapper to admit a build.
 
+Never hold a turn open on a build. Continue independent authorized work and
+use the [verified build wait](../code-lead/references/halt.md#waiting-for-a-build)
+when the build is the remaining dependency.
+
 - Behaviour only, backed by tests for the ticket's acceptance criteria. No exhaustive suites beyond them.
 - Requirement tags and dependency version moves follow the [`change-evidence`](../change-evidence/SKILL.md) skill, including the lists the PR must carry.
 - Spec first, in the same branch: if no requirement owns the behavior, the first

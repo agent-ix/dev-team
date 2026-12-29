@@ -190,6 +190,10 @@ A recovery wake requests a fresh decision (LEAD-R31). In declaration mode,
 submit the ticket-scoped [halt declaration](references/halt.md). Other sessions
 use their installed Stop policy.
 
+Never hold a turn open on a build. Continue independent authorized work and
+use the [verified build wait](references/halt.md#waiting-for-a-build) when
+the build is the remaining dependency.
+
 Investigate a gap or disputed recommendation with
 `ix-board lead check --program <program> --lane <lane>`. Check `next`,
 `role`, `action`, `subject`, `worker_reconciliation` and `gaps` against current
