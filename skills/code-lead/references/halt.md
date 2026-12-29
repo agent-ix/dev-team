@@ -57,11 +57,12 @@ exact lane. Use `coder` or `reviewer` in place of `code_lead` for those role
 sessions. For either OpenShell harness, pass `--assignment-file` with the
 protected assignment path. Add `--assignment-harness claude` for Claude.
 Codex is the default.
-The role-state line reports process output; it does not record a move, prove an
-effect, grant host authority, or declare an OpenShell sandbox terminal. On a
-recovery wake or Stop refusal, reread the authoritative case before choosing
-or reporting its current move. If the assigned case source is unavailable,
-report it as a blocker and leave guarded moves pending.
+The role-state line reports process output. The authoritative process records
+moves and verifies effects. The host Stop guard checks current authority, and
+the scoped OpenShell hook reports an accepted declaration as waiting on the
+coordinator. On a recovery wake or Stop refusal, reread the authoritative case
+before choosing or reporting its current move. If the assigned case source is
+unavailable, report it as a blocker and leave guarded moves pending.
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
