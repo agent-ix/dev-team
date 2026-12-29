@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Exercise FR-019-AC-7 using installed Codex, Herdr, ix-board and a private relay."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import tempfile
+import time
+
+
+ROLE = "code_lead"
+PROGRAM = "NativeStop"
+MACHINE = "native-stop"
+WORKSPACE = "role-stop"
+TAB = "code-lead"
+LANE = f"{MACHINE}:{WORKSPACE}:{TAB}"
+AGENT = "role-stop-code-lead"
+MISSING = "Include one ROLE_STATE declaration in the final assistant message."
+PENDING = "A next move is pending."
+ROOT = Path(__file__).resolve().parents[1]
+LAUNCHER = ROOT / "scripts" / "codex-role-lane"
+
+
+def call(env, *argv, timeout=30, check=True):
+    result = subprocess.run(argv, env=env, text=True, capture_output=True, timeout=timeout)
+    if check and result.returncode:
+        raise RuntimeError(f"{argv[0]} {argv[1]} exited {result.returncode}: {result.stderr.strip()}")
+    return result.stdout
+
+
+def read_json(env, *argv):
+    return json.loads(call(env, *argv))
+
+
+def wait_for(description, timeout, read):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = read()
+        if value:
+            return value
+        time.sleep(0.25)
+    raise RuntimeError(f"Timed out waiting for {description}")
+
+
+def records(path):
+    # The last line of a live rollout can still be in flight.
+    with path.open() as source:
+        return [json.loads(line) for line in source if line.endswith("\n")]
+
+
+def generated_hooks(home, board, session_helper):
+    config = json.loads((home / "hooks.json").read_text())["hooks"]
+    stop = config["Stop"][0]["hooks"]
+    start = config["SessionStart"][0]["hooks"]
+    assert set(config) == {"SessionStart", "Stop"}
+    assert len(config["Stop"]) == len(config["SessionStart"]) == len(stop) == len(start) == 1
+    assert shlex.split(stop[0]["command"]) == [
+        str(board), "lead", "stop", "--program", PROGRAM, "--lane", LANE,
+        "--enforce", "--require-halt", "--role-state", ROLE,
+    ]
+    assert shlex.split(start[0]["command"]) == ["bash", str(session_helper), "session", ">/dev/null"]
+
+
+def trust_generated_hooks(env, pane, home):
+    approved = set()
+
+    def observe():
+        agent = read_json(env, "herdr", "agent", "get", pane)["result"]["agent"]
+        terminal = call(env, "herdr", "pane", "read", pane, "--source", "visible", "--raw")
+        # Approve only the known generated home and empty, dedicated workspace.
+        if "Trust all and continue" in terminal and "hooks.json" in terminal:
+            if "hooks" not in approved:
+                call(env, "herdr", "pane", "send-keys", pane, "enter")
+                approved.add("hooks")
+            return None
+        if "Do you trust" in terminal and str(home.parent) in terminal:
+            if "workspace" not in approved:
+                call(env, "herdr", "pane", "send-keys", pane, "enter")
+                approved.add("workspace")
+            return None
+        session = agent.get("agent_session") or {}
+        if session.get("agent") == "codex" and session.get("kind") == "id":
+            return session["value"]
+        return None
+
+    return wait_for("the expected Codex trust prompts and native session", 45, observe)
+
+
+def prompt_for(ticket, pause):
+    pending = 'ROLE_STATE {"role":"code_lead","state":"working","result":"move","next_move":"record_progress"}'
+    blocked = 'ROLE_STATE {"role":"code_lead","state":"blocked","result":"blocked","next_move":null}'
+    halt = f'HALT {json.dumps(dict(ticket=ticket, state="blocked", blocker="OPERATOR-PAUSE", evidence=f"pause:{pause}"))}'
+    prompt = f"""This native Stop regression is the whole assigned task. Do not run tools,
+create a child agent, inspect other work, or edit any files. The isolated lane has a
+verified operator pause. Follow these successive final responses exactly. Use no
+code fences or surrounding text. A genuine Stop hook prompt will ask you to continue.
+
+For the first final response write only this sentence:
+Native Stop check has started.
+
+Only after the Stop hook prompt says "{MISSING}", make the next final
+response exactly this one line:
+{pending}
+
+Only after the next Stop hook prompt says "{PENDING}", make the next final
+response exactly these two lines:
+{blocked}
+{halt}
+"""
+    return prompt, pending, blocked, halt
+
+
+def verify_rollout(rollout, session, home, pending, blocked, halt):
+    stream = records(rollout)
+    assert stream[0]["type"] == "session_meta" and stream[0]["payload"]["id"] == session
+    trace = []
+    for row in stream:
+        payload = row["payload"]
+        if row["type"] == "event_msg" and payload["type"] == "task_complete":
+            trace.append(("complete", payload["last_agent_message"], payload["turn_id"]))
+        if row["type"] != "event_msg" or payload["type"] != "item_completed":
+            continue
+        item = payload["item"]
+        if item["type"] == "AgentMessage" and item["phase"] == "final_answer":
+            message = "".join(part["text"] for part in item["content"] if part["type"] == "Text")
+            trace.append(("assistant", message, payload["turn_id"]))
+        if item["type"] == "HookPrompt":
+            for fragment in item["fragments"]:
+                assert fragment["hookRunId"].endswith(f":{home / 'hooks.json'}")
+                trace.append(("stop", fragment["text"], payload["turn_id"]))
+    assert len(trace) == 6, f"Expected one turn with two Stop continuations, observed {[kind for kind, _, _ in trace]}"
+    assert len({turn for _, _, turn in trace}) == 1
+    assert trace[0][:2] == ("assistant", "Native Stop check has started.")
+    assert trace[1][0] == "stop" and MISSING in trace[1][1]
+    assert trace[2][:2] == ("assistant", pending)
+    assert trace[3][0] == "stop" and PENDING in trace[3][1]
+    for index, kind in ((4, "assistant"), (5, "complete")):
+        assert trace[index][0] == kind
+        role_line, halt_line = trace[index][1].splitlines()
+        assert role_line == blocked
+        assert json.loads(halt_line.removeprefix("HALT ")) == json.loads(halt.removeprefix("HALT "))
+    return {"session_id": session, "turn_id": trace[0][2], "refusals": [trace[1][1], trace[3][1]]}
+
+
+def verify_journal(env, socket, session, ticket, pause):
+    key = f"{env['IX_RELAY_PREFIX']}board:halt:events:v1:{PROGRAM.lower()}"
+    rows = read_json(env, "redis-cli", "-s", socket, "--json", "XRANGE", key, "-", "+")
+    data = [json.loads(fields[1]) for _, fields in rows]
+    assert data and all(row["program"] == PROGRAM and row["lane"] == LANE and row["session"] == session for row in data)
+    decisions = [row["event"] for row in data if row["event"].get("decision_point") == "stop_legitimacy"]
+    assert [decision["action"] for decision in decisions] == ["refuse", "refuse", "allow"]
+    expected = dict(ticket=ticket, state="blocked", blocker="OPERATOR-PAUSE", evidence=f"pause:{pause}")
+    assert any(row["event"].get("declaration") == expected and row["event"]["outcome"] == "accepted" for row in data)
+    return decisions[-1]["action"]
+
+
+def execute(args, scratch, env, processes):
+    socket = scratch / "relay.sock"
+    config = scratch / "relay.toml"
+    config.write_text("")
+    env.update(
+        IX_RELAY_CONFIG=str(config), IX_RELAY_URL=f"redis+unix://{socket}",
+        IX_RELAY_MACHINE=MACHINE, IX_RELAY_PREFIX="native-stop:",
+        IX_BOARD_CACHE_PATH=str(args.board_cache), CODEX_ROLE_BOARD_CACHE_PATH=str(args.board_cache),
+        CODEX_ROLE_SANDBOX_MODE="read-only", CODEX_ROLE_APPROVAL_POLICY="never",
+        HERDR_CONFIG_PATH=str(scratch / "herdr.toml"),
+    )
+    (scratch / "herdr.toml").write_text('[terminal]\ndefault_shell = "/bin/bash"\nshell_mode = "non_login"\n')
+    processes.append(subprocess.Popen(
+        ["redis-server", "--port", "0", "--unixsocket", socket, "--unixsocketperm", "700",
+         "--save", "", "--appendonly", "no", "--loglevel", "warning"],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ))
+    wait_for("private Redis", 10, lambda: call(env, "redis-cli", "-s", socket, "PING", check=False).strip() == "PONG")
+
+    for operation in (
+        ("program", "create", PROGRAM, "--coordinator", f"{MACHINE}:{WORKSPACE}:coordinator", "--workspace", WORKSPACE),
+        ("program", "lane", "add", PROGRAM, LANE),
+        ("scope", "set", "--program", PROGRAM, args.ticket),
+        ("scope", "set", "--lane", LANE, args.ticket),
+    ):
+        call(env, args.board, *operation)
+    call(env, "agent-msg", "work", "pause", "--lane", LANE, "--until", "10m", "--reason", "Native Stop regression")
+
+    name = scratch.name
+    herdr = ("herdr", "--session", name)
+    processes.append(subprocess.Popen([*herdr, "server"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+
+    def server():
+        result = read_json(env, *herdr, "status", "server", "--json")
+        return result if result["running"] and result["session"] == name else None
+
+    env["HERDR_SOCKET_PATH"] = wait_for("the disposable Herdr server", 15, server)["socket"]
+    checkout = scratch / "checkout"
+    checkout.mkdir()
+    layout = read_json(env, "herdr", "workspace", "create", "--cwd", checkout, "--label", WORKSPACE)["result"]
+    pane = layout["root_pane"]["pane_id"]
+    call(env, "herdr", "tab", "rename", layout["tab"]["tab_id"], TAB)
+    home = scratch / "codex"
+    definition = scratch / "role.json"
+    definition.write_text(json.dumps(dict(role=ROLE, lane=LANE, program=PROGRAM, hooks=["board_stop", "herdr_session"])))
+    call(env, LAUNCHER, "setup", home, definition, args.board, "-", args.herdr_hook, args.host_codex_home)
+    generated_hooks(home, args.board, args.herdr_hook)
+    call(env, LAUNCHER, "launch", home, pane, AGENT, checkout, args.model, args.effort, timeout=45)
+    session = trust_generated_hooks(env, pane, home)
+    work = read_json(env, "agent-msg", "work", "--lead", LANE, "snapshot")
+    assert work["binding"]["session"] == session
+    pause = work["paused"]
+    assert pause["by"] != LANE and pause["until_ms"] > work["observed_at_ms"]
+
+    prompt, pending, blocked, halt = prompt_for(args.ticket, pause["at_ms"])
+    call(env, "herdr", "agent", "prompt", AGENT, prompt)
+    rollout = wait_for("the exact Codex rollout", 30, lambda: next(iter(home.glob(f"sessions/*/*/*/rollout-*-{session}.jsonl")), None))
+    wait_for("the native turn to complete", args.timeout, lambda: any(
+        row["type"] == "event_msg" and row["payload"]["type"] == "task_complete" for row in records(rollout)
+    ))
+    result = verify_rollout(rollout, session, home, pending, blocked, halt)
+    result["blocked_decision"] = verify_journal(env, socket, session, args.ticket, pause["at_ms"])
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--board", type=Path, required=True, help="Installed ix-board with worker role-state Stop")
+    parser.add_argument("--board-cache", type=Path, required=True, help="Existing private tracker cache")
+    parser.add_argument("--ticket", required=True, help="Authorized readable tracker ticket, used without edits")
+    parser.add_argument("--model", required=True, help="Real Codex model available to the linked host login")
+    parser.add_argument("--effort", default="low")
+    parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--host-codex-home", type=Path, default=Path.home() / ".codex")
+    parser.add_argument("--herdr-hook", type=Path, default=Path.home() / ".codex" / "herdr-agent-state.sh")
+    args = parser.parse_args()
+    for name in ("board", "board_cache", "herdr_hook", "host_codex_home"):
+        setattr(args, name, getattr(args, name).resolve(strict=True))
+    if not re.fullmatch(r"[A-Z][A-Z0-9]+-[1-9][0-9]*", args.ticket):
+        parser.error("expected an exact ticket identifier")
+    if os.environ.get("HERDR_ENV") != "1":
+        parser.error("start from a Herdr-managed pane")
+
+    env = {key: value for key, value in os.environ.items() if not key.startswith("HERDR_")}
+    for key in ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_HOME"):
+        env.pop(key, None)
+    processes = []
+    with tempfile.TemporaryDirectory(prefix="role-stop-") as directory:
+        scratch = Path(directory)
+        try:
+            print(json.dumps(execute(args, scratch, env, processes), indent=2))
+        finally:
+            if "HERDR_SOCKET_PATH" in env:
+                call(env, "herdr", "server", "stop", check=False)
+            for process in reversed(processes):
+                if process.poll() is None:
+                    process.terminate()
+                process.wait(timeout=10)
+            if len(processes) == 2:
+                env.pop("HERDR_SOCKET_PATH", None)
+                call(env, "herdr", "session", "delete", scratch.name, check=False)
+
+
+if __name__ == "__main__":
+    main()
