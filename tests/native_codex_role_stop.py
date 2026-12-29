@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 
 from native_codex_responses import MODEL, TOKEN, model_server
 
@@ -71,25 +72,27 @@ def generated_hooks(home, board, session_helper):
 
 
 def trust_generated_hooks(env, pane, home):
-    approved = set()
-
     def observe():
         agent = read_json(env, "herdr", "agent", "get", pane)["result"]["agent"]
         terminal = call(env, "herdr", "pane", "read", pane, "--source", "visible", "--raw")
+        terminal = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", terminal)
         # Approve only the known generated home and empty, dedicated workspace.
         if "Hooks need review" in terminal and "Trust all and continue" in terminal:
             assert "2 hooks are new or changed." in terminal and "1. Review hooks" in terminal
             assert agent["agent"] == "codex" and agent["pane_id"] == pane
-            if "hooks" not in approved:
-                call(env, "herdr", "pane", "send-keys", pane, "down", "enter")
-                approved.add("hooks")
+            if "› 1. Review hooks" in terminal:
+                call(env, "herdr", "pane", "send-keys", pane, "down")
+            elif "› 2. Trust all and continue" in terminal:
+                call(env, "herdr", "pane", "send-keys", pane, "enter")
+            else:
+                raise RuntimeError("Unexpected highlighted option in native Codex hook trust")
             return None
         if "Do you trust" in terminal and str(home.parent) in terminal:
-            if "workspace" not in approved:
-                call(env, "herdr", "pane", "send-keys", pane, "enter")
-                approved.add("workspace")
+            call(env, "herdr", "pane", "send-keys", pane, "enter")
             return None
-        return "hooks" in approved and agent.get("agent_status") in ("idle", "done")
+        trust = tomllib.loads((home / "config.toml").read_text()).get("hooks", {}).get("state", {})
+        expected = {f"{home / 'hooks.json'}:{event}:0:0" for event in ("session_start", "stop")}
+        return set(trust) == expected and agent.get("agent_status") in ("idle", "done")
 
     wait_for("the expected Codex trust prompts and idle pane", 45, observe)
 
