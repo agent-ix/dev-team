@@ -53,14 +53,27 @@ Start a fresh Codex session there and ask it to list its agents. Each agent load
 
 ### Configure a Herdr Codex worker lane
 
-From the dev-team checkout, set up a private Codex home for one lane on its local Herdr server. The home links the host's existing file login and lock. Its hooks bind the exact worker role and lane, associate the Herdr session before relay registration, and call the worker Stop guard directly. Keep the checkout and helper binaries available while the lane uses this home.
+From the dev-team checkout, declare one worker role for a lane on its local Herdr server. Save the definition as a JSON file.
+
+```json
+{
+  "role": "code_lead",
+  "lane": "titan:dev:aidlc-session",
+  "program": "AIDLC",
+  "hooks": ["board_stop", "herdr_session", "relay"]
+}
+```
+
+Use `code_lead`, `coder`, or `reviewer`. The `board_stop` grant is required and binds the guard to the declared program, lane, and role. The `herdr_session` grant associates the native session with its pane. The `relay` grant requires `herdr_session` and registers the relay after native association. Each grant may appear once.
+
+Generate the private Codex home with the declared hooks and current FR-019 role guidance. The home links the host's existing file login and lock. Keep the dev-team checkout and helper binaries available while the lane uses this home.
 
 ```sh
-scripts/codex-role-lane setup "$role_home" "$program" "$lane" code_lead \
+scripts/codex-role-lane setup "$role_home" "$role_definition" \
   "$ix_board_bin" "$agent_msg_bin" "$herdr_session_script" "$HOME/.codex"
 ```
 
-Use `coder` or `reviewer` for those roles. Supply absolute paths for the home and helper files. To resume a host thread, append the exact `$HOME/.codex/sessions/YYYY/MM/DD/rollout-….jsonl` path to setup. Only that rollout is linked.
+Supply absolute paths for the home and granted helper files. Use `-` for each ungranted helper. To resume a host thread, append the exact `$HOME/.codex/sessions/YYYY/MM/DD/rollout-….jsonl` path to setup. Only that rollout is linked. Generate a new home when moving a lane to a different definition.
 
 With the target pane at its shell prompt, launch into its exact Herdr pane ID and give the agent a name. The launcher checks the configured Herdr socket and the lane's workspace and tab labels before starting in the requested checkout. Append the thread UUID to resume the linked thread.
 

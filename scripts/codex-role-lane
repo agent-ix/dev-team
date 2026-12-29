@@ -38,25 +38,61 @@ herdr_socket() {
     jq -er 'select(.running == true and .compatible == true) | .socket | strings | select(startswith("/"))'
 }
 
+role_definition() {
+  jq -ces '
+    select(length == 1) | .[0] |
+    select(type == "object" and keys == ["hooks","lane","program","role"]) |
+    select(.role == "code_lead" or .role == "coder" or .role == "reviewer") |
+    select(.lane | test("\\A[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+\\z")) |
+    select(.program | test("\\A[A-Za-z0-9_-]+\\z")) |
+    select(.hooks | type == "array" and
+      length == (unique | length) and
+      all(.[]; . == "board_stop" or . == "herdr_session" or . == "relay") and
+      index("board_stop") != null and
+      (index("relay") == null or index("herdr_session") != null)) |
+    .hooks |= sort
+  ' -- "$1"
+}
+
 setup() {
-  [[ $# == 8 || $# == 9 ]] || usage
-  local home=$1 program=$2 lane=$3 role=$4 board=$5 relay=$6 association=$7 host_home=$8
-  local rollout=${9:-} relative skill hooks stop relay_command role_instructions
-  local script repo socket
+  [[ $# == 6 || $# == 7 ]] || usage
+  local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
+  local rollout=${7:-} relative skill hooks stop role_instructions
+  local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
-  [[ $program =~ ^[A-Za-z0-9_-]+$ && $lane =~ ^[^:/[:space:]]+:[^:/[:space:]]+:[^:/[:space:]]+$ ]] ||
-    die "Supply a program and a server:workspace:tab lane"
+  [[ -f $definition_file && -r $definition_file ]] || die "Supply a readable role definition file"
+  definition=$(role_definition "$definition_file") || die "Invalid role definition in $definition_file"
+  lane=$(jq -r '.lane' <<<"$definition")
+  program=$(jq -r '.program' <<<"$definition")
+  role=$(jq -r '.role' <<<"$definition")
   case "$role" in
     code_lead) skill=code-lead ;;
     coder|reviewer) skill=$role ;;
-    *) die "Unsupported worker role: $role" ;;
   esac
   script=$(readlink -f "${BASH_SOURCE[0]}")
   repo=$(cd "$(dirname "$script")/.." && pwd -P)
   role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
-    '"Read " + $skill + " and follow its role, evidence, and Stop guidance for the assigned work."')
-  [[ $board == /* && -x $board && $relay == /* && -x $relay && $association == /* && -r $association ]] ||
-    die "Supply absolute paths to the board, relay and Herdr session helper"
+    --arg contract "$repo/spec/functional/FR-019-role-turn-state-machine.md" \
+    --arg role "$role" --arg lane "$lane" --arg program "$program" '
+      "You are the " + $role + " for program " + $program + " in lane " + $lane +
+      ". Read " + $skill + " and the FR-019 role-turn contract at " + $contract +
+      ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."')
+  [[ $board == /* && -f $board && -x $board ]] || die "Supply an absolute path to the board binary"
+  if jq -e '.hooks | index("herdr_session") != null' <<<"$definition" >/dev/null; then
+    [[ $association == /* && -f $association && -r $association ]] ||
+      die "The herdr_session grant requires an absolute path to the Herdr session helper"
+    session_start="bash $(shell_word "$association") session >/dev/null"
+  else
+    [[ $association == - ]] || die "Use - for the ungranted Herdr session helper"
+  fi
+  if jq -e '.hooks | index("relay") != null' <<<"$definition" >/dev/null; then
+    [[ $relay == /* && -f $relay && -x $relay ]] ||
+      die "The relay grant requires an absolute path to the relay binary"
+    relay_command="$(shell_word "$relay") hook codex"
+    session_start="bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")"
+  else
+    [[ $relay == - ]] || die "Use - for the ungranted relay helper"
+  fi
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   host_home=$(cd "$host_home" && pwd -P)
   [[ -f $host_home/auth.json && -f $host_home/auth.lock ]] ||
@@ -71,18 +107,19 @@ setup() {
   [[ $home != "$host_home" && -O $home ]] || die "The role home must be separate and owned by you"
   chmod 700 "$home"
 
-  write_config "$home/.codex-role-lane.json" "$(jq -n --arg lane "$lane" --arg socket "$socket" '{lane:$lane,socket:$socket}')"
+  write_config "$home/.codex-role-lane.json" "$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")"
   stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
-  relay_command="$(shell_word "$relay") hook codex"
-  hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" \
-    --arg session_start "bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")" '
+  hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
-    {hooks:{
-      SessionStart:[{hooks:[handler($session_start;7)]}],
-      UserPromptSubmit:[{hooks:[handler($relay;2)]}],
-      PostToolUse:[{hooks:[handler($relay;2)]}],
-      Stop:[{hooks:[handler($relay;2),handler($stop;8)]}]
-    }}')
+    def event($handlers): [{hooks:$handlers}];
+    [$relay | select(length > 0) | handler(.;2)] as $relay_handlers |
+    {hooks:(
+      {Stop:event($relay_handlers + [handler($stop;8)])} +
+      (if $session_start == "" then {} else
+        {SessionStart:event([handler($session_start;7)])} end) +
+      (if $relay == "" then {} else
+        {UserPromptSubmit:event($relay_handlers), PostToolUse:event($relay_handlers)} end)
+    )}')
   write_config "$home/config.toml" "cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"
   write_config "$home/hooks.json" "$hooks"
@@ -187,7 +224,7 @@ launch() {
 }
 
 usage() {
-  die 'Usage: codex-role-lane setup HOME PROGRAM LANE ROLE BOARD_BIN RELAY_BIN HERDR_SESSION_SCRIPT HOST_CODEX_HOME [ROLLOUT_FILE]
+  die 'Usage: codex-role-lane setup HOME ROLE_DEFINITION BOARD_BIN RELAY_BIN HERDR_SESSION_SCRIPT HOST_CODEX_HOME [ROLLOUT_FILE]
        codex-role-lane launch HOME PANE NAME CWD MODEL EFFORT [THREAD_ID]'
 }
 
