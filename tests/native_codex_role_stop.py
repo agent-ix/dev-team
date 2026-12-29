@@ -139,8 +139,8 @@ def verify_rollout(rollout, session, home, pending, blocked, halt):
             for fragment in item["fragments"]:
                 assert fragment["hookRunId"].endswith(f":{home / 'hooks.json'}")
                 trace.append(("stop", fragment["text"], payload["turn_id"]))
-    kinds = [(kind, text.startswith("ROLE_STATE "), MISSING in text, PENDING in text) for kind, text, _ in trace]
-    assert len(trace) == 6, f"Expected two Stop continuations; observed (kind, role state, missing, pending) {kinds}"
+    kinds = [(kind, '"result":"move"' in text, '"result":"blocked"' in text, MISSING in text, PENDING in text) for kind, text, _ in trace]
+    assert len(trace) == 6, f"Expected two Stop continuations; observed (kind, move, blocked, missing, pending) {kinds}"
     assert len({turn for _, _, turn in trace}) == 1
     assert trace[0][:2] == ("assistant", "Native Stop check has started.")
     assert trace[1][0] == "stop" and MISSING in trace[1][1]
@@ -275,12 +275,15 @@ stream_max_retries = 0
         result = verify_rollout(rollout, session, home, pending, blocked, halt)
         result["blocked_decision"] = verify_journal(events, session, args.ticket, pause["at_ms"])
         if args.scripted_model:
-            assert received == [0, 1, 2]
+            assert len(received) == 3
         result["model_input"] = "loopback scripted responses" if args.scripted_model else model
     except AssertionError as error:
         actions = [row["event"].get("action") for row in events if "action" in row["event"]]
         calls = sum(row["payload"].get("type") == "function_call" for row in records(rollout))
-        raise AssertionError(f"{error} (real Board actions: {actions}, native tool calls: {calls})") from error
+        detail = f"{error} (real Board actions: {actions}, native tool calls: {calls})"
+        if args.scripted_model:
+            detail += f" Loopback input shape: {received}"
+        raise AssertionError(detail) from error
     return result
 
 

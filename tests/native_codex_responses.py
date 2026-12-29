@@ -40,6 +40,24 @@ def response_stream(index, text):
     ).encode()
 
 
+def request_shape(body):
+    result = []
+    for item in body.get("input", []):
+        content = item.get("content", [])
+        if isinstance(content, str):
+            content = [{"text": content}]
+        texts = [part.get("text", "").strip() for part in content]
+        result.append((
+            item.get("type"), item.get("role"),
+            any(text.startswith("<hook_prompt") for text in texts),
+            any(text.startswith("Role code_lead, state unknown") for text in texts),
+            any(text.startswith("Declared ROLE_STATE") for text in texts),
+            any(text.startswith("Native Stop check has started.") for text in texts),
+            any(text.startswith("ROLE_STATE ") for text in texts),
+        ))
+    return result
+
+
 @contextmanager
 def model_server(answers):
     received = []
@@ -68,7 +86,7 @@ def model_server(answers):
             if request.get("model") != MODEL or index >= len(answers):
                 self.send_error(409, "Unexpected model or extra continuation")
                 return
-            received.append(index)
+            received.append(request_shape(request))
             data = response_stream(index, answers[index])
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
