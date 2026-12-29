@@ -40,11 +40,11 @@ Copy the command's one `ROLE_STATE` stdout line into the current final
 response, alongside the ticket's `HALT` line. Include `--next-move` only for
 `move`, with the exact permitted move. Use `terminal` only when the controller
 returns it after verifying current evidence, settled obligations, and no live
-resume. It is the only process case completion result; `waiting`, `blocked`, `unknown`, `ambiguous`, and
-`no_applicable_transition` leave the case open. The command's exit codes are
-`0` for terminal, `10` for move, `11` for waiting, `12` for blocked, `13` for
-unknown, `14` for ambiguous, `15` for no applicable transition, and `2` for
-invalid input.
+resume. It is the only process case completion result. `waiting`, `blocked`,
+`unknown`, `ambiguous`, and `no_applicable_transition` leave the case open.
+The command's exit codes are `0` for terminal, `10` for move, `11` for
+waiting, `12` for blocked, `13` for unknown, `14` for ambiguous, `15` for no
+applicable transition, and `2` for invalid input.
 
 Configure each scoped native Stop hook with this role-specific command:
 
@@ -54,12 +54,14 @@ ix-board lead stop --program PROGRAM --lane server:workspace:tab --enforce --req
 
 Replace `PROGRAM` and `server:workspace:tab` with the assigned program and
 exact lane. Use `coder` or `reviewer` in place of `code_lead` for those role
-sessions. Codex is the default assignment harness. For Claude, also pass
-`--assignment-harness claude` and provide its required `--assignment-file`.
+sessions. For either OpenShell harness, pass `--assignment-file` with the
+protected assignment path. Add `--assignment-harness claude` for Claude.
+Codex is the default.
 The role-state line reports process output; it does not record a move, prove an
 effect, grant host authority, or declare an OpenShell sandbox terminal. On a
 recovery wake or Stop refusal, reread the authoritative case before choosing
-or reporting its current move.
+or reporting its current move. If the assigned case source is unavailable,
+report it as a blocker and leave guarded moves pending.
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
