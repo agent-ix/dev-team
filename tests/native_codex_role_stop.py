@@ -72,9 +72,11 @@ def trust_generated_hooks(env, pane, home):
         agent = read_json(env, "herdr", "agent", "get", pane)["result"]["agent"]
         terminal = call(env, "herdr", "pane", "read", pane, "--source", "visible", "--raw")
         # Approve only the known generated home and empty, dedicated workspace.
-        if "Trust all and continue" in terminal and "hooks.json" in terminal:
+        if "Hooks need review" in terminal and "Trust all and continue" in terminal:
+            assert "2 hooks are new or changed." in terminal and "1. Review hooks" in terminal
+            assert agent["agent"] == "codex" and agent["pane_id"] == pane
             if "hooks" not in approved:
-                call(env, "herdr", "pane", "send-keys", pane, "enter")
+                call(env, "herdr", "pane", "send-keys", pane, "down", "enter")
                 approved.add("hooks")
             return None
         if "Do you trust" in terminal and str(home.parent) in terminal:
@@ -82,12 +84,9 @@ def trust_generated_hooks(env, pane, home):
                 call(env, "herdr", "pane", "send-keys", pane, "enter")
                 approved.add("workspace")
             return None
-        session = agent.get("agent_session") or {}
-        if session.get("agent") == "codex" and session.get("kind") == "id":
-            return session["value"]
-        return None
+        return agent.get("agent_status") in ("idle", "done")
 
-    return wait_for("the expected Codex trust prompts and native session", 45, observe)
+    wait_for("the expected Codex trust prompts and idle pane", 45, observe)
 
 
 def prompt_for(ticket, pause):
@@ -206,14 +205,23 @@ def execute(args, scratch, env, processes):
     call(env, LAUNCHER, "setup", home, definition, args.board, "-", args.herdr_hook, args.host_codex_home)
     generated_hooks(home, args.board, args.herdr_hook)
     call(env, LAUNCHER, "launch", home, pane, AGENT, checkout, args.model, args.effort, timeout=45)
-    session = trust_generated_hooks(env, pane, home)
-    work = read_json(env, "agent-msg", "work", "--lead", LANE, "snapshot")
-    assert work["binding"]["session"] == session
-    pause = work["paused"]
-    assert pause["by"] != LANE and pause["until_ms"] > work["observed_at_ms"]
-
+    trust_generated_hooks(env, pane, home)
+    pause = read_json(
+        env, "redis-cli", "-s", socket, "--raw", "HGET", f"{env['IX_RELAY_PREFIX']}lane:pause", LANE,
+    )
+    assert pause["by"] != LANE and pause["until_ms"] > time.time() * 1000
     prompt, pending, blocked, halt = prompt_for(args.ticket, pause["at_ms"])
     call(env, "herdr", "agent", "prompt", AGENT, prompt)
+
+    def native_session():
+        agent = read_json(env, "herdr", "agent", "get", pane)["result"]["agent"]
+        session = agent.get("agent_session") or {}
+        return session["value"] if session.get("agent") == "codex" and session.get("kind") == "id" else None
+
+    session = wait_for("the native SessionStart association", 30, native_session)
+    work = read_json(env, "agent-msg", "work", "--lead", LANE, "snapshot")
+    assert work["binding"]["session"] == session
+    assert work["paused"] == pause
     rollout = wait_for("the exact Codex rollout", 30, lambda: next(iter(home.glob(f"sessions/*/*/*/rollout-*-{session}.jsonl")), None))
     wait_for("the native turn to complete", args.timeout, lambda: any(
         row["type"] == "event_msg" and row["payload"]["type"] == "task_complete" for row in records(rollout)
