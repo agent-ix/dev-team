@@ -39,6 +39,15 @@ herdr_socket() {
 }
 
 role_definition() {
+  local contents
+  if IFS= read -r -d '' contents < "$1"; then
+    return 1
+  fi
+  # Ordinary JSON parsing keeps the last repeated key. Count the declared members before parsing.
+  jq -en --stream '
+    [inputs | select(length + (.[0] | length) == 3) | .[0][0]] |
+    sort == ["hooks","lane","program","role"]
+  ' <<<"$contents" >/dev/null || return 1
   jq -ces '
     select(length == 1) | .[0] |
     select(type == "object" and keys == ["hooks","lane","program","role"]) |
@@ -51,7 +60,7 @@ role_definition() {
       index("board_stop") != null and
       (index("relay") == null or index("herdr_session") != null)) |
     .hooks |= sort
-  ' -- "$1"
+  ' <<<"$contents"
 }
 
 setup() {
