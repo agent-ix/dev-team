@@ -15,12 +15,42 @@ process source. A question, a pending approval or a queued job alone
 does not close an obligation. A stand-in cannot satisfy a required live
 check.
 
+## Examples
+
 ```text
 HALT {"ticket":"SWM-123","state":"done","evidence":"https://github.com/agent-ix/example/pull/42@HEAD"}
 HALT {"ticket":"SWM-123","state":"blocked","blocker":"SWM-124","evidence":"linear:SWM-124"}
 HALT {"ticket":"SWM-123","state":"waiting","job":"build-digest","wake":"wake-id"}
 HALT {"ticket":"SWM-123","state":"handed_off","recipient":"server:workspace:tab","receipt":"original-id"}
 ```
+
+## Usage
+
+When the managed process source supplies the assigned case, report its current
+role state at session start, after each recorded move, and after a Stop
+refusal. Use the exact role, state, result, and permitted next move it returns:
+
+```text
+ix-board role-state --role ROLE --state STATE --result RESULT [--next-move MOVE]
+ROLE_STATE {"role":"ROLE","state":"STATE","result":"move","next_move":"MOVE"}
+```
+
+Copy the command's one `ROLE_STATE` stdout line into the current final
+response, alongside the ticket's `HALT` line. Include `--next-move` only for
+`move`, with the exact permitted move. A `terminal` result is the only completion result;
+`waiting`, `blocked`, `unknown`, `ambiguous`, and
+`no_applicable_transition` leave the case open. The command's exit codes are
+`0` for terminal, `10` for move, `11` for waiting, `12` for blocked, `13` for
+unknown, `14` for ambiguous, `15` for no applicable transition, and `2` for
+invalid input.
+
+Configure each scoped native Stop hook with
+`ix-board lead stop --enforce --require-halt --role-state ROLE`, using the
+assigned `code-lead`, `coder`, or `reviewer` role. Codex is the default
+assignment harness. For Claude, also pass `--assignment-harness claude` and
+provide its required `--assignment-file`. The role-state line reports process
+output; it does not record a move or prove an effect. Stop refusal requires
+the role to continue from the returned case state.
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
