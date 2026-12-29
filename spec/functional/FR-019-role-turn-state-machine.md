@@ -60,6 +60,13 @@ lifecycle permits it and its evidence is independent. A wait does not erase
 other obligations. The role SHALL NOT infer that a wait, handoff, review,
 build, merge, decision or completion succeeded from a sent request.
 
+The code lead, coder and reviewer SHALL NOT hold a turn open solely to wait
+for a build. After taking available independent moves, yield in `waiting`
+only with a verified live build and an authorized resume bound to the exact
+assigned ticket and native session generation. A missing registration leaves
+wake evidence unknown. On wake, re-read the original build and current case
+before acting on its result.
+
 Move selection SHALL use one immutable case revision and one evidence snapshot.
 From the case's `current_state`, the controller SHALL first collect transitions
 whose source state equals `current_state`, whose role ownership includes the
@@ -178,6 +185,12 @@ reject unknown or inconsistent definitions and install only the granted hooks.
 | FR-019-AC-5 | A reviewer record for a stale or differently assigned head cannot satisfy the current review case. | Exact-head integration test on the protected review provider |
 | FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and either one permitted next move or an explicit terminal/nonterminal result on start, after a recorded move and after Stop refusal. They report completion only from a terminal result with settled obligations, verified evidence, a fresh revision and no live resume. A missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance, refusal and terminal-result checks on both harnesses |
 | FR-019-AC-7 | A declared Herdr Codex worker role generates current role guidance and a native Stop guard bound to the exact role, lane and program. Unlisted hooks are absent and an invalid definition produces no home. | Generator checks and a focused stock Codex Stop refusal and acceptance check |
+| FR-019-AC-8 | A build wait yields only after native Stop verifies the live build and wake for the exact assignment and session, with no other assigned move pending. The role re-reads the build and case after the wake. A queued build, an unregistered wake or a pending move cannot justify yielding in `waiting`. | e2e-testing |
+
+For FR-019-AC-8, drive an admitted build through the native Stop and wake
+path. Retain the running attempt, active registration, accepted Stop, and
+the same session's continuation and readback. Exercise each refusal case
+through native Stop and retain its decision.
 
 ## Implementation boundary
 

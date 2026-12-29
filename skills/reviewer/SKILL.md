@@ -170,6 +170,10 @@ Run Cargo checks through ix-build as the [`dev-tools:ix-build`](https://github.c
 the current host policy selects for the review work. Do not use project or
 per-ticket shell wrappers to admit checks.
 
+Never hold a turn open on a build. Continue independent authorized work and
+use the [verified build wait](../code-lead/references/halt.md#waiting-for-a-build)
+when the build is the remaining dependency.
+
 **You select the methods; never ask the user which to run** (REV-R15). The
 methods the ticket's recorded risk level requires (`ix-board plan radius show
 <ticket>`; levels in kb `rules/code-factory-change/risk.json`) are the minimum;

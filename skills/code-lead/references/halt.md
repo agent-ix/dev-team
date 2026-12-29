@@ -59,10 +59,11 @@ protected assignment path. Add `--assignment-harness claude` for Claude.
 Codex is the default.
 The role-state line reports process output. The authoritative process records
 moves and verifies effects. The host Stop guard checks current authority, and
-the scoped OpenShell hook reports an accepted declaration as waiting on the
-coordinator. On a recovery wake or Stop refusal, reread the authoritative case
-before choosing or reporting its current move. If the assigned case source is
-unavailable, report it as a blocker and leave guarded moves pending.
+the scoped OpenShell hook acknowledges an accepted `done` or `blocked`
+declaration as `waiting-on-coordinator`. On a recovery wake or Stop refusal,
+reread the authoritative case before choosing or reporting its current move.
+If the assigned case source is unavailable, report it as a blocker and leave
+guarded moves pending.
 
 - **Done.** Verify the role's required output on the current candidate. A
   coder verifies the pushed change and required tests. A reviewer records
@@ -77,13 +78,8 @@ unavailable, report it as a blocker and leave guarded moves pending.
 - **Blocked.** Name the active recorded blocker and its evidence. For an
   authorized active lane pause with a reason, use `operator-pause` and
   evidence `pause:<recorded Unix timestamp in milliseconds>`.
-- **Waiting.** Name the live job and the registered wake that will resume
-  this assignment. Use the existing wake path. Begin an existing session
-  recurring wake prompt with `RESUME TICKET JOB` so it can be matched. The
-  guard requires a native five-field schedule with at most 30 minutes
-  between wakes. A parent wake does not resume a child. If the harness
-  cannot supply a verified live wake, keep work active or use another
-  disposition supported by evidence.
+- **Waiting.** Follow [Waiting for a build](#waiting-for-a-build) to
+  verify the live job and registered wake that will resume this assignment.
 - **Handed off.** Name the verified recipient and the ticket-bound relay
   receipt. Verify the recipient holds the assignment and the `acted`
   event names the same ticket and current recipient session. Cite its
@@ -99,3 +95,42 @@ The coordinator also checks fresh staffing and outstanding actions. A
 quiet scheduler wake leaves eligible work open until a working lane is
 verified. Follow the current coordinator check when the guard reports a
 staffing or source obligation.
+
+## Waiting for a build
+
+Use the authorized build queue. Submit with `ix-build submit` when the
+configured route supports detached submission. Set `--ticket` to the
+assigned ticket. Take any independent moves the current assignment allows
+while the job runs.
+
+- **Herdr Codex.** The verified program coordinator runs the watcher for
+  the exact lead lane. The worker reads the current `WAIT_REGISTERED` result
+  for its ticket and native session and copies `codex_wake.job` and
+  `codex_wake.wake` into the `HALT` declaration. The `job` field identifies
+  the running attempt and `wake` starts with `codex-wake:`. A queue request
+  ID or a queued build cannot establish a live registered wait.
+
+  ```sh
+  ix-board lead recover --program PROGRAM --lane server:workspace:tab --watch --enforce --codex-wake --json
+  ```
+
+- **Registered Claude host session.** Use an authorized native recurring
+  wake in the current session with a prompt beginning `RESUME TICKET JOB`.
+  The host guard matches the registered wake ID and requires a five-field
+  schedule with at most 30 minutes between wakes.
+
+For either host path, verify that the wake belongs to this ticket and
+session and that no other assigned move is available. Use the current
+`ROLE_STATE` with result `waiting` when the authoritative case provides it
+and declare the ticket's `HALT` as `waiting`. Stop verifies the evidence
+before the turn ends. A parent wake does not resume a child. If a verified
+wake is unavailable, route the gap once to the lead or coordinator and take
+any other authorized move. Use another disposition only when its evidence
+supports it. On wake, re-read the original build result and current case
+before advancing.
+
+For OpenShell with `--assignment-file`, when a build needs a wake, route the
+ticket and exact build request once to the coordinator through the existing
+continuation path. Continue eligible work. Declare `done` with the assigned
+repository's PR URL in `evidence` or `blocked` with a `reason` when supported
+by the current assignment evidence.
