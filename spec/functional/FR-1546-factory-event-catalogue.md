@@ -62,7 +62,7 @@ An assignment refers to declared role and task-kind definitions by immutable rev
 
 The envelope is [factory-event-envelope](ix://agent-ix/dev-team/factory-event-envelope). A number such as E101 identifies a catalogue kind. An occurrence is keyed by FR-020's `event` identity `(kind, issuer, issued_id)`; schema version resolves codecs and model revision resolves decision rules. Repeated transport attempts may carry the same event. At the event boundary the authenticated issuer and its allowed scope are verified together, including for clock and provider facts.
 
-This revision assigns the normalized payload schema version `1` (the string) to all 453 declared kinds. The pair `(canonical E-number, "1")` selects the exact logical payload row and its typed event artifact, whose inner owner values are pinned by the same model release. Every unlisted version or E-number is unsupported. Legacy protocol labels select an explicit decoder whose output is version `1` only on a complete, authenticated translation. Future changes to wire fields, types, requiredness or issuer semantics require a separate declared version and explicit compatibility disposition.
+This revision assigns the normalized payload schema version `1` (the string) to all 452 declared kinds. The pair `(canonical E-number, "1")` selects the exact logical payload row and its typed event artifact, whose inner owner values are pinned by the same model release. Unallocated positions, retired E421 and unsupported versions refuse event admission. Legacy protocol labels select an explicit decoder whose output is version `1` only on a complete, authenticated translation. Future changes to wire fields, types, requiredness or issuer semantics require a separate declared version and explicit compatibility disposition.
 
 The **Subject** column is the logical envelope subject, independent of optional payload references. An FR-020 identity uses its declared issuer. A lower-level resource or provider subject uses the owning machine's named identity contract. A request before resource creation uses an issuer-attributed request identity. E121 uses a wait request identity until E122 provides a registered wait. E127 carries the E121 request reference even when registration failed before a wait existed.
 
@@ -186,7 +186,7 @@ The source audit read the numbered rows of T3 §6 and all ten machine drafts. It
 
 The audit found 451 numbered kinds in transition or provider rows and the other two in the watcher procedure. It recorded 173 additional candidate consumer edges across 97 kinds and 440 listed edges without a numbered row across 244 kinds. A listed edge without a numbered transition may be a guard read or projection. It remains listed until the owning machine dispositions it. The 224 rows without a numbered trigger and the nine nonempty unnumbered output cells are indexed in the appendices. The 339 rows echoing an incoming event as output require replay or projection treatment unless a different fact was committed.
 
-Of the 193 numeric positions E320–E512, 134 are occupied. Each of the 59 unused slots stays reserved. Source ranges larger than E512 allocate nothing beyond this catalogue. The tables preserve every input event row with a rationale or direct source. Further cross-reference checking belongs to SWM-1547. The machine-specific FSL obligations in T3 §12.6 consume the audited vocabulary. The finite catalogue checks distinguish declared and unallocated IDs, conflicting occurrence identity and the E490 exempt-kind outcome. They establish these properties within the model bounds.
+Of the 193 numeric positions E320–E512, 133 are active proposals, one is retired and 59 are unused. All 134 proposal dispositions retain their source trace. Retired E421 stays reserved permanently and has no live declaration. Further cross-reference checking belongs to SWM-1547. The finite catalogue checks distinguish active, unused and retired slots and check conflicting occurrence identity and the E490 exempt-kind outcome.
 
 ## Catalogue
 
@@ -684,7 +684,7 @@ Each row specifies logical version 1 in this draft. The final wire codec and enu
 | Kind | Source producer | Subject | Context | Logical fields | Listed | Rows | Review additions | Disposition and source | Owner repository | Event SemanticId | Emitting authority / machine |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | E420 `review.withdrawn` | Code lead through Board, or Board on cancellation of the subject | `review` | P? C? A? | `review:Review`, `cause:Reason`, `open_findings:Finding[]`, `carry_forward:FindingCarryForward[]` | M45, M46, M47 | M45, M46 | — | Retain withdrawal with finding carry-forward; distinct from E196 head invalidation · `5.6:17` | `ix-board` | `ix://agent-ix/ix-board/E420` | M45 |
-| E421 `finding.acknowledged` | Code lead or coder through Board | `finding` | — | `finding:Finding`, `actor:Principal` | M46 | M46 | — | Retain proposal · `5.6:18` | `ix-board` | `ix://agent-ix/ix-board/E421` | M46 |
+| E421 `finding.acknowledged` (retired) | — | — | — | — | — | — | — | D-007 retires the proposal in `5.6:18`. M46 keeps acknowledgement as an attributable read receipt on the finding. It causes no lifecycle transition and cannot pause the unanswered clock. Reserve E421 permanently. | — | — | — |
 | E422 `merge.held` | Board merge controller | `repository_candidate` | C? | `candidate:RepositoryCandidate`, `unsatisfied_guards:GuardFinding[]`, `duty:Obligation`, `owner:Principal` | M06, M11, M43, M44, M47 | M47 | — | Retain proposal · `5.6:19` | `ix-board` | `ix://agent-ix/ix-board/E422` | M47 |
 | E423 `merge.authorization_lapsed` | Board merge controller | `effect_intent` | C? A? I | `intent:EffectIntent`, `cause:enum(expired,evidence_changed,revoked)` | M31, M44, M47 | M47 | — | Retain proposal · `5.6:20` | `ix-board` | `ix://agent-ix/ix-board/E423` | M47 |
 | E424 `merge.candidate_superseded` | Board merge controller after E187 | `repository_candidate` | C? | `candidate:RepositoryCandidate`, `old_head:GitCommit`, `new_head:GitCommit` | M06, M43, M44, M47 | M43, M44, M48 | M48 | Retain proposal · `5.6:21` | `ix-board` | `ix://agent-ix/ix-board/E424` | M47 |
@@ -1165,7 +1165,7 @@ Unallocated E320–E512 positions are E332–E339, E345–E359, E415–E419, E43
 | `5.3-communication-delivery-decisions` | 20 | E360–E379, each retained provisionally with the row-specific reconciliation above. |
 | `5.4-role-execution` | 20 | E380–E399, each retained provisionally with the row-specific reconciliation above. |
 | `5.5-implementation-and-builds` | 15 | E400–E414, each retained provisionally with the row-specific reconciliation above. |
-| `5.6-review-merge-closure` | 10 | E420–E429, each retained provisionally with the row-specific reconciliation above. |
+| `5.6-review-merge-closure` | 10 | Nine retained. E421 is retired under D-007 and remains reserved permanently. |
 | `5.7-evidence-and-processing` | 8 | E440–E447, each retained provisionally with the row-specific reconciliation above. |
 | `5.8-resource-and-host-operation` | 15 | E460–E474, each retained provisionally with the row-specific reconciliation above. |
 | `5.9-measurement-and-views` | 16 | E480–E495, each retained provisionally with the row-specific reconciliation above. |
@@ -1173,7 +1173,7 @@ Unallocated E320–E512 positions are E332–E339, E345–E359, E415–E419, E43
 
 ## Completion evidence
 
-- Catalogue cardinality: 319 T3 kinds plus 134 proposal kinds. Event names and numeric IDs are unique in this draft.
+- Catalogue cardinality: 319 active T3 kinds plus 133 active proposals, one retired proposal and 59 unused slots. All 134 proposals are accounted for.
 - The reconciliation separates vocabulary acceptance from granting a producer role or consumer edge. Retain the source pointer of every corrected identifier.
 - Before final publication, the catalogue owner shall align the active SWM-1544 version, finalize referenced owner schemas, resolve proposed consumption and the unnamed triggers with the I-53 machine owners, and obtain independent Quoin assessment on the pinned artifact.
 - SWM-1547 uses this trace to verify cross-machine edge sign-off. SWM-1708 binds E378/E379 to the scheduled watcher process.
