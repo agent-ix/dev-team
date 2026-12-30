@@ -19,13 +19,17 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
-        "agent-msg"
-            if args.len() == 1
-                && Path::new(&args[0])
-                    .parent()
-                    .and_then(Path::file_name)
-                    .is_some_and(|name| name == ".role-bin") => {}
-        "agent-msg" => panic!("ordinary launch must not require an armed build-wait binding"),
+        "agent-msg" => {
+            assert_eq!(
+                args.len(),
+                1,
+                "the launch must not read an armed build wait"
+            );
+            let path = env::var_os("PATH").unwrap();
+            let resolved = env::split_paths(&path).find(|dir| dir.join("agent-msg").is_file());
+            let home = PathBuf::from(env::var_os("ROLE_TEST_HOME").unwrap());
+            assert_eq!(resolved, Some(home.join(".role-bin")));
+        }
         "native relay" => {
             assert_eq!(&args[1..], ["hook", "codex"]);
             replay_step("relay", 32);
