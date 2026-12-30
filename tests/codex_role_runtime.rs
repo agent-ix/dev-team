@@ -1,5 +1,6 @@
 //! Confined stock-Codex regression for FR-019-AC-7 and FR-019-AC-9 through FR-019-AC-11.
-//! Compile through ix-build with rustc, then pass the launcher and an empty private fixture directory.
+//! Use make check-codex-role-runtime for setup checks or set CODEX_ROLE_RUNTIME_FLAGS=
+//! for the full fixture, which also reads configuration from an installed Codex.
 
 use std::env;
 use std::fs;
@@ -62,13 +63,20 @@ fn main() {
             ]
             .map(|key| env::var(key).unwrap_or_default());
             fs::write(capture.with_extension("env"), environment.join("\n")).unwrap();
+            let request = ["IX_BOARD_REQUEST_PROGRAM", "IX_BOARD_REQUEST_LANE"]
+                .map(|key| env::var(key).unwrap_or_default());
+            fs::write(capture.with_extension("request"), request.join("\n")).unwrap();
         }
         _ if args.get(1).is_some_and(|arg| arg == "fixture-association") => {
             assert_eq!(&args[2..], ["session"]);
             replay_step("association", 31);
             println!("association output stays out of native hook stdout");
         }
-        _ => verify(Path::new(&args[1]), Path::new(&args[2])),
+        _ => verify(
+            Path::new(&args[1]),
+            Path::new(&args[2]),
+            args.get(3).is_some_and(|arg| arg == "--setup-only"),
+        ),
     }
 }
 
@@ -328,17 +336,25 @@ fn herdr(args: &[String]) {
             shell.env("CODEX_THREAD_ID", proof_thread);
             if env::var_os("ROLE_TEST_WRONG_BOARD").is_none() {
                 shell.env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
+                let program = env::var("ROLE_TEST_PROGRAM").unwrap();
+                let lane = env::var("ROLE_TEST_LANE").unwrap();
+                let request = fs::read_to_string(capture.with_extension("request")).unwrap();
+                assert_eq!(request, format!("{program}\n{lane}"));
+                shell.env("IX_BOARD_REQUEST_PROGRAM", &program);
+                shell.env("IX_BOARD_REQUEST_LANE", &lane);
                 let relay = home.join(".role-bin/agent-msg");
-                let mut nested_command =
-                    "command -v ix-board; printf \"%s\\n\" \"$BASH_ENV\"".to_owned();
+                let mut nested_command = "command -v ix-board; printf \"%s\\n\" \"$BASH_ENV\"; \
+                    printenv IX_BOARD_REQUEST_PROGRAM; printenv IX_BOARD_REQUEST_LANE; \
+                    test -z \"${IX_BOARD_REQUEST_CALLER+x}\" || exit 1"
+                    .to_owned();
                 let mut expected = format!(
-                    "{}/.role-bin/ix-board\n{}/.role-bin/codex-bash-env\n",
+                    "{}/.role-bin/ix-board\n{}/.role-bin/codex-bash-env\n{program}\n{lane}\n",
                     home.display(),
                     home.display()
                 );
                 if relay.is_symlink() {
                     nested_command.push_str(
-                        "; command -v agent-msg; readlink -e -- \"$(command -v agent-msg)\"",
+                        "; command -v agent-msg; /usr/bin/realpath \"$(command -v agent-msg)\"",
                     );
                     expected.push_str(&format!(
                         "{}\n{}\n",
@@ -381,7 +397,9 @@ fn herdr(args: &[String]) {
     }
 }
 
-fn verify(launcher: &Path, root: &Path) {
+fn verify(launcher: &Path, root: &Path, setup_only: bool) {
+    let launcher = launcher.canonicalize().unwrap();
+    let root = root.canonicalize().unwrap();
     let bin = root.join("bin");
     let host = root.join("host");
     let project = root.join("project with spaces");
@@ -413,7 +431,7 @@ fn verify(launcher: &Path, root: &Path) {
     let relay_arg = native_relay.to_str().unwrap();
     symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let inherited = root.join("inherited-bash");
-    fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nagent-msg() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\nalias agent-msg='echo wrong-relay'\n")).unwrap();
+    fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nexport IX_BOARD_REQUEST_PROGRAM=wrong IX_BOARD_REQUEST_LANE=wrong\nix-board() {{ :; }}\nagent-msg() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\nalias agent-msg='echo wrong-relay'\n")).unwrap();
     let path = env::join_paths(
         [bin.clone()]
             .into_iter()
@@ -434,18 +452,33 @@ fn verify(launcher: &Path, root: &Path) {
             r#"["board_stop","herdr_session","relay"]"#,
             [relay_arg, association_arg],
         ),
-        ("coder", "coder", r#"["board_stop"]"#, ["-", "-"]),
+        (
+            "coder",
+            "coder",
+            r#"["board_stop","herdr_session"]"#,
+            ["-", association_arg],
+        ),
         ("reviewer", "reviewer", r#"["board_stop"]"#, ["-", "-"]),
     ] {
         let home = root.join(label);
         let definition = root.join(format!("{label}.json"));
-        fs::write(&definition, format!(r#"{{"role":"{role}","program":"AIDLC","lane":"titan:test:worker","hooks":{hooks}}}"#)).unwrap();
+        let (program, lane) = if role == "reviewer" {
+            ("OTHER_2", "remote:test:worker")
+        } else {
+            ("AIDLC", "titan:test:worker")
+        };
+        fs::write(
+            &definition,
+            format!(r#"{{"role":"{role}","program":"{program}","lane":"{lane}","hooks":{hooks}}}"#),
+        )
+        .unwrap();
         let launcher_command = || {
-            let mut command = Command::new(launcher);
+            let mut command = Command::new(&launcher);
             command
                 .env("PATH", &path)
                 .env("ROLE_TEST_ARGS", root.join("setup.args"))
                 .env_remove("BASH_ENV")
+                .env_remove("IX_BOARD_REQUEST_CALLER")
                 .env_remove("CODEX_ROLE_INHERITED_BASH_ENV");
             command
         };
@@ -454,6 +487,8 @@ fn verify(launcher: &Path, root: &Path) {
             command
                 .env("ROLE_TEST_ARGS", capture)
                 .env("ROLE_TEST_HOME", &home)
+                .env("ROLE_TEST_PROGRAM", program)
+                .env("ROLE_TEST_LANE", lane)
                 .env("ROLE_TEST_CWD", &project);
             command.env("IX_BUILD_OWNER", "wrong-host-owner");
             command
@@ -465,16 +500,23 @@ fn verify(launcher: &Path, root: &Path) {
                 .args(thread);
             command
         };
-        assert!(launcher_command()
-            .arg("setup")
-            .arg(&home)
-            .arg(&definition)
-            .arg(&native_board)
-            .args(extra_args)
-            .arg(&host)
-            .status()
-            .unwrap()
-            .success());
+        let setup = |helpers| {
+            launcher_command()
+                .arg("setup")
+                .arg(&home)
+                .arg(&definition)
+                .arg(&native_board)
+                .args(helpers)
+                .arg(&host)
+                .output()
+                .unwrap()
+        };
+        let generated_setup = setup(extra_args);
+        assert!(
+            generated_setup.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated_setup.stderr)
+        );
         let config = home.join("config.toml");
         let generated = fs::read_to_string(&config).unwrap();
         let is_lead = role == "code_lead";
@@ -482,6 +524,71 @@ fn verify(launcher: &Path, root: &Path) {
         let role_bin = home.join(".role-bin");
         let relay_link = role_bin.join("agent-msg");
         let relay_marker = role_bin.join("codex-bash-env.relay");
+        let bootstrap = role_bin.join("codex-bash-env");
+        let shell_environment = fs::read_to_string(&bootstrap).unwrap();
+        assert!(
+            shell_environment.contains(&format!("export IX_BOARD_REQUEST_PROGRAM='{program}'\n"))
+        );
+        assert!(shell_environment.contains(&format!("export IX_BOARD_REQUEST_LANE='{lane}'\n")));
+        assert!(!shell_environment.contains("IX_BOARD_REQUEST_CALLER"));
+        assert_eq!(
+            home.join("sessions")
+                .metadata()
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(
+            home.join("auth.json").read_link().unwrap(),
+            host.join("auth.json")
+        );
+        let hook_path = home.join("hooks.json");
+        let stop = format!(
+            "'{}' lead stop --program {program} --lane '{lane}' --enforce --require-halt --role-state {role}",
+            native_board.display(),
+        );
+        let expected_events = match label {
+            "declared-lead" => {
+                r#"["PostToolUse","PreToolUse","SessionStart","Stop","UserPromptSubmit"]"#
+            }
+            "ordinary-lead" => r#"["PostToolUse","SessionStart","Stop","UserPromptSubmit"]"#,
+            "coder" => r#"["SessionStart","Stop"]"#,
+            _ => r#"["Stop"]"#,
+        };
+        assert!(Command::new("jq")
+            .args([
+                "-e",
+                "--arg",
+                "stop",
+                &stop,
+                "--arg",
+                "association",
+                &format!("bash '{association_arg}' session >/dev/null"),
+                "--arg",
+                "relay",
+                &format!("'{relay_arg}' hook codex"),
+                "--arg",
+                "role",
+                role,
+                "--argjson",
+                "events",
+                expected_events,
+                r#".hooks | keys == $events and
+                  (.Stop[0].hooks |
+                    .[-1] == {type:"command",command:$stop,timeout:8} and
+                    (if $role == "code_lead" then
+                      length == 2 and .[0] == {type:"command",command:$relay,timeout:2}
+                    else length == 1 end)) and
+                  (if $role == "coder" then .SessionStart ==
+                    [{hooks:[{type:"command",command:$association,timeout:7}]}] else true end)"#,
+            ])
+            .arg(&hook_path)
+            .stdout(Stdio::null())
+            .status()
+            .unwrap()
+            .success());
         assert_eq!(relay_link.is_symlink(), is_lead);
         assert_eq!(relay_marker.is_file(), is_lead);
         if is_lead {
@@ -497,18 +604,90 @@ fn verify(launcher: &Path, root: &Path) {
                 .status()
                 .unwrap()
                 .success());
-            let hook_path = home.join("hooks.json");
             check_child_hook_configuration(&hook_path, &native_board, relay_arg, declared_lead);
-            check_session_start_replay(root, &hook_path, &fixture, declared_lead);
+            check_session_start_replay(&root, &hook_path, &fixture, declared_lead);
+        }
+        if label == "ordinary-lead" {
+            let host_hooks = host.join("hooks.json");
+            let host_hooks_before = b"{\"hooks\":{} }\n";
+            fs::write(&host_hooks, host_hooks_before).unwrap();
+            let watched = [
+                hook_path,
+                config.clone(),
+                bootstrap,
+                relay_marker.clone(),
+                home.join(".codex-role-lane.json"),
+            ];
+            let snapshot = || {
+                watched.each_ref().map(|path| {
+                    (
+                        fs::read(path).unwrap(),
+                        path.metadata().unwrap().modified().unwrap(),
+                    )
+                })
+            };
+            let installed = snapshot();
+            fs::write(
+                &definition,
+                r#"{"role":"code_lead","program":"AIDLC","lane":"titan:test:worker","hooks":["herdr_session","relay","board_stop"]}"#,
+            ).unwrap();
+            let regenerated = setup(extra_args);
+            assert!(
+                regenerated.status.success(),
+                "{}",
+                String::from_utf8_lossy(&regenerated.stderr)
+            );
+            assert_eq!(snapshot(), installed);
+            fs::write(
+                &definition,
+                r#"{"role":"code_lead","program":"AIDLC","lane":"titan:test:worker","hooks":["board_stop"]}"#,
+            ).unwrap();
+            let revoked = setup(["-", "-"]);
+            assert!(!revoked.status.success());
+            assert_eq!(
+                String::from_utf8_lossy(&revoked.stderr).trim_end(),
+                "The role-private Relay pin requires the relay grant"
+            );
+            assert_eq!(snapshot(), installed);
+            assert_eq!(fs::read(&host_hooks).unwrap().as_slice(), host_hooks_before);
+            fs::write(
+                &definition,
+                r#"{"role":"code_lead","program":"AIDLC","lane":"titan:test:worker","hooks":["board_stop","herdr_session","relay"]}"#,
+            ).unwrap();
+
+            for mode in [0o640, 0o1600] {
+                fs::set_permissions(&relay_marker, fs::Permissions::from_mode(mode)).unwrap();
+                let setup_output = setup(extra_args);
+                assert!(!setup_output.status.success());
+                assert!(String::from_utf8_lossy(&setup_output.stderr)
+                    .contains("The role-private Relay pin is invalid"));
+                if !setup_only {
+                    let capture = root.join(format!("wrong-relay-mode-{mode:o}.args"));
+                    let launch_output = launch(&capture, None).output().unwrap();
+                    assert!(!launch_output.status.success());
+                    assert!(String::from_utf8_lossy(&launch_output.stderr)
+                        .contains("The role-private Relay pin is invalid"));
+                    assert!(!capture.exists());
+                }
+            }
+            fs::set_permissions(&relay_marker, fs::Permissions::from_mode(0o600)).unwrap();
         }
         assert_eq!(
             generated.contains("[tools.experimental_request_user_input]"),
             is_lead
         );
 
+        let expected = expected_prompt(&launcher, role, program, lane, declared_lead);
+        assert!(generated
+            .lines()
+            .any(|line| line == format!("developer_instructions = {expected:?}")));
+        if setup_only {
+            continue;
+        }
+
         // FR-019-AC-7. Decode the exact child-granted generated home first.
-        let (prompt, _) = codex_config(&home, root, None);
-        assert_eq!(prompt, expected_prompt(launcher, role, declared_lead));
+        let (prompt, _) = codex_config(&home, &root, None);
+        assert_eq!(prompt, expected);
         fs::write(
             &config,
             format!("{generated}\n[projects.{project:?}]\ntrust_level = \"trusted\"\n"),
@@ -560,7 +739,7 @@ fn verify(launcher: &Path, root: &Path) {
             assert_eq!(
                 fs::read_to_string(capture.with_extension("env")).unwrap(),
                 format!(
-                    "titan:test:worker\n{}\n{}/.role-bin/codex-bash-env\n{}",
+                    "{lane}\n{}\n{}/.role-bin/codex-bash-env\n{}",
                     home.display(),
                     home.display(),
                     inherited.display()
@@ -578,6 +757,19 @@ fn verify(launcher: &Path, root: &Path) {
                     && pair[1].starts_with("shell_environment_policy.set.PATH=")));
             assert!(argv.windows(2).any(|pair| pair[0] == "-c"
                 && pair[1].starts_with("shell_environment_policy.set.BASH_ENV=")));
+            assert!(argv.windows(2).any(|pair| {
+                pair == [
+                    "-c",
+                    &format!("shell_environment_policy.set.IX_BOARD_REQUEST_PROGRAM=\"{program}\""),
+                ]
+            }));
+            assert!(argv.windows(2).any(|pair| {
+                pair == [
+                    "-c",
+                    &format!("shell_environment_policy.set.IX_BOARD_REQUEST_LANE=\"{lane}\""),
+                ]
+            }));
+            assert!(!captured.contains("IX_BOARD_REQUEST_CALLER"));
             let override_arg = argv
                 .windows(2)
                 .find_map(|pair| (pair == ["-c", OVERRIDE]).then_some(pair[1]));
@@ -759,7 +951,9 @@ fn verify(launcher: &Path, root: &Path) {
             fs::remove_file(&relay_link).unwrap();
             let bootstrap = role_bin.join("codex-bash-env");
             let previous = fs::read_to_string(&bootstrap).unwrap()
-                .replace("builtin unset -f agent-msg 2>/dev/null || :\nbuiltin unalias agent-msg 2>/dev/null || :\n", "");
+                .replace("builtin unset -f agent-msg 2>/dev/null || :\nbuiltin unalias agent-msg 2>/dev/null || :\n", "")
+                .replace("/usr/bin/realpath", "readlink -f --")
+                .replace("export IX_BOARD_REQUEST_PROGRAM='AIDLC'\nexport IX_BOARD_REQUEST_LANE='titan:test:worker'\n", "");
             fs::write(bootstrap, previous).unwrap();
             let capture = root.join("legacy-board-pin.args");
             assert!(launch(&capture, Some(THREAD)).status().unwrap().success());
@@ -855,11 +1049,7 @@ fn verify(launcher: &Path, root: &Path) {
         let environment = fs::read_to_string(capture.with_extension("env")).unwrap();
         assert_eq!(
             environment,
-            format!(
-                "titan:test:worker\n{}\n{}\n",
-                home.display(),
-                inherited.display()
-            )
+            format!("{lane}\n{}\n{}\n", home.display(), inherited.display())
         );
         assert!(!fs::read_to_string(&capture)
             .unwrap()
@@ -869,10 +1059,20 @@ fn verify(launcher: &Path, root: &Path) {
             "# original startup\n"
         );
     }
-    println!("Codex generated prompt and effective role launch configuration: PASS");
+    if setup_only {
+        println!("Codex generated role setup: PASS");
+    } else {
+        println!("Codex generated prompt and effective role launch configuration: PASS");
+    }
 }
 
-fn expected_prompt(launcher: &Path, role: &str, declared_lead: bool) -> String {
+fn expected_prompt(
+    launcher: &Path,
+    role: &str,
+    program: &str,
+    lane: &str,
+    declared_lead: bool,
+) -> String {
     let repo = launcher.parent().unwrap().parent().unwrap().display();
     let skill = if role == "code_lead" {
         "code-lead"
@@ -880,7 +1080,7 @@ fn expected_prompt(launcher: &Path, role: &str, declared_lead: bool) -> String {
         role
     };
     let mut prompt = format!(
-        "You are the {role} for program AIDLC in lane titan:test:worker. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."
+        "You are the {role} for program {program} in lane {lane}. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."
     );
     if declared_lead {
         prompt.push_str(" For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program AIDLC --lane titan:test:worker --child-id UUID with the same JSON object on stdin.");

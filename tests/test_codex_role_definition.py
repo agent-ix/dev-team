@@ -2,11 +2,9 @@
 
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
 
@@ -76,62 +74,6 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         )
 
     @pytest.mark.trace("FR-019-AC-7")
-    def test_declared_identity_and_grants_generate_current_role_config(self):
-        cases = (
-            (
-                "code_lead",
-                "code-lead",
-                ["relay", "board_stop", "herdr_session"],
-                self.relay,
-                self.herdr_hook,
-                {"SessionStart", "UserPromptSubmit", "PostToolUse", "Stop"},
-                2,
-            ),
-            (
-                "coder",
-                "coder",
-                ["board_stop", "herdr_session"],
-                "-",
-                self.herdr_hook,
-                {"SessionStart", "Stop"},
-                1,
-            ),
-            ("reviewer", "reviewer", ["board_stop"], "-", "-", {"Stop"}, 1),
-        )
-        for role, skill, grants, relay, herdr_hook, events, stop_handlers in cases:
-            with self.subTest(role=role):
-                home = self.root / role
-                self.define(role, grants)
-                setup = self.generate(relay, herdr_hook, home)
-                self.assertEqual(setup.returncode, 0, setup.stderr)
-                self.assertEqual((home / "sessions").stat().st_mode & 0o777, 0o700)
-                self.assertEqual((home / "auth.json").readlink(), self.host / "auth.json")
-                config = tomllib.loads((home / "config.toml").read_text())
-                guidance = config["developer_instructions"]
-                self.assertIn(str(REPO / f"skills/{skill}/SKILL.md"), guidance)
-                self.assertIn("FR-019-role-turn-state-machine.md", guidance)
-                self.assertIn("ROLE_STATE", guidance)
-                hooks = json.loads((home / "hooks.json").read_text())["hooks"]
-                self.assertEqual(set(hooks), events)
-                stop = hooks["Stop"][0]["hooks"]
-                self.assertEqual(len(stop), stop_handlers)
-                self.assertEqual(
-                    shlex.split(stop[-1]["command"]),
-                    [
-                        self.board, "lead", "stop", "--program", PROGRAM, "--lane", LANE,
-                        "--enforce", "--require-halt", "--role-state", role,
-                    ],
-                )
-                if "relay" in grants:
-                    self.assertEqual(shlex.split(stop[0]["command"]), [self.relay, "hook", "codex"])
-                    session_start = hooks["SessionStart"][0]["hooks"]
-                    self.assertEqual(len(session_start), 1)
-                    self.assertEqual(
-                        shlex.split(session_start[0]["command"]),
-                        ["bash", str(GENERATOR), "session-start", self.herdr_hook, self.relay],
-                    )
-
-    @pytest.mark.trace("FR-019-AC-7")
     def test_invalid_definitions_never_create_a_home(self):
         valid = self.define("reviewer", ["board_stop"])
         cases = (
@@ -180,26 +122,6 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         self.assertIn("sessions directory", setup.stderr)
         self.assertEqual(outside.stat().st_mode & 0o777, 0o775)
         self.assertEqual(list(outside.iterdir()), [])
-
-    @pytest.mark.trace("FR-019-AC-7")
-    def test_regeneration_is_idempotent_and_grant_changes_do_not_edit_hooks(self):
-        host_hooks = self.host / "hooks.json"
-        host_hooks.write_text('{"hooks":{} }\n')
-        self.define("code_lead", ["board_stop", "relay", "herdr_session"])
-        setup = self.generate(self.relay, self.herdr_hook)
-        self.assertEqual(setup.returncode, 0, setup.stderr)
-        hooks = self.home / "hooks.json"
-        installed = hooks.read_bytes()
-        self.define("code_lead", ["herdr_session", "board_stop", "relay"])
-        setup = self.generate(self.relay, self.herdr_hook)
-        self.assertEqual(setup.returncode, 0, setup.stderr)
-        self.assertEqual(hooks.read_bytes(), installed)
-        self.define("code_lead", ["board_stop"])
-        setup = self.generate()
-        self.assertNotEqual(setup.returncode, 0)
-        self.assertIn("Role configuration differs", setup.stderr)
-        self.assertEqual(hooks.read_bytes(), installed)
-        self.assertEqual(host_hooks.read_text(), '{"hooks":{} }\n')
 
 if __name__ == "__main__":
     unittest.main()

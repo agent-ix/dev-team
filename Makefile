@@ -39,9 +39,22 @@ check-role-specs:
 	SPEC_ARTIFACTS_PROCESS_MODULE=$(SPEC_ARTIFACTS_PROCESS_MODULE) QUIRE=$(QUIRE) python3 -m unittest tests.test_role_spec_checks
 
 PYTHON ?= python3
+IX_BUILD ?= ix-build
+RUSTC ?= rustc
+CODEX_ROLE_RUNTIME_FLAGS ?= --setup-only
 
-.PHONY: test
+.PHONY: check-codex-role-runtime test
 
-# Every test module under tests/ (pytest runs the unittest ones too). Needs pytest, and Python 3.11 or newer for TOML.
-test:
+check-codex-role-runtime:
+	$(IX_BUILD) run --class point --units 4 --memory 8GB -- sh -eu -c '\
+		tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dev-team-role.XXXXXXXX"); \
+		trap '"'"'rm -rf "$$tmp"'"'"' 0; \
+		mkdir "$$tmp/fixture"; \
+		rustc=$$1; repo=$$2; shift 2; \
+		"$$rustc" --edition 2021 "$$repo/tests/codex_role_runtime.rs" -o "$$tmp/runtime-check"; \
+		"$$tmp/runtime-check" "$$repo/scripts/codex-role-lane" "$$tmp/fixture" "$$@"' \
+		sh "$(RUSTC)" "$(CURDIR)" $(CODEX_ROLE_RUNTIME_FLAGS)
+
+# Every pytest and unittest module under tests/, plus the Rust role setup fixture.
+test: check-codex-role-runtime
 	$(PYTHON) -m pytest tests

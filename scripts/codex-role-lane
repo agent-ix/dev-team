@@ -13,11 +13,13 @@ shell_word() {
 }
 
 role_startup() {
-  local role_bin=$1 relay_pinned=$2
+  local role_bin=$1 relay_pinned=$2 program=${3:-} lane=${4:-}
+  local canonicalize='readlink -f --'
+  if [[ -n $program ]]; then canonicalize=/usr/bin/realpath; fi
   printf '%s\n' \
     'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
-    '  _role_inherited=$(readlink -f -- "$CODEX_ROLE_INHERITED_BASH_ENV" 2>/dev/null || :)' \
-    '  _role_current=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || :)' \
+    "  _role_inherited=\$($canonicalize \"\$CODEX_ROLE_INHERITED_BASH_ENV\" 2>/dev/null || :)" \
+    "  _role_current=\$($canonicalize \"\${BASH_SOURCE[0]}\" 2>/dev/null || :)" \
     '  if [[ -n $_role_inherited && $_role_inherited != "$_role_current" ]]; then source "$CODEX_ROLE_INHERITED_BASH_ENV"; fi' \
     '  unset _role_inherited _role_current' \
     'fi' \
@@ -29,6 +31,10 @@ role_startup() {
   printf '%s\n' \
     "PATH=$(shell_word "$role_bin")\${PATH:+:\$PATH}" \
     'export PATH BASH_ENV="${BASH_SOURCE[0]}"'
+  if [[ -n $program ]]; then
+    printf 'export IX_BOARD_REQUEST_PROGRAM=%s\nexport IX_BOARD_REQUEST_LANE=%s\n' \
+      "$(shell_word "$program")" "$(shell_word "$lane")"
+  fi
 }
 
 stop_command() {
@@ -103,6 +109,15 @@ check_link() {
     die "Role link differs at $destination"
 }
 
+private_relay_marker() {
+  [[ -f $1 && ! -L $1 && -O $1 ]] &&
+    [[ $(find "$1" -prune -type f -perm 0600 -exec printf x \;) == x ]]
+}
+
+existing_realpath() {
+  [[ -e $1 ]] && /usr/bin/realpath "$1"
+}
+
 herdr_socket() {
   herdr status server --json |
     jq -er 'select(.running == true and .compatible == true) | .socket | strings | select(startswith("/"))'
@@ -160,7 +175,7 @@ setup() {
   if jq -e '.hooks | index("child_dispatch") != null' <<<"$definition" >/dev/null; then
     child_dispatch=true
   fi
-  script=$(readlink -f "${BASH_SOURCE[0]}")
+  script=$(existing_realpath "${BASH_SOURCE[0]}")
   repo=$(cd "$(dirname "$script")/.." && pwd -P)
   role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
     --arg contract "$repo/spec/functional/FR-019-role-turn-state-machine.md" \
@@ -189,7 +204,8 @@ setup() {
       die "The relay grant requires an absolute path to the relay binary"
     relay_pinned=true
     relay_command=$(relay_hook_command "$relay")
-    session_start=$(relay_session_start_command "$script" "$association" "$relay" "${session_board_args[@]}")
+    # System Bash on macOS treats empty arrays as unset under nounset.
+    session_start=$(relay_session_start_command "$script" "$association" "$relay" ${session_board_args[@]+"${session_board_args[@]}"})
     relay_settings=$(jq -n --arg launcher "$script" --arg association "$association" --arg relay "$relay" \
       '{$launcher, $association, $relay}')
   else
@@ -221,11 +237,11 @@ setup() {
   relay_link="$role_bin/agent-msg"
   relay_activation="$role_bin/codex-bash-env.relay"
   check_link "$board" "$board_link"
-  shell_startup=$(role_startup "$role_bin" "$relay_pinned")
+  shell_startup=$(role_startup "$role_bin" "$relay_pinned" "$program" "$lane")
   if [[ $relay_pinned == true ]]; then
     check_link "$relay" "$relay_link"
     check_config "$relay_activation" "$relay_settings"
-    [[ ! -e $relay_activation || ( -O $relay_activation && $(stat -c '%a' -- "$relay_activation") == 600 ) ]] ||
+    [[ ! -e $relay_activation ]] || private_relay_marker "$relay_activation" ||
       die "The role-private Relay pin is invalid"
   elif [[ -e $relay_activation || -L $relay_activation || -e $relay_link || -L $relay_link ]]; then
     die "The role-private Relay pin requires the relay grant"
@@ -341,9 +357,9 @@ verify_native_board() (
     attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
   fi
 
-  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
+  probe='umask 077; resolved=$(command -v ix-board) && test -e "$resolved" && target=$(/usr/bin/realpath "$resolved") && '
   if [[ -n $relay_link ]]; then
-    probe+='relay_resolved=$(command -v agent-msg) && relay_real=$(/usr/bin/readlink -e -- "$relay_resolved") && '
+    probe+='relay_resolved=$(command -v agent-msg) && test -e "$relay_resolved" && relay_real=$(/usr/bin/realpath "$relay_resolved") && '
     probe+="[ \"\$relay_resolved\" = $(shell_word "$relay_link") ] && [ \"\$relay_real\" = $(shell_word "$relay_target") ] && "
   fi
   if [[ $attachment == absent ]]; then
@@ -484,9 +500,8 @@ launch() {
   bash_env="$role_bin/codex-bash-env"
   relay_activation="$role_bin/codex-bash-env.relay"
   if [[ -e $relay_activation || -L $relay_activation || -e $role_bin/agent-msg || -L $role_bin/agent-msg ]]; then
-    [[ -f $activation && -f $relay_activation && ! -L $relay_activation && -O $relay_activation &&
-       $(stat -c '%a' -- "$relay_activation") == 600 &&
-       -L $role_bin/agent-msg ]] || die "The role-private Relay pin is invalid"
+    [[ -f $activation && -L $role_bin/agent-msg ]] && private_relay_marker "$relay_activation" ||
+      die "The role-private Relay pin is invalid"
     relay_pinned=true
   fi
   # Implements FR-019-AC-7. The grant requires the pinned launch path.
@@ -502,9 +517,11 @@ launch() {
     board_pin=$(cat "$activation")
     [[ $board_pin == /* && $board_pin == "$(readlink "$role_bin/ix-board")" ]] ||
       die "The role-private Bash startup activation is invalid"
-    check_config "$bash_env" "$(role_startup "$role_bin" "$relay_pinned")"
     program=$(jq -er '.program | strings | select(test("\\A[A-Za-z0-9_-]+\\z"))' "$binding") ||
       die "Expected a configured role program"
+    # Accept previously generated startup files with the same exact executable pins.
+    cmp -s "$bash_env" <(role_startup "$role_bin" "$relay_pinned" "$program" "$lane") ||
+      check_config "$bash_env" "$(role_startup "$role_bin" "$relay_pinned")"
     relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
       die "Expected configured role hooks"
     if [[ $child_dispatch == true ]]; then
@@ -530,11 +547,11 @@ launch() {
       relay_link="$role_bin/agent-msg"
       [[ $relay_pin == /* && $relay_pin == "$(readlink "$relay_link")" ]] ||
         die "The role-private Relay pin is invalid"
-      relay_target=$(readlink -e -- "$relay_link") || die "The pinned Relay executable is unavailable"
+      relay_target=$(existing_realpath "$relay_link") || die "The pinned Relay executable is unavailable"
       [[ -f $relay_target && -x $relay_target ]] || die "The pinned Relay executable is not executable"
       relay_command=$(relay_hook_command "$relay_pin")
       session_start=$(relay_session_start_command "$(jq -r '.launcher' <<<"$relay_settings")" \
-        "$(jq -r '.association' <<<"$relay_settings")" "$relay_pin" "${session_board_args[@]}")
+        "$(jq -r '.association' <<<"$relay_settings")" "$relay_pin" ${session_board_args[@]+"${session_board_args[@]}"})
       child_handlers=$(child_tool_handlers "$child_hook")
       jq -e --arg command "$relay_command" --arg session_start "$session_start" --argjson child "$child_handlers" '
         {type:"command",command:$command,timeout:2} as $relay |
@@ -546,10 +563,11 @@ launch() {
       ' "$home/hooks.json" >/dev/null || die "The native relay hooks do not match the pinned Relay executable"
     fi
     board_link="$role_bin/ix-board"
-    board_target=$(readlink -e -- "$board_link") || die "The pinned Board executable is unavailable"
+    board_target=$(existing_realpath "$board_link") || die "The pinned Board executable is unavailable"
     [[ -x $board_target ]] || die "The pinned Board executable is not executable"
     board_path="$role_bin${PATH:+:$PATH}"
-    args+=("PATH=$board_path" "BASH_ENV=$bash_env" "CODEX_ROLE_INHERITED_BASH_ENV=$inherited_bash_env")
+    args+=("PATH=$board_path" "BASH_ENV=$bash_env" "CODEX_ROLE_INHERITED_BASH_ENV=$inherited_bash_env"
+      "IX_BOARD_REQUEST_PROGRAM=$program" "IX_BOARD_REQUEST_LANE=$lane")
   fi
   if [[ -n $board_cache ]]; then args+=("IX_BOARD_CACHE_PATH=$board_cache"); fi
   args+=("$codex")
@@ -564,7 +582,9 @@ launch() {
     args+=(-c allow_login_shell=false -c features.shell_snapshot=true
       -c "shell_environment_policy.set.PATH=$(jq -n --arg value "$board_path" '$value')"
       -c "shell_environment_policy.set.BASH_ENV=$(jq -n --arg value "$bash_env" '$value')"
-      -c "shell_environment_policy.set.CODEX_ROLE_INHERITED_BASH_ENV=$(jq -n --arg value "$inherited_bash_env" '$value')")
+      -c "shell_environment_policy.set.CODEX_ROLE_INHERITED_BASH_ENV=$(jq -n --arg value "$inherited_bash_env" '$value')"
+      -c "shell_environment_policy.set.IX_BOARD_REQUEST_PROGRAM=$(jq -n --arg value "$program" '$value')"
+      -c "shell_environment_policy.set.IX_BOARD_REQUEST_LANE=$(jq -n --arg value "$lane" '$value')")
   fi
   if [[ -n $thread ]]; then args+=("$thread"); fi
   command="cd $(shell_word "$cwd") && "
