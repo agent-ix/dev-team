@@ -227,10 +227,11 @@ the next runs. Relay SHALL remain the source of native hook stdout. Board
 SHALL produce no stdout for SessionStart and return a named refusal on stderr
 with a failure status when authority is unavailable. Board owns native event
 authentication and establishes first coverage only from an authenticated fresh
-startup. Resume does not establish first coverage. Launch SHALL validate the
-exact generated tool and SessionStart handlers for a granted lead. Roles
-without this grant keep the existing SessionStart wrapper and have no Board
-child lifecycle handlers.
+startup. Resume does not establish first coverage. Before starting or resuming
+a granted lead, launch SHALL require both executable pins and validate the
+exact generated tool and SessionStart handlers. A granted home without either
+pin SHALL fail before Codex starts. Roles without this grant keep the existing
+SessionStart wrapper and have no Board child lifecycle handlers.
 
 When generating a `code_lead` Codex home, the generator SHALL disable the
 native question tools through the role's Codex configuration. When launching

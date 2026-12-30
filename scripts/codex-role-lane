@@ -447,6 +447,13 @@ launch() {
     select(. == "code_lead" or . == "coder" or . == "reviewer")
   ' "$binding") || die "This role home has an invalid role or belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
+  child_dispatch=$(jq -er '(.hooks | index("child_dispatch") != null) | tostring' "$binding") ||
+    die "Expected configured role hooks"
+  if [[ $child_dispatch == true ]]; then
+    [[ $role == code_lead ]] && jq -e '
+      (.hooks | sort) == ["board_stop","child_dispatch","herdr_session","relay"]
+    ' "$binding" >/dev/null || die "Expected the declared code-lead grants"
+  fi
   local -x HERDR_SOCKET_PATH="$socket"
   inherited_bash_env=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}
   snapshot=$(herdr api snapshot)
@@ -481,6 +488,11 @@ launch() {
        -L $role_bin/agent-msg ]] || die "The role-private Relay pin is invalid"
     relay_pinned=true
   fi
+  # Implements FR-019-AC-7. The grant requires the pinned launch path.
+  if [[ $child_dispatch == true ]]; then
+    [[ -f $activation ]] || die "The declared code-lead Board pin is unavailable"
+    [[ $relay_pinned == true ]] || die "Expected the declared code-lead Relay pin"
+  fi
   if [[ -e $activation || -L $activation ]]; then
     [[ -d $role_bin && ! -L $role_bin && -O $role_bin &&
        -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
@@ -494,13 +506,7 @@ launch() {
       die "Expected a configured role program"
     relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
       die "Expected configured role hooks"
-    child_dispatch=$(jq -er '(.hooks | index("child_dispatch") != null) | tostring' "$binding") ||
-      die "Expected configured role hooks"
     if [[ $child_dispatch == true ]]; then
-      [[ $role == code_lead ]] && jq -e '
-        (.hooks | sort) == ["board_stop","child_dispatch","herdr_session","relay"]
-      ' "$binding" >/dev/null || die "Expected the declared code-lead grants"
-      [[ $relay_pinned == true ]] || die "Expected the declared code-lead Relay pin"
       child_hook=$(child_hook_command "$board_pin" "$program" "$lane")
       session_board_args=("$board_pin" "$program" "$lane")
       if [[ -n $thread ]]; then protected_resume=true; fi

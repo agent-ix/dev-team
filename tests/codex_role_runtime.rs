@@ -757,6 +757,35 @@ fn verify(launcher: &Path, root: &Path) {
             assert!(!capture.with_extension("relay-child").exists());
         }
 
+        // FR-019-AC-7. A grant requires the pins even when neither marker is present.
+        if is_lead {
+            fs::rename(&role_bin, home.join("saved-role-bin")).unwrap();
+            for (mode, thread) in [("start", None), ("resume", Some(THREAD))] {
+                let capture = root.join(format!("{label}-without-pins-{mode}.args"));
+                let output = launch(&capture, thread).output().unwrap();
+                if declared_lead {
+                    assert!(
+                        !output.status.success(),
+                        "granted lead {mode} must refuse missing pins"
+                    );
+                    assert!(String::from_utf8_lossy(&output.stderr)
+                        .contains("The declared code-lead Board pin is unavailable"));
+                    assert!(
+                        !capture.exists(),
+                        "Codex must not start for a granted home without pins"
+                    );
+                    assert!(!capture.with_extension("named").exists());
+                } else {
+                    assert!(
+                        output.status.success(),
+                        "ungranted lead {mode} may use its legacy home"
+                    );
+                    assert!(capture.with_extension("named").is_file());
+                    assert!(!capture.with_extension("receipt").exists());
+                }
+            }
+        }
+
         if role != "reviewer" {
             continue;
         }
