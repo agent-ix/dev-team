@@ -262,19 +262,45 @@ native_codex_pid() {
     '
 }
 
+stock_resume_attachment() {
+  local pane=$1 thread=$2
+  jq -er --arg pane "$pane" --arg thread "$thread" '
+    .result.agent | select(.pane_id == $pane and .agent == "codex") | .agent_session |
+    if . == null then "absent"
+    elif .source == "herdr:codex" and .agent == "codex" and .kind == "id" and .value == $thread
+    then "stock"
+    else empty end
+  '
+}
+
 verify_native_board() (
-  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 board_link=$6 board_target=$7
-  local receipt_dir probe info observed_thread readback_thread resolved target
+  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 board_link=$6 board_target=$7 lane=$8 protected_resume=$9
+  local receipt_dir probe info observed_thread readback_thread resolved target attachment final_attachment
   local agent_filter='.result.agent | select(.pane_id == $pane and .agent == "codex")'
   receipt_dir=$(mktemp -d "${board_link%/*}/launch-proof.XXXXXXXX") || exit 1
   trap 'rm -f -- "$receipt_dir/readback" "$receipt_dir/pending"; rmdir -- "$receipt_dir"' EXIT
-  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
-  probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" > '
-  probe+="$(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
 
   info=$(herdr agent get "$pane") || exit 1
   observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | select(.agent_status == \"idle\" or .agent_status == \"done\") | .agent_session.value // \"\"" <<<"$info") || exit 1
   [[ -z $thread || -z $observed_thread || $thread == "$observed_thread" ]] || exit 1
+  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  attachment=
+  if [[ $protected_resume == true ]]; then
+    attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
+  fi
+
+  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
+  if [[ $attachment == absent ]]; then
+    probe+="[ \"\$CODEX_THREAD_ID\" = $(shell_word "$thread") ] && [ \"\$resolved\" = $(shell_word "$board_link") ] && [ \"\$target\" = $(shell_word "$board_target") ] && "
+  fi
+  probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" > '
+  probe+="$(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
+  if [[ $attachment == absent ]]; then
+    probe=$("$board_link" lead resume-prepare --lane "$lane" --pane "$pane" \
+      --thread "$thread" --pid "$pid" --probe "$probe") || exit 1
+    [[ -n $probe && ! $probe =~ [[:cntrl:]] ]] || exit 1
+  fi
+
   [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
   herdr pane send-keys "$pane" '!' >/dev/null || exit 1
   herdr pane wait-output "$pane" --source visible --match 'Shell mode' --timeout 5000 >/dev/null || exit 1
@@ -297,29 +323,15 @@ verify_native_board() (
   observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | .agent_session.value // \"\"" <<<"$info") || exit 1
   [[ ( -z $observed_thread || $readback_thread == "$observed_thread" ) &&
      $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
-  printf '%s\n' "$readback_thread"
+  if [[ $protected_resume == true ]]; then
+    final_attachment=$(stock_resume_attachment "$pane" "$readback_thread" <<<"$info") || exit 1
+    [[ $final_attachment == stock || $attachment == absent ]] || exit 1
+    verify_resume_work_binding "$pane" "$cwd" "$model" "$readback_thread" "$pid" "$lane" || exit 1
+    info=$(herdr agent get "$pane") || exit 1
+    final_attachment=$(stock_resume_attachment "$pane" "$readback_thread" <<<"$info") || exit 1
+    [[ $final_attachment == stock || $attachment == absent ]] || exit 1
+  fi
 )
-
-verify_resume_attachment() {
-  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 lane=$6 relay_granted=$7
-  local info seq
-  local agent_filter='.result.agent | select(.pane_id == $pane and .agent == "codex")'
-  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || return 1
-  info=$(herdr agent get "$pane") || return 1
-  if jq -e --arg pane "$pane" "$agent_filter | .agent_session == null" <<<"$info" >/dev/null; then
-    seq=$(date +%s%N) || return 1
-    herdr pane report-agent-session "$pane" --source herdr:codex --agent codex \
-      --agent-session-id "$thread" --seq "$seq" >/dev/null || return 1
-    info=$(herdr agent get "$pane") || return 1
-  fi
-  jq -e --arg pane "$pane" --arg thread "$thread" "$agent_filter | .agent_session |
-    .source == \"herdr:codex\" and .agent == \"codex\" and .kind == \"id\" and .value == \$thread" \
-    <<<"$info" >/dev/null || return 1
-  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || return 1
-  if [[ $relay_granted == true ]]; then
-    verify_resume_work_binding "$pane" "$cwd" "$model" "$thread" "$pid" "$lane"
-  fi
-}
 
 verify_resume_work_binding() {
   local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 lane=$6
@@ -347,7 +359,7 @@ launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
   local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
-  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid verified_thread
+  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid protected_resume=false
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -419,6 +431,12 @@ launch() {
       die "Expected a configured role program"
     relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
       die "Expected configured role hooks"
+    if [[ -n $thread ]] && jq -e '.hooks | index("child_dispatch") != null' "$binding" >/dev/null; then
+      [[ $role == code_lead ]] && jq -e '
+        (.hooks | sort) == ["board_stop","child_dispatch","herdr_session","relay"]
+      ' "$binding" >/dev/null || die "Expected the declared code-lead resume grants"
+      protected_resume=true
+    fi
     stop=$(stop_command "$board_pin" "$program" "$lane" "$role")
     jq -e --arg stop "$stop" --argjson relay "$relay_granted" '
       .hooks.Stop | select(length == 1) | .[0].hooks |
@@ -462,12 +480,8 @@ launch() {
         ($board == "" or .agent_status == "idle" or .agent_status == "done")
       ' <<<"$info" >/dev/null && pid=$(native_codex_pid "$pane" "$cwd" "$model" "$thread"); then
       if [[ -n $board_link ]]; then
-        verified_thread=$(verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target") ||
-          die "Codex started in $pane but its native Board path could not be verified. Inspect that pane before retrying."
-        if [[ -n $thread ]]; then
-          verify_resume_attachment "$pane" "$cwd" "$model" "$verified_thread" "$pid" "$lane" "$relay_granted" ||
-            die "Codex resumed in $pane but its native session or Relay work binding could not be verified. Inspect that pane before retrying."
-        fi
+        verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target" "$lane" "$protected_resume" ||
+          die "Codex started in $pane but its native Board path or declared resume proof could not be verified. Inspect that pane before retrying."
       fi
       herdr agent rename "$pane" "$name"
       return
