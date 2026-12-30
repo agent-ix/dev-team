@@ -10,7 +10,7 @@ enum ReviewOutcome { Accepted, ChangesRequested, NotRequired }
 record NumberCase { eventNumber: Integer; declared: Boolean; }
 
 function knownNumber using v(n: Integer): Boolean pure {
-  (n >= 1 and n <= 331)
+  (n >= 1 and n <= 332)
     or (n >= 340 and n <= 344) or (n >= 360 and n <= 414)
     or (n = 420 or (n >= 422 and n <= 429)) or (n >= 440 and n <= 447)
     or (n >= 460 and n <= 474) or (n >= 480 and n <= 495)
@@ -32,7 +32,7 @@ function reviewOutcomeAllowed using v(actor: ReviewActor, outcome: ReviewOutcome
     or (outcome != ReviewOutcome::NotRequired and actor = ReviewActor::Reviewer))
 }
 
-// Materialized from 452 active kinds, one retired proposal and 59 unused slots.
+// Materialized from 453 active kinds, one retired proposal and 58 unused slots.
 function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
   sequence[
     NumberCase {eventNumber: 1, declared: true},
@@ -366,7 +366,7 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 329, declared: true},
     NumberCase {eventNumber: 330, declared: true},
     NumberCase {eventNumber: 331, declared: true},
-    NumberCase {eventNumber: 332, declared: false},
+    NumberCase {eventNumber: 332, declared: true},
     NumberCase {eventNumber: 333, declared: false},
     NumberCase {eventNumber: 334, declared: false},
     NumberCase {eventNumber: 335, declared: false},
@@ -622,12 +622,42 @@ function checkBuildPayloadBranches using v(): Boolean pure {
   )))))))
 }
 
+enum RecipientAcceptanceProof { RuntimeRecipientAction, RelayConsumed, RelayAcknowledged, NativeSteerObserved,
+                                RelayHandoffActed, TranscriptInference }
+
+// New evidence is checked against a current committed assignment. Prior adoption is not a prerequisite.
+function standaloneAcceptanceAllowed using v(proof: RecipientAcceptanceProof, committedAssignmentMatches: Boolean,
+                                              originalConsumptionMatches: Boolean, recipientAuthenticated: Boolean,
+                                              currentScopeMatches: Boolean): Boolean pure {
+  proof = RecipientAcceptanceProof::RuntimeRecipientAction and committedAssignmentMatches
+    and originalConsumptionMatches and recipientAuthenticated and currentScopeMatches
+}
+
+function checkStandaloneAcceptance using v(): Boolean pure {
+  let evidenceValues: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let substitutes: Sequence<RecipientAcceptanceProof>[5, 5] = sequence[
+    RecipientAcceptanceProof::RelayConsumed, RecipientAcceptanceProof::RelayAcknowledged,
+    RecipientAcceptanceProof::NativeSteerObserved, RecipientAcceptanceProof::RelayHandoffActed,
+    RecipientAcceptanceProof::TranscriptInference
+  ] in
+  (forall(assignmentMatches in evidenceValues: forall(consumptionMatches in evidenceValues: forall(verifiedRecipient in evidenceValues:
+    forall(scopeMatches in evidenceValues:
+      standaloneAcceptanceAllowed(RecipientAcceptanceProof::RuntimeRecipientAction, assignmentMatches,
+                                  consumptionMatches, verifiedRecipient, scopeMatches)
+        = (assignmentMatches and consumptionMatches and verifiedRecipient and scopeMatches)
+  )))))
+  and (forall(proof in substitutes: not standaloneAcceptanceAllowed(proof, true, true, true, true)))
+  and admit(knownNumber(332), true, true, true, OccurrenceMatch::New) = Admission::Record
+  and admit(knownNumber(332), true, true, true, OccurrenceMatch::ExactReplay) = Admission::Reuse
+  and admit(knownNumber(333), true, true, true, OccurrenceMatch::New) = Admission::Refuse
+}
+
 function checkCatalogue using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
-  checkFrozenBatchReview() and checkBuildPayloadBranches()
+  checkFrozenBatchReview() and checkBuildPayloadBranches() and checkStandaloneAcceptance()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
