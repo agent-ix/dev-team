@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+## 0.17.0
+
+- The configured Codex role-lane launcher (`scripts/codex-role-lane`, pull
+  requests #129 to #139, SWM-1389) ships in this release but is **not qualified
+  yet**. Its code-lead checklist stands at 12 of 17, and measured runs on
+  2026-12-30 found open defects: a Stop refusal that omits the due ticket when
+  the declaration is malformed, and a merged case that never hands over the next
+  ticket. Nothing uses it unless someone launches a role lane with it. No program
+  other than AIDLC should launch real lanes with it until AIDLC says the
+  checklist passed. Pull request #140 is open and is not in this release.
+- The coder, reviewer and code-lead skills describe role-state declaration, the
+  halt declaration and the verified build wait for configured role lanes
+  (FR-019, SWM-1389, SWM-1378). The `role-state`, `declare-child-binding`,
+  `--role-state` and `--codex-wake` commands they cite need a newer `ix-board`
+  than 0.26.0.
+- Blast radius and risk level are recorded before coding (SWM-1077).
+- The coordinator runs the weekly improvement round, records the plan at
+  assignment, reads factory evidence on wake, and acts on a queued build after
+  30 minutes instead of 10 (SWM-1079, SWM-1115).
+- The team planner verifies a wave plan from tracker to dispatch and Gantt
+  (SWM-1284).
+- `make test` runs this repository's tests (SWM-1063). The reviewer skill says
+  "template" (PLAT-3115).
 - The coordinator skill assigns a layered plan in layer order: a ticket waits
   until its blockers are Done, spare lanes staff the current layer, and each
   wake records the lowest unfinished layer. Role spec: orchestrator version 22
