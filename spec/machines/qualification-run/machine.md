@@ -390,6 +390,8 @@ operating_contract:
 
 [FR-1630](FR-1630-qualification-run.md) defines E281 admission, refusal, observation and result qualification. An applicable immutable evidence fact materializes each guard field. An unresolved fact remains unknown. For a sealed comparison, false records a verified lack of the corresponding coverage, attribution or control result. It never represents an unreadable original comparison. An attributable mismatch takes precedence independently of the other flags.
 
+Materialize `comparison_wire_profile_verified` only after the selected original run profile matches the incoming E318 codec and the original comparison cut qualifies under it. Materialize `original_comparison_verified` from that exact cut. Version 2 cannot qualify a verdict whose only difference is outside the declared trace. The machine holds Comparing on that cut.
+
 A new event cannot change a Recorded result. Exact replay reads the original recorded result without another E319 or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
 
 ## Properties
@@ -406,6 +408,7 @@ A new event cannot change a Recorded result. Exact replay reads the original rec
 | original_case_attribution | Boolean | 0..1 | |
 | case_dispositions_complete | Boolean | 0..1 | |
 | original_comparison_verified | Boolean | 0..1 | |
+| comparison_wire_profile_verified | Boolean | 0..1 | |
 | attributable_mismatch | Boolean | 0..1 | |
 | coverage_complete | Boolean | 0..1 | |
 | attribution_complete | Boolean | 0..1 | |
@@ -457,6 +460,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = false
   and self.coverage_complete = true
   and self.attribution_complete = true
@@ -468,6 +472,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = true
 ```
 
@@ -476,6 +481,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = false
   and (self.coverage_complete = false or self.attribution_complete = false or self.expected_negative_controls = false)
 ```
@@ -755,4 +761,4 @@ stateDiagram-v2
     Recorded --> [*]
 ```
 
-The bounded [FSL model](formal/model.fsl) and [run request](formal/run.json) cover all eight phases, their progress and interruption paths, the independent D-123 mismatch and the exact-record replay rules.
+The bounded [FSL model](formal/model.fsl) and [run request](formal/run.json) cover all eight phases, their progress and interruption paths, the independent D-123 mismatch and the exact-record replay rules. The verdict claims begin with an already admitted, authenticated comparison. The typed guard and owner codec govern wire-profile admission.
