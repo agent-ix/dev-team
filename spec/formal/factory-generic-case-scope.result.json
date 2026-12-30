@@ -1,0 +1,346 @@
+{
+  "format": "factory-generic-case-scope-evidence/1",
+  "criterion": "FR-1546-AC-7",
+  "artifact": "ix://agent-ix/dev-team/FR-1546",
+  "worktree": "/Users/peter/dev/worktrees/i53-shared-corpus",
+  "branch": "factory-generic-case-scope",
+  "base_revision": "2eecbff6db976150f3b9d2fe41516497de99a4c3",
+  "catalogue_sha256": "827a7f4283af94cd490b6df989fb1a2134420f6ff3194214bbd094e69f6b9e33",
+  "model_sha256": "fa598c90cd503759ae1a0269828176263ae8ba51307c230ae28d14c7c999e165",
+  "source_binding": {
+    "board_revision": "598c667b77d8f8a3dc1e4da7a5092d2720ece454",
+    "readback_revision": "54871e1f5c1bffc6c6e8fa1fa307a16efd744ff9",
+    "comparison": "The three cited Assignment, AssignmentCaseBinding and FR-1572 source files have no diff between these revisions.",
+    "common_revision": "aba3ce767b18eb268c1bbbb18876d9297d0da7a9",
+    "references": [
+      "ix://agent-ix/ix-board/Assignment",
+      "ix://agent-ix/ix-board/AssignmentCaseBinding",
+      "ix://agent-ix/ix-board/FR-1572"
+    ],
+    "reused": "FR-1546 ManagedAssignmentScope"
+  },
+  "check": {
+    "command": "fsl check spec/formal/factory-generic-case-scope.fsl --format json",
+    "exit_code": 0,
+    "outcome": {
+      "artifacts": [],
+      "category": "success",
+      "diagnostics": [],
+      "format": "filament-outcome/1",
+      "items": [],
+      "last_stage": "S4",
+      "operation": "check",
+      "result": null
+    }
+  },
+  "runs": [
+    {
+      "function": "checkGenericCaseScope",
+      "command": "fsl run spec/formal/factory-generic-case-scope.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": true,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeTicketOnlyBinding",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeTicketOnlyBinding.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeScopeIsGrant",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeScopeIsGrant.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeSameNameDefinition",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeSameNameDefinition.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeCaseKindIgnored",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeCaseKindIgnored.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeStalePinsAccepted",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeStalePinsAccepted.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeNativeProofOmitted",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeNativeProofOmitted.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeLegacyTicketWaived",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeLegacyTicketWaived.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeSyntheticTicketAccepted",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeSyntheticTicketAccepted.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeWorktreeWaived",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeWorktreeWaived.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "function": "negativeUnknownProfileAccepted",
+      "command": "fsl run spec/formal/factory-generic-case-scope.negativeUnknownProfileAccepted.run.json --engine interpreter --format json",
+      "exit_code": 0,
+      "expected": false,
+      "outcome": {
+        "artifacts": [],
+        "category": "success",
+        "diagnostics": [],
+        "format": "filament-outcome/1",
+        "items": [],
+        "last_stage": "S6a",
+        "operation": "execute",
+        "result": {
+          "kind": "completed",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      }
+    }
+  ],
+  "validation": {
+    "binary": "/Users/peter/dev/task-notes/i53-build-evidence/tools/quire-0.62.1/quire",
+    "module_arguments": "--module /Users/peter/dev/worktrees/i53-published-machine-types/spec_objects_business --module /Users/peter/dev/task-notes/i53-build-evidence/tools/published-modules/spec_artifacts_iso --module /Users/peter/dev/task-notes/i53-build-evidence/tools/published-modules/spec_artifacts_process --module /Users/peter/dev/task-notes/i53-build-evidence/tools/published-modules/spec_objects_enterprise --module /Users/peter/dev/task-notes/i53-build-evidence/tools/published-modules/spec_objects_governance",
+    "strict_exit": 0,
+    "registry_diagnostics": [
+      "UnknownEdgeType: module 'spec-artifacts-process' archetype 'ADR' allowed_links uses 'realizes_requirement' which is not in any edge_types registry",
+      "UnknownEdgeType: module 'spec-artifacts-process' archetype 'ADR' allowed_links uses 'segregates_for_requirement' which is not in any edge_types registry",
+      "UnknownEdgeType: module 'spec-artifacts-iso' archetype 'FR' allowed_links uses 'soup_requirement_for' which is not in any edge_types registry",
+      "UnknownEdgeType: module 'spec-artifacts-iso' archetype 'NFR' allowed_links uses 'soup_requirement_for' which is not in any edge_types registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'aggregate_root' references role 'data_classification' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'entity' references role 'data_classification' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'event' references role 'data_classification' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'nested_entity' references role 'data_classification' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'process' references role 'action' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'process' references role 'data_pipeline' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'process' references role 'system_connection' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'repository' references role 'data_schema' which is not in any roles registry",
+      "UnknownRole: module 'spec-objects-business' archetype 'value_object' references role 'data_classification' which is not in any roles registry"
+    ],
+    "semantic_exit": 0,
+    "semantic_diagnostics": [],
+    "criterion_extracted": true,
+    "corpus_members": [
+      "agent-ix/dev-team=/Users/peter/dev/worktrees/i53-shared-corpus",
+      "agent-ix/ix-board=/Users/peter/dev/worktrees/i53-ix-board-evidence-spec"
+    ],
+    "capture": "/Users/peter/dev/task-notes/i53-build-evidence/generic-shared.semantic.json"
+  },
+  "bounds": {
+    "identity_comparison_values": 5,
+    "proof_values": 3,
+    "case_forms": 2,
+    "provider_profiles": 4,
+    "ticket_reference_values": 5,
+    "worktree_reference_values": 4,
+    "method": "Each of six independent logical-binding coordinates and three scope coordinates ranges over all five comparison values; case-kind membership and each independent native/profile proof range over all three proof values. Provider ticket choices and individual worktree/unknown-profile cases are checked separately. This is a bounded projection, not a Cartesian exhaustive catalogue or provider protocol proof.",
+    "applicable_epoch": "The model compares an epoch only in a phase requiring an issued epoch; M12 proposal absence and historical original-pin rules are preserved.",
+    "new_role_kind": "No role-name or task-kind-name allowlist exists in the model. NonTicket is an arbitrary declared case form witness, not a closed production kind vocabulary."
+  },
+  "preservation": [
+    "Only CaseBinding and ScopeRef glossary cells changed; one new acceptance criterion, one targeted fixture row and two applicability paragraphs added.",
+    "All existing event rows, E333, numbering, namespaces, canonical fields, conditional-presence rules, owner codecs, common pin and machine rules are unchanged.",
+    "No host/build source, shared schema or review document edited. No unchanged catalogue/model rerun."
+  ],
+  "residuals": [
+    "Root integration and independent review remain required before publication.",
+    "Logical scope does not qualify an installed provider codec. Its real declared fields, current native authority and owner-approved compatible mapping remain independently required.",
+    "No synthetic ticket, nested owner wire shape, new grant issuer or fake publication is introduced.",
+    "The 13 existing registry diagnostics remain unresolved and are distinct from the empty document/semantic diagnostics."
+  ],
+  "files": [
+    "spec/functional/FR-1546-factory-event-catalogue.md",
+    "spec/formal/factory-generic-case-scope.fsl",
+    "spec/formal/factory-generic-case-scope.run.json",
+    "spec/formal/factory-generic-case-scope.negativeTicketOnlyBinding.run.json",
+    "spec/formal/factory-generic-case-scope.negativeScopeIsGrant.run.json",
+    "spec/formal/factory-generic-case-scope.negativeSameNameDefinition.run.json",
+    "spec/formal/factory-generic-case-scope.negativeCaseKindIgnored.run.json",
+    "spec/formal/factory-generic-case-scope.negativeStalePinsAccepted.run.json",
+    "spec/formal/factory-generic-case-scope.negativeNativeProofOmitted.run.json",
+    "spec/formal/factory-generic-case-scope.negativeLegacyTicketWaived.run.json",
+    "spec/formal/factory-generic-case-scope.negativeSyntheticTicketAccepted.run.json",
+    "spec/formal/factory-generic-case-scope.negativeWorktreeWaived.run.json",
+    "spec/formal/factory-generic-case-scope.negativeUnknownProfileAccepted.run.json",
+    "spec/formal/factory-generic-case-scope.result.json"
+  ]
+}

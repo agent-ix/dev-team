@@ -1,0 +1,155 @@
+// FR-1546-AC-7: bounded logical case references and independent provider admission.
+// Match values abstract owner-verified comparisons at the governing evidence cut.
+// They are not a role/task-kind vocabulary or a proposed nested wire codec.
+// Epoch comparison here models a phase in which an issued epoch is applicable;
+// proposal absence and historical original-pin rules remain with M12/FR-020.
+language "ix:native" edition "1-draft";
+profile v = "filament.value.complete/v1";
+enum Match { Exact, SameNameWrongIdentity, StaleRevision, Missing, Unknown }
+enum Proof { Verified, Refuted, Unknown }
+enum CaseForm { TicketBacked, NonTicket }
+enum Profile { Generic, RequiresTicket, RequiresTicketAndWorktree, Unknown }
+enum Ticket { Absent, RealAssociated, Synthetic, Default, ForeignCase }
+enum Worktree { Absent, ExactOwned, Foreign, Unknown }
+function matches using v(): Sequence<Match>[5, 5] pure {
+  sequence[Match::Exact, Match::SameNameWrongIdentity, Match::StaleRevision, Match::Missing, Match::Unknown]
+}
+function proofs using v(): Sequence<Proof>[3, 3] pure { sequence[Proof::Verified, Proof::Refuted, Proof::Unknown] }
+function forms using v(): Sequence<CaseForm>[2, 2] pure { sequence[CaseForm::TicketBacked, CaseForm::NonTicket] }
+function tickets using v(): Sequence<Ticket>[5, 5] pure {
+  sequence[Ticket::Absent, Ticket::RealAssociated, Ticket::Synthetic, Ticket::Default, Ticket::ForeignCase]
+}
+function scopeChecked using v(caseOwner: Match, casePin: Match, taskKind: Match, membership: Proof): Boolean pure {
+  caseOwner = Match::Exact and casePin = Match::Exact and taskKind = Match::Exact and membership = Proof::Verified
+}
+function logicalBinding using v(caseForm: CaseForm, rolePin: Match, taskPin: Match, exactCase: Match,
+  assignmentPin: Match, applicableEpoch: Match, requesterOperation: Match, membership: Proof): Boolean pure {
+  rolePin = Match::Exact and taskPin = Match::Exact and exactCase = Match::Exact
+    and assignmentPin = Match::Exact and applicableEpoch = Match::Exact
+    and requesterOperation = Match::Exact and membership = Proof::Verified
+}
+function validBinding using v(caseForm: CaseForm): Boolean pure {
+  logicalBinding(caseForm, Match::Exact, Match::Exact, Match::Exact, Match::Exact,
+    Match::Exact, Match::Exact, Proof::Verified)
+}
+// A verified associated ticket may exist for a non-ticket case; association is
+// independent owner evidence, never an invented conversion of its case identity.
+function mappingCompatible using v(providerProfile: Profile, ticketRef: Ticket, worktreeRef: Worktree,
+  profileEvidence: Proof): Boolean pure {
+  profileEvidence = Proof::Verified
+    and (ticketRef = Ticket::Absent or ticketRef = Ticket::RealAssociated)
+    and (providerProfile = Profile::Generic
+      or (providerProfile = Profile::RequiresTicket and ticketRef = Ticket::RealAssociated)
+      or (providerProfile = Profile::RequiresTicketAndWorktree and ticketRef = Ticket::RealAssociated
+        and worktreeRef = Worktree::ExactOwned))
+}
+function admit using v(bindingData: Boolean, scopeData: Boolean, operationGrant: Match,
+  nativeTargetProof: Proof, providerProfile: Profile, ticketRef: Ticket, worktreeRef: Worktree,
+  profileEvidence: Proof): Boolean pure {
+  bindingData and scopeData and operationGrant = Match::Exact and nativeTargetProof = Proof::Verified
+    and mappingCompatible(providerProfile, ticketRef, worktreeRef, profileEvidence)
+}
+function goodScope using v(): Boolean pure {
+  scopeChecked(Match::Exact, Match::Exact, Match::Exact, Proof::Verified)
+}
+function genericAdmission using v(caseForm: CaseForm): Boolean pure {
+  admit(validBinding(caseForm), goodScope(), Match::Exact, Proof::Verified,
+    Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified)
+}
+function exactBindingCases using v(): Boolean pure {
+  forall(pin in matches():
+    (logicalBinding(CaseForm::NonTicket, pin, Match::Exact, Match::Exact, Match::Exact,
+      Match::Exact, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (logicalBinding(CaseForm::NonTicket, Match::Exact, pin, Match::Exact, Match::Exact,
+      Match::Exact, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, pin, Match::Exact,
+      Match::Exact, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, Match::Exact, pin,
+      Match::Exact, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, Match::Exact, Match::Exact,
+      pin, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, Match::Exact, Match::Exact,
+      Match::Exact, pin, Proof::Verified) = (pin = Match::Exact))
+    and (scopeChecked(pin, Match::Exact, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (scopeChecked(Match::Exact, pin, Match::Exact, Proof::Verified) = (pin = Match::Exact))
+    and (scopeChecked(Match::Exact, Match::Exact, pin, Proof::Verified) = (pin = Match::Exact)))
+    and forall(evidence in proofs():
+      (logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, Match::Exact, Match::Exact,
+        Match::Exact, Match::Exact, evidence) = (evidence = Proof::Verified))
+      and (scopeChecked(Match::Exact, Match::Exact, Match::Exact, evidence) = (evidence = Proof::Verified)))
+}
+function independentAuthorityCases using v(): Boolean pure {
+  forall(grantPin in matches():
+    (admit(validBinding(CaseForm::NonTicket), goodScope(), grantPin, Proof::Verified,
+      Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified) = (grantPin = Match::Exact)))
+  and forall(evidence in proofs():
+    (admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, evidence,
+      Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified) = (evidence = Proof::Verified))
+    and (admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+      Profile::Generic, Ticket::Absent, Worktree::Absent, evidence) = (evidence = Proof::Verified)))
+  and not admit(false, goodScope(), Match::Exact, Proof::Verified,
+    Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified)
+  and not admit(validBinding(CaseForm::NonTicket), false, Match::Exact, Proof::Verified,
+    Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified)
+}
+function legacyMappingCases using v(): Boolean pure {
+  forall(ticketRef in tickets():
+    (admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+      Profile::RequiresTicket, ticketRef, Worktree::Absent, Proof::Verified) = (ticketRef = Ticket::RealAssociated))
+    and (admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+      Profile::Generic, ticketRef, Worktree::Absent, Proof::Verified)
+      = (ticketRef = Ticket::Absent or ticketRef = Ticket::RealAssociated)))
+  and not admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+    Profile::Unknown, Ticket::RealAssociated, Worktree::ExactOwned, Proof::Verified)
+  and not admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+    Profile::RequiresTicketAndWorktree, Ticket::RealAssociated, Worktree::Absent, Proof::Verified)
+  and not admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+    Profile::RequiresTicketAndWorktree, Ticket::RealAssociated, Worktree::Foreign, Proof::Verified)
+  and not admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+    Profile::RequiresTicketAndWorktree, Ticket::RealAssociated, Worktree::Unknown, Proof::Verified)
+  and admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact, Proof::Verified,
+    Profile::RequiresTicketAndWorktree, Ticket::RealAssociated, Worktree::ExactOwned, Proof::Verified)
+}
+function checkGenericCaseScope using v(): Boolean pure {
+  forall(caseForm in forms(): validBinding(caseForm) and genericAdmission(caseForm))
+    and exactBindingCases() and independentAuthorityCases() and legacyMappingCases()
+}
+// Mutants compare weakened/overrestricted candidate rules to the same oracle.
+// Each is expected false; these are adverse input witnesses, not source rewrites.
+function negativeTicketOnlyBinding using v(): Boolean pure {
+  forall(caseForm in forms(): ((validBinding(caseForm) and caseForm = CaseForm::TicketBacked) = validBinding(caseForm)))
+}
+function negativeScopeIsGrant using v(): Boolean pure {
+  goodScope() = admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Missing, Proof::Verified,
+    Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified)
+}
+function negativeSameNameDefinition using v(): Boolean pure {
+  true = logicalBinding(CaseForm::NonTicket, Match::SameNameWrongIdentity, Match::Exact, Match::Exact,
+    Match::Exact, Match::Exact, Match::Exact, Proof::Verified)
+}
+function negativeCaseKindIgnored using v(): Boolean pure {
+  true = logicalBinding(CaseForm::NonTicket, Match::Exact, Match::Exact, Match::Exact,
+    Match::Exact, Match::Exact, Match::Exact, Proof::Refuted)
+}
+function negativeStalePinsAccepted using v(): Boolean pure {
+  true = logicalBinding(CaseForm::NonTicket, Match::Exact, Match::StaleRevision, Match::Exact,
+    Match::Exact, Match::Exact, Match::Exact, Proof::Verified)
+}
+function negativeNativeProofOmitted using v(): Boolean pure {
+  genericAdmission(CaseForm::NonTicket) = admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact,
+    Proof::Unknown, Profile::Generic, Ticket::Absent, Worktree::Absent, Proof::Verified)
+}
+function negativeLegacyTicketWaived using v(): Boolean pure {
+  genericAdmission(CaseForm::NonTicket) = admit(validBinding(CaseForm::NonTicket), goodScope(), Match::Exact,
+    Proof::Verified, Profile::RequiresTicket, Ticket::Absent, Worktree::Absent, Proof::Verified)
+}
+function negativeSyntheticTicketAccepted using v(): Boolean pure {
+  forall(ticketRef in tickets():
+    ((ticketRef != Ticket::Absent) = mappingCompatible(Profile::RequiresTicket, ticketRef, Worktree::Absent, Proof::Verified)))
+}
+function negativeWorktreeWaived using v(): Boolean pure {
+  true = mappingCompatible(Profile::RequiresTicketAndWorktree, Ticket::RealAssociated, Worktree::Absent, Proof::Verified)
+}
+function negativeUnknownProfileAccepted using v(): Boolean pure {
+  true = mappingCompatible(Profile::Unknown, Ticket::RealAssociated, Worktree::ExactOwned, Proof::Verified)
+}
