@@ -175,6 +175,7 @@ setup() {
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" --arg child "$child_hook_command" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
     def event($handlers): [{hooks:$handlers}];
+    def matched_event($matcher; $handlers): [{matcher:$matcher,hooks:$handlers}];
     [$relay | select(length > 0) | handler(.;2)] as $relay_handlers |
     (if $child == "" then [] else [handler($child;8)] end) as $child_handlers |
     {hooks:(
@@ -182,9 +183,12 @@ setup() {
       (if $session_start == "" then {} else
         {SessionStart:event([handler($session_start;7)])} end) +
       (if $child == "" then {} else
-        {PreToolUse:event($child_handlers)} end) +
+        {PreToolUse:matched_event("spawn_agent";$child_handlers)} end) +
       (if $relay == "" then {} else
-        {UserPromptSubmit:event($relay_handlers), PostToolUse:event($relay_handlers + $child_handlers)} end)
+        {UserPromptSubmit:event($relay_handlers), PostToolUse:(
+          event($relay_handlers) +
+          (if $child == "" then [] else matched_event("spawn_agent";$child_handlers) end)
+        )} end)
     )}')
   config_content="cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"

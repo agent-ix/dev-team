@@ -47,10 +47,10 @@ home="$root/valid-home"
 hooks="$home/hooks.json"
 expected="'${bin}/ix-board' lead child-hook --program AIDLC --lane 'titan:dev:lead'"
 jq -e --arg child "$expected" --arg relay "'${bin}/agent-msg' hook codex" '
-  .hooks.PreToolUse[0].hooks == [{type:"command",command:$child,timeout:8}] and
-  .hooks.PostToolUse[0].hooks == [
-    {type:"command",command:$relay,timeout:2},
-    {type:"command",command:$child,timeout:8}
+  .hooks.PreToolUse == [{matcher:"spawn_agent",hooks:[{type:"command",command:$child,timeout:8}]}] and
+  .hooks.PostToolUse == [
+    {hooks:[{type:"command",command:$relay,timeout:2}]},
+    {matcher:"spawn_agent",hooks:[{type:"command",command:$child,timeout:8}]}
   ] and
   .hooks.UserPromptSubmit[0].hooks == [{type:"command",command:$relay,timeout:2}] and
   (.hooks.SessionStart[0].hooks[0].command | contains("herdr-session"))
