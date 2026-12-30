@@ -1,4 +1,4 @@
-//! Confined stock-Codex regression for FR-019-AC-7, FR-019-AC-9 and FR-019-AC-10.
+//! Confined stock-Codex regression for FR-019-AC-7 and FR-019-AC-9 through FR-019-AC-11.
 //! Compile through ix-build with rustc, then pass the launcher and an empty private fixture directory.
 
 use std::env;
@@ -7,15 +7,18 @@ use std::io::Write;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
 const THREAD: &str = "00000000-0000-0000-0000-000000000001";
+const OTHER_THREAD: &str = "00000000-0000-0000-0000-000000000002";
 const MODEL: &str = "model with spaces";
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
+        "agent-msg" => work_snapshot(&args[1..]),
         "codex" => {
             let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
             fs::write(&capture, args[1..].join("\n")).unwrap();
@@ -32,6 +35,38 @@ fn main() {
     }
 }
 
+fn work_snapshot(args: &[String]) {
+    assert_eq!(
+        args,
+        [
+            "work",
+            "--lead",
+            "titan:test:worker",
+            "--session",
+            THREAD,
+            "snapshot"
+        ]
+    );
+    let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
+    assert_eq!(
+        fs::read_to_string(capture.with_extension("session")).unwrap(),
+        THREAD
+    );
+    fs::write(capture.with_extension("work"), THREAD).unwrap();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    let observed = if env::var_os("ROLE_TEST_STALE_WORK").is_some() {
+        now - 30_000
+    } else {
+        now
+    };
+    println!(
+        r#"{{"version":3,"observed_at_ms":{observed},"binding":{{"machine":"titan","address":"titan:test:worker","pane":"w1:p1","kind":"codex","session":"{THREAD}","process_id":2}}}}"#
+    );
+}
+
 fn herdr(args: &[String]) {
     let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -44,9 +79,31 @@ fn herdr(args: &[String]) {
         ),
         ["agent", "list"] => println!(r#"{{"result":{{"agents":[]}}}}"#),
         ["agent", "get", "w1:p1"] => {
+            let resumed = fs::read_to_string(&capture)
+                .unwrap()
+                .starts_with("resume\n");
+            let session = if resumed && !capture.with_extension("session").exists() {
+                "null".to_owned()
+            } else {
+                format!(
+                    r#"{{"agent":"codex","source":"herdr:codex","kind":"id","value":"{THREAD}"}}"#
+                )
+            };
             println!(
-                r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex","agent_status":"idle","agent_session":{{"value":"{THREAD}"}}}}}}}}"#
+                r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex","agent_status":"idle","agent_session":{session}}}}}}}"#
             )
+        }
+        ["pane", "report-agent-session", "w1:p1", "--source", "herdr:codex", "--agent", "codex", "--agent-session-id", THREAD, "--seq", seq] =>
+        {
+            assert!(seq.parse::<u64>().unwrap() > 0);
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "proof"
+            );
+            assert!(fs::read_to_string(&capture)
+                .unwrap()
+                .starts_with("resume\n"));
+            fs::write(capture.with_extension("session"), THREAD).unwrap();
         }
         ["agent", "rename", "w1:p1", "worker"] => {
             if env::var_os("ROLE_TEST_LEGACY").is_none() {
@@ -86,8 +143,13 @@ fn herdr(args: &[String]) {
                 "shell"
             );
             let home = PathBuf::from(env::var("ROLE_TEST_HOME").unwrap());
+            let proof_thread = if env::var_os("ROLE_TEST_WRONG_THREAD").is_some() {
+                OTHER_THREAD
+            } else {
+                THREAD
+            };
             let mut shell = Command::new("bash");
-            shell.env("CODEX_THREAD_ID", THREAD);
+            shell.env("CODEX_THREAD_ID", proof_thread);
             if env::var_os("ROLE_TEST_WRONG_BOARD").is_none() {
                 shell.env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
                 let nested = shell
@@ -108,7 +170,7 @@ fn herdr(args: &[String]) {
                 );
                 shell = Command::new("bash");
                 shell
-                    .env("CODEX_THREAD_ID", THREAD)
+                    .env("CODEX_THREAD_ID", proof_thread)
                     .env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
             } else {
                 shell.env_remove("BASH_ENV");
@@ -144,6 +206,7 @@ fn verify(launcher: &Path, root: &Path) {
     let fixture = env::current_exe().unwrap();
     symlink(&fixture, bin.join("herdr")).unwrap();
     symlink(&fixture, bin.join("codex")).unwrap();
+    symlink(&fixture, bin.join("agent-msg")).unwrap();
     symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let inherited = root.join("inherited-bash");
     fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\n")).unwrap();
@@ -248,6 +311,14 @@ fn verify(launcher: &Path, root: &Path) {
             assert!(command.status().unwrap().success());
             assert!(capture.with_extension("named").is_file());
             assert_eq!(
+                capture.with_extension("session").is_file(),
+                thread.is_some()
+            );
+            assert_eq!(
+                capture.with_extension("work").is_file(),
+                thread.is_some() && is_lead
+            );
+            assert_eq!(
                 fs::read_to_string(capture.with_extension("env")).unwrap(),
                 format!(
                     "titan:test:worker\n{}\n{}/.role-bin/codex-bash-env\n{}",
@@ -277,6 +348,32 @@ fn verify(launcher: &Path, root: &Path) {
                 effective.as_deref(),
                 Some(if is_lead { "false" } else { "true" })
             );
+        }
+
+        if is_lead {
+            let capture = root.join("foreign-resume.args");
+            let failed = launch(&capture, Some(THREAD))
+                .env("ROLE_TEST_WRONG_THREAD", "1")
+                .output()
+                .unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr)
+                .contains("native Board path could not be verified"));
+            assert!(!capture.with_extension("named").exists());
+            assert!(!capture.with_extension("session").exists());
+            assert!(!capture.with_extension("work").exists());
+
+            let capture = root.join("stale-resume.args");
+            let failed = launch(&capture, Some(THREAD))
+                .env("ROLE_TEST_STALE_WORK", "1")
+                .output()
+                .unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr)
+                .contains("native session or Relay work binding could not be verified"));
+            assert!(capture.with_extension("session").is_file());
+            assert!(capture.with_extension("work").is_file());
+            assert!(!capture.with_extension("named").exists());
         }
 
         if role != "reviewer" {
