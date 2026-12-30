@@ -1,4 +1,4 @@
-//! Confined stock-Codex regression for FR-019-AC-7 and FR-019-AC-9.
+//! Confined stock-Codex regression for FR-019-AC-7, FR-019-AC-9 and FR-019-AC-10.
 //! Compile through ix-build with rustc, then pass the launcher and an empty private fixture directory.
 
 use std::env;
@@ -33,9 +33,27 @@ fn herdr(args: &[String]) {
         ),
         ["agent", "list"] => println!(r#"{{"result":{{"agents":[]}}}}"#),
         ["agent", "get", "w1:p1"] => {
-            println!(r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex"}}}}}}"#)
+            println!(
+                r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex","agent_status":"idle","agent_session":{{"value":"{THREAD}"}}}}}}}}"#
+            )
         }
-        ["agent", "rename", "w1:p1", "worker"] => assert!(capture.is_file()),
+        ["agent", "rename", "w1:p1", "worker"] => {
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "proof"
+            );
+            fs::write(capture.with_extension("named"), "worker").unwrap();
+        }
+        ["pane", "send-keys", "w1:p1", "!"] => {
+            fs::write(capture.with_extension("mode"), "shell").unwrap();
+        }
+        ["pane", "wait-output", "w1:p1", "--source", "visible", "--match", "Shell mode", "--timeout", "5000"] =>
+        {
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "shell"
+            );
+        }
         ["pane", "process-info", "--pane", "w1:p1"] if !capture.exists() => {
             println!(
                 r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","shell_pid":1,"foreground_processes":[{{"pid":1}}]}}}}}}"#
@@ -44,8 +62,24 @@ fn herdr(args: &[String]) {
         ["pane", "process-info", "--pane", "w1:p1"] => {
             let cwd = env::var("ROLE_TEST_CWD").unwrap();
             println!(
-                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":2,"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
             );
+        }
+        ["pane", "run", "w1:p1", command] if capture.exists() => {
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "shell"
+            );
+            let home = PathBuf::from(env::var("ROLE_TEST_HOME").unwrap());
+            let mut shell = Command::new("bash");
+            shell.env("CODEX_THREAD_ID", THREAD);
+            if env::var_os("ROLE_TEST_WRONG_BOARD").is_none() {
+                shell.env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
+            } else {
+                shell.env_remove("BASH_ENV");
+            }
+            assert!(shell.args(["-c", command]).status().unwrap().success());
+            fs::write(capture.with_extension("mode"), "proof").unwrap();
         }
         ["pane", "run", "w1:p1", command] => {
             assert!(Command::new("bash")
@@ -75,6 +109,7 @@ fn verify(launcher: &Path, root: &Path) {
     let fixture = env::current_exe().unwrap();
     symlink(&fixture, bin.join("herdr")).unwrap();
     symlink(&fixture, bin.join("codex")).unwrap();
+    symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let path = env::join_paths(
         [bin]
             .into_iter()
@@ -137,11 +172,16 @@ fn verify(launcher: &Path, root: &Path) {
         );
 
         // FR-019-AC-9. Test the argument vectors actually emitted for start and resume.
-        for (mode, thread) in [("start", None), ("resume", Some(THREAD))] {
+        for (mode, thread) in [
+            ("start", None),
+            ("resume", Some(THREAD)),
+            ("wrong-board", None),
+        ] {
             let capture = root.join(format!("{role}-{mode}.args"));
             let mut command = launcher_command();
             command
                 .env("ROLE_TEST_ARGS", &capture)
+                .env("ROLE_TEST_HOME", &home)
                 .env("ROLE_TEST_CWD", &project);
             command
                 .arg("launch")
@@ -150,10 +190,32 @@ fn verify(launcher: &Path, root: &Path) {
                 .arg(&project)
                 .args([MODEL, "medium"]);
             command.args(thread);
+            if mode == "wrong-board" {
+                let output = command.env("ROLE_TEST_WRONG_BOARD", "1").output().unwrap();
+                assert!(!output.status.success());
+                assert!(String::from_utf8_lossy(&output.stderr)
+                    .contains("native Board path could not be verified"));
+                assert_eq!(
+                    fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                    "proof"
+                );
+                assert!(!capture.with_extension("named").exists());
+                continue;
+            }
             assert!(command.status().unwrap().success());
+            assert!(capture.with_extension("named").is_file());
             let captured = fs::read_to_string(&capture).unwrap();
             let argv: Vec<_> = captured.lines().collect();
             assert_eq!(argv.first().copied() == Some("resume"), thread.is_some());
+            assert!(argv
+                .windows(2)
+                .any(|pair| pair == ["-c", "allow_login_shell=false"]));
+            assert!(argv
+                .windows(2)
+                .any(|pair| pair[0] == "-c"
+                    && pair[1].starts_with("shell_environment_policy.set.PATH=")));
+            assert!(argv.windows(2).any(|pair| pair[0] == "-c"
+                && pair[1].starts_with("shell_environment_policy.set.BASH_ENV=")));
             let override_arg = argv
                 .windows(2)
                 .find_map(|pair| (pair == ["-c", OVERRIDE]).then_some(pair[1]));
