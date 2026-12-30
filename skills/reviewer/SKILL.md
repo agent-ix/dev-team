@@ -633,7 +633,9 @@ records what you checked. An artifact whose first defect appears in this pass
 gets one too. Record all of the pass's artifacts in **one** call, with a
 `--method` and `--file` pair for each, in the same order; `--round` and
 `--mergeable` are given once for the call, so artifacts at different round
-numbers need separate calls:
+numbers need separate calls. With an older `ix-board`, post one record per call,
+as the [step 5](#5-record-every-method-in-one-ix-board-review-post-call) fallback
+says:
 
 ```bash
 ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
@@ -654,9 +656,9 @@ record has 4, else the highest, so it describes one record only. A single
 | Exit | What to do |
 |---|---|
 | 0 | Done: note `sr_id`, `comment_id` and `label`. |
-| 2 | This record was refused and not posted; in `records`, the others may have been posted. A duplicate means the record exists: note its `sr_id` and, after a review, set the SR file's frontmatter `id` to it. A review of the same method at another head goes in a disposition round instead. |
+| 2 | This record was refused and not posted; in `records`, the others may have been posted. A duplicate means the record exists: when the record is from your run (the marker of its `comment_id` carries your `--run`), note its `sr_id` and, after a review, set the SR file's frontmatter `id` to it. In a review pass, if it is another run's record for the same method, stop and report (REV-R01); never attach dispositions to it. A review of the same method at another head goes in a disposition round instead; when that refuses the whole call, drop that method and send the rest again. |
 | 3 | Fix the SR file for the rule the message names, then run the command again. |
-| 4 | With a `comment_id`, the comment posted but its read-back failed: report that comment id and do not post it again. `write_unknown`: Linear did not confirm the comment; run the same call again, and a comment that arrived is refused as a duplicate. Otherwise this record was not posted; records after it in the call were not sent, so run the same call again. |
+| 4 | With a `comment_id`, the comment is on the ticket but its read-back or the `has-review` label failed (the message says which), and the SR file's `id` was not written. Report the comment id and run the same call again: nothing is posted twice, and the record is refused as a duplicate, so follow the exit 2 row. A rerun that posts no record does not add `has-review`; report a missing label. `write_unknown`: Linear did not confirm the comment; run the same call again, and a comment that arrived is refused as a duplicate. Otherwise this record was not posted; records after it in the call were not sent, so run the same call again. |
 | 6 | SR id collision: run the same command again. |
 | 7 | Posted; set the SR file's frontmatter `id` to the record's `sr_id` before any disposition round. |
 
