@@ -173,6 +173,11 @@ role definition declaring the worker role, program, full lane and hook grants.
 The home SHALL supply current FR-019 guidance for that role and configure the
 native worker Stop guard for the exact declared identity. The generator SHALL
 reject unknown or inconsistent definitions and install only the granted hooks.
+Setup SHALL install a role-private Bash startup file that sources the inherited
+startup file before prepending the role-private `ix-board` directory, whose
+executable link targets the same configured Board binary used by the Stop hook.
+Launch SHALL preserve the inherited startup environment for existing role homes
+that have not yet received this setup file.
 
 ## Acceptance Criteria
 

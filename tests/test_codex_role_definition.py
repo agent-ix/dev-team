@@ -155,6 +155,18 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
                 self.assertFalse(self.home.exists())
 
     @pytest.mark.trace("FR-019-AC-7")
+    def test_setup_refuses_a_role_bin_symlink(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        self.home.mkdir()
+        (self.home / ".role-bin").symlink_to(outside, target_is_directory=True)
+        self.define("reviewer", ["board_stop"])
+        setup = self.generate()
+        self.assertNotEqual(setup.returncode, 0)
+        self.assertIn("role-private directory", setup.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    @pytest.mark.trace("FR-019-AC-7")
     def test_regeneration_is_idempotent_and_grant_changes_do_not_edit_hooks(self):
         host_hooks = self.host / "hooks.json"
         host_hooks.write_text('{"hooks":{} }\n')
@@ -183,17 +195,25 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         state = self.root / "herdr-running"
         env_capture = self.root / "codex-env.txt"
         argv_capture = self.root / "codex-argv.bin"
+        shell_capture = self.root / "codex-shell-board.txt"
         checkout = self.root / "checkout with spaces"
         checkout.mkdir()
         model = "model with spaces"
         thread = "01a2c000-1234-5678-9abc-0123456789ab"
         launch_env = self.env.copy()
+        self.make_helper("ix-board", "exit 0\n")
+        inherited_bash_env = self.root / "host-bash-env"
+        inherited_bash_env.write_text(
+            f"PATH={shlex.quote(str(self.binaries))}:${{PATH}}\nexport PATH\n"
+        )
         launch_env.update(
             {
                 "IX_BUILD_OWNER": "host-fallback-must-not-win",
                 "ROLE_LAUNCH_STATE": str(state),
                 "ROLE_ENV_CAPTURE": str(env_capture),
                 "ROLE_ARGV_CAPTURE": str(argv_capture),
+                "ROLE_SHELL_CAPTURE": str(shell_capture),
+                "BASH_ENV": str(inherited_bash_env),
                 "ROLE_TEST_CWD": str(checkout),
                 "ROLE_TEST_MODEL": model,
                 "ROLE_TEST_THREAD": "",
@@ -220,14 +240,18 @@ esac
         self.make_helper("herdr", herdr)
         self.make_helper(
             "codex",
-            'printf "%s\\n%s\\n" "$IX_BUILD_OWNER" "$CODEX_HOME" > "$ROLE_ENV_CAPTURE"\n'
-            'printf "%s\\0" "$@" > "$ROLE_ARGV_CAPTURE"\n',
+            '''printf "%s\\n%s\\n" "$IX_BUILD_OWNER" "$CODEX_HOME" > "$ROLE_ENV_CAPTURE"
+printf "%s\\0" "$@" > "$ROLE_ARGV_CAPTURE"
+bash -c 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$board"' >> "$ROLE_SHELL_CAPTURE"
+bash -lc 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$board"' >> "$ROLE_SHELL_CAPTURE"
+''',
         )
 
         for resume_thread in (None, thread):
             state.unlink(missing_ok=True)
             argv_capture.unlink(missing_ok=True)
             env_capture.unlink(missing_ok=True)
+            shell_capture.unlink(missing_ok=True)
             launch_env["ROLE_TEST_THREAD"] = resume_thread or ""
             command = [
                 str(GENERATOR),
@@ -250,12 +274,39 @@ esac
             )
             self.assertEqual(launched.returncode, 0, launched.stderr)
             self.assertEqual(env_capture.read_text().splitlines(), [LANE, str(self.home)])
+            self.assertEqual(
+                shell_capture.read_text().splitlines(),
+                [str(self.home / ".role-bin/ix-board"), self.board] * 2,
+            )
+            self.assertEqual((self.home / ".role-bin/ix-board").readlink(), Path(self.board))
             argv = argv_capture.read_bytes().split(b"\0")[:-1]
             self.assertIn(model.encode(), argv)
             self.assertEqual(argv.count(model.encode()), 1)
             self.assertEqual(b"resume" in argv, resume_thread is not None)
             if resume_thread:
                 self.assertIn(resume_thread.encode(), argv)
+
+        # A role home created before the private startup file existed must
+        # retain its inherited startup until setup is run again.
+        (self.home / ".bash_env").unlink()
+        (self.binaries / "ix-board").unlink()
+        (self.binaries / "ix-board").symlink_to(self.board)
+        state.unlink()
+        shell_capture.unlink()
+        launch_env["ROLE_TEST_THREAD"] = ""
+        launched = subprocess.run(
+            [str(GENERATOR), "launch", str(self.home), "w1:p1", "role-agent",
+             str(checkout), model, "high"],
+            env=launch_env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(launched.returncode, 0, launched.stdout + launched.stderr)
+        self.assertEqual(
+            shell_capture.read_text().splitlines(),
+            [str(self.binaries / "ix-board"), self.board] * 2,
+        )
 
 
 if __name__ == "__main__":
