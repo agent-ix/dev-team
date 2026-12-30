@@ -195,6 +195,15 @@ pane's unchanged foreground process and native thread. When a requested or
 observed native thread is available, the readback SHALL match it. If the
 readback is missing or mismatched, the launcher SHALL report a failure.
 
+When explicitly resuming a role with private startup activated, the launcher
+SHALL use the thread verified by the native shell readback to attach a missing
+Herdr session identity to the same foreground process and pane. It SHALL
+verify the resulting native Codex identity before reporting success. For a
+role with the `relay` grant it SHALL also verify a fresh Relay work binding
+for the exact lane, pane, native thread and resumed process. A conflicting
+identity SHALL cause launch to fail. This attachment SHALL neither submit a
+model turn nor synthesize a SessionStart event.
+
 The optional `child_dispatch` grant SHALL be accepted only for `code_lead`
 with `board_stop`, `herdr_session` and `relay`; it SHALL install native
 `spawn_agent` PreToolUse and PostToolUse handlers using the same pinned Board
@@ -222,6 +231,7 @@ coordinator decision through the configured relay and continue eligible work.
 | FR-019-AC-8 | A build wait yields only after native Stop verifies the live build and wake for the exact assignment and session, with no other assigned move pending. The role re-reads the build and case after the wake. A queued build, an unregistered wake or a pending move cannot justify yielding in `waiting`. | e2e-testing |
 | FR-019-AC-9 | A generated `code_lead` Codex home disables both `request_user_input` and `request_user_input_async`, independent of the `child_dispatch` grant. A configured lead's start and resume keep the tools disabled when trusted project configuration enables them. Generated coder and reviewer homes and launches omit this role setting. | e2e-testing |
 | FR-019-AC-10 | With private startup activated, a stock Codex tool and nested Bash resolve the exact role-private link to the Stop executable on start and resume even when inherited Bash startup puts a different Board first. Launch succeeds only after its native pane and thread return a fresh matching executable readback. | e2e-testing |
+| FR-019-AC-11 | A passive stock Codex resume with private startup activated reports the verified original thread on the exact Herdr pane. A relay-granted resume reads back the replacement process binding before launch succeeds. The attachment uses the fresh native executable and thread readback without issuing a model request. | e2e-testing |
 
 For FR-019-AC-8, drive an admitted build through the native Stop and wake
 path. Retain the running attempt, active registration, accepted Stop, and
