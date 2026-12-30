@@ -73,10 +73,15 @@ role_definition() {
     select(.program | test("\\A[A-Za-z0-9_-]+\\z")) |
     select(.hooks | type == "array" and
       length == (unique | length) and
-      all(.[]; . == "board_stop" or . == "herdr_session" or . == "relay") and
+      all(.[]; . == "board_stop" or . == "herdr_session" or . == "relay" or . == "child_dispatch") and
       index("board_stop") != null and
       (index("relay") == null or index("herdr_session") != null)) |
-    .hooks |= sort
+    .hooks |= sort |
+    select((.hooks | index("child_dispatch")) == null or
+      (.role == "code_lead" and
+       (.hooks | index("board_stop") != null) and
+       (.hooks | index("herdr_session") != null) and
+       (.hooks | index("relay") != null)))
   ' <<<"$contents"
 }
 
@@ -84,7 +89,7 @@ setup() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
   local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup sessions_dir
-  local activation board_link binding_config config_content
+  local activation board_link binding_config config_content child_hook_command=
   local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
   [[ -f $definition_file && -r $definition_file ]] || die "Supply a readable role definition file"
@@ -96,14 +101,22 @@ setup() {
     code_lead) skill=code-lead ;;
     coder|reviewer) skill=$role ;;
   esac
+  local child_dispatch=false
+  if jq -e '.hooks | index("child_dispatch") != null' <<<"$definition" >/dev/null; then
+    child_dispatch=true
+  fi
   script=$(readlink -f "${BASH_SOURCE[0]}")
   repo=$(cd "$(dirname "$script")/.." && pwd -P)
   role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
     --arg contract "$repo/spec/functional/FR-019-role-turn-state-machine.md" \
-    --arg role "$role" --arg lane "$lane" --arg program "$program" '
+    --arg role "$role" --arg lane "$lane" --arg program "$program" \
+    --argjson child_dispatch "$child_dispatch" '
       "You are the " + $role + " for program " + $program + " in lane " + $lane +
       ". Read " + $skill + " and the FR-019 role-turn contract at " + $contract +
-      ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."')
+      ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn." +
+      (if $child_dispatch then
+        " For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program " + $program + " --lane " + $lane + " --child-id UUID with the same JSON object on stdin."
+      else "" end)')
   [[ $board == /* && -f $board && -x $board ]] || die "Supply an absolute path to the board binary"
   if jq -e '.hooks | index("herdr_session") != null' <<<"$definition" >/dev/null; then
     [[ $association == /* && -f $association && -r $association ]] ||
@@ -119,6 +132,9 @@ setup() {
     session_start="bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")"
   else
     [[ $relay == - ]] || die "Use - for the ungranted relay helper"
+  fi
+  if [[ $child_dispatch == true ]]; then
+    child_hook_command="$(shell_word "$board") lead child-hook --program $program --lane $(shell_word "$lane")"
   fi
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   host_home=$(cd "$host_home" && pwd -P)
@@ -157,19 +173,29 @@ setup() {
     'export PATH')
   binding_config=$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")
   stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
-  hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" '
+  hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" --arg child "$child_hook_command" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
     def event($handlers): [{hooks:$handlers}];
+    def matched_event($matcher; $handlers): [{matcher:$matcher,hooks:$handlers}];
     [$relay | select(length > 0) | handler(.;2)] as $relay_handlers |
+    (if $child == "" then [] else [handler($child;8)] end) as $child_handlers |
     {hooks:(
       {Stop:event($relay_handlers + [handler($stop;8)])} +
       (if $session_start == "" then {} else
         {SessionStart:event([handler($session_start;7)])} end) +
+      (if $child == "" then {} else
+        {PreToolUse:matched_event("spawn_agent";$child_handlers)} end) +
       (if $relay == "" then {} else
-        {UserPromptSubmit:event($relay_handlers), PostToolUse:event($relay_handlers)} end)
+        {UserPromptSubmit:event($relay_handlers), PostToolUse:(
+          event($relay_handlers) +
+          (if $child == "" then [] else matched_event("spawn_agent";$child_handlers) end)
+        )} end)
     )}')
   config_content="cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"
+  if [[ $role == code_lead ]]; then
+    config_content+=$'\n\n[tools.experimental_request_user_input]\nenabled = false'
+  fi
 
   # Validate all immutable generated files and links before creating the opt-in
   # startup path. A failed upgrade must leave an existing launch environment intact.
@@ -216,7 +242,7 @@ session_start() {
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
-  local codex command caller info started argument binding socket lane snapshot inherited_bash_env activation bash_env
+  local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -242,8 +268,10 @@ launch() {
   cwd=$(cd "$cwd" && pwd -P)
 
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
-  jq -e --arg socket "$socket" '.socket == $socket' "$binding" >/dev/null ||
-    die "This role home belongs to a different Herdr socket"
+  role=$(jq -er --arg socket "$socket" '
+    select(.socket == $socket) | .role |
+    select(. == "code_lead" or . == "coder" or . == "reviewer")
+  ' "$binding") || die "This role home has an invalid role or belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
   local -x HERDR_SOCKET_PATH="$socket"
   inherited_bash_env=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}
@@ -282,6 +310,9 @@ launch() {
   args+=("$codex")
   if [[ -n $thread ]]; then args+=(resume); fi
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
+  if [[ $role == code_lead ]]; then
+    args+=(-c tools.experimental_request_user_input.enabled=false)
+  fi
   if [[ -n $thread ]]; then args+=("$thread"); fi
   command="cd $(shell_word "$cwd") && "
   for argument in "${args[@]}"; do

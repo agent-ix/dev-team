@@ -182,6 +182,16 @@ result, including a later result on a resumed child.
 Do not register, update or remove worker rows. Skip status timers, dashboard
 messages and lifecycle commands. These observations belong to the tools.
 
+When the generated role has the `child_dispatch` grant, pass every ticket
+assignment to `spawn_agent` in its `message` as one JSON object with exactly
+`format`, `kind`, `tickets` and `task`: `format` is
+`aidlc-child-dispatch/1`; `kind` is `delivery` with one in-scope ticket or
+`audit` with a unique in-scope ticket list; `task` holds the instructions.
+Keep ticket ownership out of inferred task prose. The native hook records the
+returned child ID. To bind an already-live undeclared direct child, use the
+explicit `ix-board lead declare-child-binding --program <program> --lane
+<lane> --child-id <uuid>` command with the same envelope on stdin.
+
 ### Before ending a turn (LEAD-R25)
 
 Honor an operator pause or halt immediately. Otherwise continue authorized
