@@ -354,7 +354,7 @@ fn herdr(args: &[String]) {
                 );
                 if relay.is_symlink() {
                     nested_command.push_str(
-                        "; command -v agent-msg; /usr/bin/realpath \"$(command -v agent-msg)\"",
+                        "; command -v agent-msg; /usr/bin/readlink -f -- \"$(command -v agent-msg)\"",
                     );
                     expected.push_str(&format!(
                         "{}\n{}\n",
@@ -952,7 +952,7 @@ fn verify(launcher: &Path, root: &Path, setup_only: bool) {
             let bootstrap = role_bin.join("codex-bash-env");
             let previous = fs::read_to_string(&bootstrap).unwrap()
                 .replace("builtin unset -f agent-msg 2>/dev/null || :\nbuiltin unalias agent-msg 2>/dev/null || :\n", "")
-                .replace("/usr/bin/realpath", "readlink -f --")
+                .replace("/usr/bin/readlink", "readlink")
                 .replace("export IX_BOARD_REQUEST_PROGRAM='AIDLC'\nexport IX_BOARD_REQUEST_LANE='titan:test:worker'\n", "");
             fs::write(bootstrap, previous).unwrap();
             let capture = root.join("legacy-board-pin.args");

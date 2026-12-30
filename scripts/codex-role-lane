@@ -15,7 +15,7 @@ shell_word() {
 role_startup() {
   local role_bin=$1 relay_pinned=$2 program=${3:-} lane=${4:-}
   local canonicalize='readlink -f --'
-  if [[ -n $program ]]; then canonicalize=/usr/bin/realpath; fi
+  if [[ -n $program ]]; then canonicalize='/usr/bin/readlink -f --'; fi
   printf '%s\n' \
     'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
     "  _role_inherited=\$($canonicalize \"\$CODEX_ROLE_INHERITED_BASH_ENV\" 2>/dev/null || :)" \
@@ -115,7 +115,7 @@ private_relay_marker() {
 }
 
 existing_realpath() {
-  [[ -e $1 ]] && /usr/bin/realpath "$1"
+  [[ -e $1 ]] && /usr/bin/readlink -f -- "$1"
 }
 
 herdr_socket() {
@@ -357,9 +357,9 @@ verify_native_board() (
     attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
   fi
 
-  probe='umask 077; resolved=$(command -v ix-board) && test -e "$resolved" && target=$(/usr/bin/realpath "$resolved") && '
+  probe='umask 077; resolved=$(command -v ix-board) && test -e "$resolved" && target=$(/usr/bin/readlink -f -- "$resolved") && '
   if [[ -n $relay_link ]]; then
-    probe+='relay_resolved=$(command -v agent-msg) && test -e "$relay_resolved" && relay_real=$(/usr/bin/realpath "$relay_resolved") && '
+    probe+='relay_resolved=$(command -v agent-msg) && test -e "$relay_resolved" && relay_real=$(/usr/bin/readlink -f -- "$relay_resolved") && '
     probe+="[ \"\$relay_resolved\" = $(shell_word "$relay_link") ] && [ \"\$relay_real\" = $(shell_word "$relay_target") ] && "
   fi
   if [[ $attachment == absent ]]; then
