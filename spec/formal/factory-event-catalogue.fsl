@@ -710,6 +710,7 @@ enum BindingShape { Absent, LegacyTicket, Generic }
 enum PublisherChange { Activated, Changed, Removed, Refused }
 enum QualificationOutcome { Passed, Failed, Inconclusive }
 enum RowObservation { Matched, Different, Unreadable, Unrun }
+enum ComparedDecision { NoDecision, Continue, TerminalRefusal, OtherRefusal }
 enum ControlObservation { Detected, Missed, Unverified, Unrun }
 enum FitKind { ReviewProof, Qualification }
 enum FitFields { Absent, Partial, Complete }
@@ -750,6 +751,17 @@ function publisherV2Allowed using v(version: String, arm: PublisherChange, previ
        else if arm = PublisherChange::Changed then previousOwner and currentOwner
             and (sameAccountScope or separatelyAuthorizedSuccessor)
        else false)
+}
+
+// Decision values are read through the row evidence from the exact comparator cut.
+// NoDecision is usable only with independently verified absence.
+function compareRowDecision using v(traceResult: RowObservation, expected: ComparedDecision, expectedVerified: Boolean,
+                                   observed: ComparedDecision, observedVerified: Boolean): RowObservation pure {
+  if traceResult = RowObservation::Different then RowObservation::Different
+  else if expectedVerified and observedVerified
+    then (if expected = observed then traceResult else RowObservation::Different)
+  else if traceResult = RowObservation::Unrun then RowObservation::Unrun
+  else RowObservation::Unreadable
 }
 
 function compareV2 using v(leftRow: RowObservation, rightRow: RowObservation, coverageComplete: Boolean,
@@ -862,6 +874,26 @@ function checkComparatorV2 using v(): Boolean pure {
     RowObservation::Matched, true, ControlObservation::Detected)
 }
 
+function checkDeclaredDecisionV2 using v(): Boolean pure {
+  let refusal: ComparedDecision = ComparedDecision::TerminalRefusal in
+  let absence: ComparedDecision = ComparedDecision::NoDecision in
+  let sameTrace: RowObservation = RowObservation::Matched in
+  let otherRow: RowObservation = RowObservation::Unreadable in
+  let control: ControlObservation = ControlObservation::Detected in
+  let missingRefusal: RowObservation = compareRowDecision(sameTrace, refusal, true, absence, true) in
+  let unreadableRefusal: RowObservation = compareRowDecision(sameTrace, refusal, true, absence, false) in
+  let provedTraceMismatch: RowObservation = compareRowDecision(RowObservation::Different, refusal, true, absence, false) in
+  compareV2(missingRefusal, sameTrace, true, control) = QualificationOutcome::Failed
+  and compareV2(missingRefusal, otherRow, false, ControlObservation::Unverified) = QualificationOutcome::Failed
+  and compareV2(unreadableRefusal, sameTrace, true, control) = QualificationOutcome::Inconclusive
+  and compareV2(provedTraceMismatch, sameTrace, true, control) = QualificationOutcome::Failed
+  and compareRowDecision(sameTrace, refusal, true, ComparedDecision::OtherRefusal, true) = RowObservation::Different
+  and compareRowDecision(otherRow, refusal, true, absence, true) = RowObservation::Different
+  and compareRowDecision(sameTrace, refusal, false, absence, true) = RowObservation::Unreadable
+  and compareRowDecision(sameTrace, refusal, true, refusal, true) = RowObservation::Matched
+  and compareRowDecision(sameTrace, absence, true, absence, true) = RowObservation::Matched
+}
+
 function checkQualificationFitV2 using v(): Boolean pure {
   let proved: FitEvidence = FitEvidence::Exact in
   let wrong: FitEvidence = FitEvidence::Wrong in
@@ -934,7 +966,7 @@ function checkFailedRowScope using v(): Boolean pure {
 
 function checkVersionedCaseAndQualification using v(): Boolean pure {
   checkManagedCaseV2() and checkPublisherV2() and checkComparatorV2() and checkQualificationFitV2()
-  and checkFailedRowScope()
+  and checkDeclaredDecisionV2() and checkFailedRowScope()
 }
 
 enum ViewField { Omitted, Qualified, Unqualified }
