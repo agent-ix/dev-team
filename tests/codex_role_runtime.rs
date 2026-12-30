@@ -7,7 +7,6 @@ use std::io::Write;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
 const THREAD: &str = "00000000-0000-0000-0000-000000000001";
@@ -18,7 +17,7 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
-        "agent-msg" => work_snapshot(&args[1..]),
+        "agent-msg" => panic!("ordinary launch must not require an armed build-wait binding"),
         "ix-board" => board(&args[1..]),
         "codex" => {
             let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
@@ -70,39 +69,18 @@ fn board(args: &[String]) {
             }
             fs::write(capture.with_extension("receipt"), THREAD).unwrap();
         }
+        ["lead", "resume-verify", "--lane", "titan:test:worker", "--pane", "w1:p1", "--thread", THREAD, "--pid", "2"] =>
+        {
+            fs::write(capture.with_extension("verify-attempt"), THREAD).unwrap();
+            if !capture.with_extension("receipt").exists()
+                || env::var_os("ROLE_TEST_STALE_PROOF").is_some()
+            {
+                std::process::exit(1);
+            }
+            fs::write(capture.with_extension("verified"), THREAD).unwrap();
+        }
         _ => panic!("unexpected Board invocation {args:?}"),
     }
-}
-
-fn work_snapshot(args: &[String]) {
-    assert_eq!(
-        args,
-        [
-            "work",
-            "--lead",
-            "titan:test:worker",
-            "--session",
-            THREAD,
-            "snapshot"
-        ]
-    );
-    let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
-    fs::write(capture.with_extension("work"), THREAD).unwrap();
-    if !capture.with_extension("receipt").exists() && env::var_os("ROLE_TEST_STOCK").is_none() {
-        std::process::exit(1);
-    }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_millis();
-    let observed = if env::var_os("ROLE_TEST_STALE_WORK").is_some() {
-        now - 30_000
-    } else {
-        now
-    };
-    println!(
-        r#"{{"version":3,"observed_at_ms":{observed},"binding":{{"machine":"titan","address":"titan:test:worker","pane":"w1:p1","kind":"codex","session":"{THREAD}","process_id":2}}}}"#
-    );
 }
 
 fn herdr(args: &[String]) {
@@ -363,7 +341,7 @@ fn verify(launcher: &Path, root: &Path) {
                 thread.is_some() && declared_lead
             );
             assert_eq!(
-                capture.with_extension("work").is_file(),
+                capture.with_extension("verified").is_file(),
                 thread.is_some() && declared_lead
             );
             assert_eq!(
@@ -405,7 +383,7 @@ fn verify(launcher: &Path, root: &Path) {
                 .status()
                 .unwrap()
                 .success());
-            assert!(stock.with_extension("work").is_file());
+            assert!(!stock.with_extension("verify-attempt").exists());
             assert!(!stock.with_extension("prepared").exists());
             assert!(!stock.with_extension("receipt").exists());
 
@@ -419,18 +397,19 @@ fn verify(launcher: &Path, root: &Path) {
                 .contains("native Board path or declared resume proof could not be verified"));
             assert!(!capture.with_extension("named").exists());
             assert!(!capture.with_extension("attested").exists());
-            assert!(!capture.with_extension("work").exists());
+            assert!(!capture.with_extension("verify-attempt").exists());
 
             let capture = root.join("stale-resume.args");
             let failed = launch(&capture, Some(THREAD))
-                .env("ROLE_TEST_STALE_WORK", "1")
+                .env("ROLE_TEST_STALE_PROOF", "1")
                 .output()
                 .unwrap();
             assert!(!failed.status.success());
             assert!(String::from_utf8_lossy(&failed.stderr)
                 .contains("native Board path or declared resume proof could not be verified"));
             assert!(capture.with_extension("receipt").is_file());
-            assert!(capture.with_extension("work").is_file());
+            assert!(capture.with_extension("verify-attempt").is_file());
+            assert!(!capture.with_extension("verified").exists());
             assert!(!capture.with_extension("named").exists());
 
             for (case, condition, reached_shell) in [
