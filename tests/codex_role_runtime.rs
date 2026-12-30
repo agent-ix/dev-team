@@ -67,6 +67,8 @@ fn board(args: &[String]) {
             {
                 std::process::exit(1);
             }
+            assert!(Command::new("agent-msg").status().unwrap().success());
+            fs::write(capture.with_extension("relay-child"), THREAD).unwrap();
             fs::write(capture.with_extension("receipt"), THREAD).unwrap();
         }
         ["lead", "resume-verify", "--lane", "titan:test:worker", "--pane", "w1:p1", "--thread", THREAD, "--pid", "2"] =>
@@ -165,22 +167,30 @@ fn herdr(args: &[String]) {
             shell.env("CODEX_THREAD_ID", proof_thread);
             if env::var_os("ROLE_TEST_WRONG_BOARD").is_none() {
                 shell.env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
+                let relay = home.join(".role-bin/agent-msg");
+                let mut nested_command =
+                    "command -v ix-board; printf \"%s\\n\" \"$BASH_ENV\"".to_owned();
+                let mut expected = format!(
+                    "{}/.role-bin/ix-board\n{}/.role-bin/codex-bash-env\n",
+                    home.display(),
+                    home.display()
+                );
+                if relay.is_symlink() {
+                    nested_command.push_str(
+                        "; command -v agent-msg; readlink -e -- \"$(command -v agent-msg)\"",
+                    );
+                    expected.push_str(&format!(
+                        "{}\n{}\n",
+                        relay.display(),
+                        relay.canonicalize().unwrap().display()
+                    ));
+                }
                 let nested = shell
-                    .args([
-                        "-c",
-                        "bash -c 'command -v ix-board; printf \"%s\\n\" \"$BASH_ENV\"'",
-                    ])
+                    .args(["-c", &format!("bash -c '{nested_command}'")])
                     .output()
                     .unwrap();
                 assert!(nested.status.success());
-                assert_eq!(
-                    String::from_utf8(nested.stdout).unwrap(),
-                    format!(
-                        "{}/.role-bin/ix-board\n{}/.role-bin/codex-bash-env\n",
-                        home.display(),
-                        home.display()
-                    )
-                );
+                assert_eq!(String::from_utf8(nested.stdout).unwrap(), expected);
                 shell = Command::new("bash");
                 shell
                     .env("CODEX_THREAD_ID", proof_thread)
@@ -191,7 +201,12 @@ fn herdr(args: &[String]) {
             if env::var_os("ROLE_TEST_COMPETING_RACE").is_some() {
                 fs::write(capture.with_extension("competing"), OTHER_THREAD).unwrap();
             }
-            shell.args(["-c", command]).status().unwrap();
+            let probe = if env::var_os("ROLE_TEST_WRONG_RELAY").is_some() {
+                format!("agent-msg() {{ :; }}; {command}")
+            } else {
+                command.to_string()
+            };
+            shell.args(["-c", &probe]).status().unwrap();
             fs::write(capture.with_extension("mode"), "proof").unwrap();
         }
         ["pane", "run", "w1:p1", command] => {
@@ -225,9 +240,12 @@ fn verify(launcher: &Path, root: &Path) {
     symlink(&fixture, bin.join("agent-msg")).unwrap();
     let native_board = bin.join("native-board");
     symlink(&fixture, &native_board).unwrap();
+    let native_relay = bin.join("native relay");
+    symlink("/usr/bin/true", &native_relay).unwrap();
+    let relay_arg = native_relay.to_str().unwrap();
     symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let inherited = root.join("inherited-bash");
-    fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\n")).unwrap();
+    fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nagent-msg() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\nalias agent-msg='echo wrong-relay'\n")).unwrap();
     let path = env::join_paths(
         [bin.clone()]
             .into_iter()
@@ -240,13 +258,13 @@ fn verify(launcher: &Path, root: &Path) {
             "declared-lead",
             "code_lead",
             r#"["board_stop","herdr_session","relay","child_dispatch"]"#,
-            ["/usr/bin/true", "/usr/bin/true"],
+            [relay_arg, "/usr/bin/true"],
         ),
         (
             "ordinary-lead",
             "code_lead",
             r#"["board_stop","herdr_session","relay"]"#,
-            ["/usr/bin/true", "/usr/bin/true"],
+            [relay_arg, "/usr/bin/true"],
         ),
         ("coder", "coder", r#"["board_stop"]"#, ["-", "-"]),
         ("reviewer", "reviewer", r#"["board_stop"]"#, ["-", "-"]),
@@ -293,6 +311,18 @@ fn verify(launcher: &Path, root: &Path) {
         let generated = fs::read_to_string(&config).unwrap();
         let is_lead = role == "code_lead";
         let declared_lead = label == "declared-lead";
+        let role_bin = home.join(".role-bin");
+        let relay_link = role_bin.join("agent-msg");
+        let relay_marker = role_bin.join("codex-bash-env.relay");
+        assert_eq!(relay_link.is_symlink(), is_lead);
+        assert_eq!(relay_marker.is_file(), is_lead);
+        if is_lead {
+            assert_eq!(relay_link.read_link().unwrap(), native_relay);
+            assert_eq!(
+                fs::read_to_string(&relay_marker).unwrap().trim_end(),
+                relay_arg
+            );
+        }
         assert_eq!(
             generated.contains("[tools.experimental_request_user_input]"),
             is_lead
@@ -324,8 +354,9 @@ fn verify(launcher: &Path, root: &Path) {
             if mode == "wrong-board" {
                 let output = command.env("ROLE_TEST_WRONG_BOARD", "1").output().unwrap();
                 assert!(!output.status.success());
-                assert!(String::from_utf8_lossy(&output.stderr)
-                    .contains("native Board path or declared resume proof could not be verified"));
+                assert!(String::from_utf8_lossy(&output.stderr).contains(
+                    "native executable paths or declared resume proof could not be verified"
+                ));
                 assert_eq!(
                     fs::read_to_string(capture.with_extension("mode")).unwrap(),
                     "proof"
@@ -342,6 +373,10 @@ fn verify(launcher: &Path, root: &Path) {
             );
             assert_eq!(
                 capture.with_extension("verified").is_file(),
+                thread.is_some() && declared_lead
+            );
+            assert_eq!(
+                capture.with_extension("relay-child").is_file(),
                 thread.is_some() && declared_lead
             );
             assert_eq!(
@@ -393,8 +428,9 @@ fn verify(launcher: &Path, root: &Path) {
                 .output()
                 .unwrap();
             assert!(!failed.status.success());
-            assert!(String::from_utf8_lossy(&failed.stderr)
-                .contains("native Board path or declared resume proof could not be verified"));
+            assert!(String::from_utf8_lossy(&failed.stderr).contains(
+                "native executable paths or declared resume proof could not be verified"
+            ));
             assert!(!capture.with_extension("named").exists());
             assert!(!capture.with_extension("attested").exists());
             assert!(!capture.with_extension("verify-attempt").exists());
@@ -405,8 +441,9 @@ fn verify(launcher: &Path, root: &Path) {
                 .output()
                 .unwrap();
             assert!(!failed.status.success());
-            assert!(String::from_utf8_lossy(&failed.stderr)
-                .contains("native Board path or declared resume proof could not be verified"));
+            assert!(String::from_utf8_lossy(&failed.stderr).contains(
+                "native executable paths or declared resume proof could not be verified"
+            ));
             assert!(capture.with_extension("receipt").is_file());
             assert!(capture.with_extension("verify-attempt").is_file());
             assert!(!capture.with_extension("verified").exists());
@@ -424,8 +461,9 @@ fn verify(launcher: &Path, root: &Path) {
                     .output()
                     .unwrap();
                 assert!(!failed.status.success(), "{case}");
-                assert!(String::from_utf8_lossy(&failed.stderr)
-                    .contains("native Board path or declared resume proof could not be verified"));
+                assert!(String::from_utf8_lossy(&failed.stderr).contains(
+                    "native executable paths or declared resume proof could not be verified"
+                ));
                 assert!(capture.with_extension("prepared").is_file());
                 assert_eq!(capture.with_extension("attested").is_file(), reached_shell);
                 assert!(!capture.with_extension("receipt").exists());
@@ -439,10 +477,50 @@ fn verify(launcher: &Path, root: &Path) {
             }
         }
 
+        if label == "ordinary-lead" {
+            let capture = root.join("wrong-native-relay.args");
+            let failed = launch(&capture, None)
+                .env("ROLE_TEST_WRONG_RELAY", "1")
+                .output()
+                .unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr).contains(
+                "native executable paths or declared resume proof could not be verified"
+            ));
+            assert!(!capture.with_extension("named").exists());
+
+            fs::remove_file(&relay_link).unwrap();
+            symlink("/usr/bin/false", &relay_link).unwrap();
+            let capture = root.join("wrong-relay-link.args");
+            let failed = launch(&capture, None).output().unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr)
+                .contains("role-private Relay pin is invalid"));
+            assert!(!capture.exists());
+
+            fs::write(&relay_marker, "/usr/bin/false\n").unwrap();
+            let capture = root.join("wrong-relay-hook.args");
+            let failed = launch(&capture, None).output().unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr)
+                .contains("native relay hooks do not match the pinned Relay executable"));
+            assert!(!capture.exists());
+
+            fs::remove_file(&relay_marker).unwrap();
+            fs::remove_file(&relay_link).unwrap();
+            let bootstrap = role_bin.join("codex-bash-env");
+            let previous = fs::read_to_string(&bootstrap).unwrap()
+                .replace("builtin unset -f agent-msg 2>/dev/null || :\nbuiltin unalias agent-msg 2>/dev/null || :\n", "");
+            fs::write(bootstrap, previous).unwrap();
+            let capture = root.join("legacy-board-pin.args");
+            assert!(launch(&capture, Some(THREAD)).status().unwrap().success());
+            assert!(capture.with_extension("named").is_file());
+            assert!(!capture.with_extension("relay-child").exists());
+        }
+
         if role != "reviewer" {
             continue;
         }
-        let role_bin = home.join(".role-bin");
         let bootstrap = role_bin.join("codex-bash-env");
         let alias = root.join("private-startup-alias");
         symlink(&bootstrap, &alias).unwrap();
