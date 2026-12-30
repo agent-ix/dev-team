@@ -37,8 +37,6 @@ relationships:
   - type: consumes
     target: ix://agent-ix/ix-runtime/E157
   - type: consumes
-    target: ix://agent-ix/ix-board/E161
-  - type: consumes
     target: ix://agent-ix/ix-build/E163
   - type: consumes
     target: ix://agent-ix/ix-build/E164
@@ -89,11 +87,11 @@ operating_contract:
     - id: board_after_verified_editor_or_managed_submission
       authority: ix://agent-ix/dev-team/FR-1596
     - id: board_deadline_evaluator
-      authority: ix://agent-ix/dev-team/FR-1596
+      authority: ix://agent-ix/ix-board/FR-1574
     - id: board_delivery_controller
       authority: ix://agent-ix/dev-team/FR-1596
     - id: board_obligation_evaluator
-      authority: ix://agent-ix/dev-team/FR-1596
+      authority: ix://agent-ix/ix-board/FR-1574
     - id: board_review_authority
       authority: ix://agent-ix/dev-team/FR-1596
     - id: case_authorized_worktree_manager
@@ -838,7 +836,7 @@ operating_contract:
     - clause: cleanup_obligation_due
       evidence:
         - fact: ix://agent-ix/ix-board/E085
-          authority: ix://agent-ix/dev-team/FR-1596
+          authority: ix://agent-ix/ix-board/FR-1574
       on_unknown: refuse
     - clause: creation_expired_and_absence_proved
       evidence:
@@ -947,7 +945,7 @@ operating_contract:
     - clause: exact_disposition_deadline_still_unresolved
       evidence:
         - fact: ix://agent-ix/ix-board/E085
-          authority: ix://agent-ix/dev-team/FR-1596
+          authority: ix://agent-ix/ix-board/FR-1574
       on_unknown: reconcile
     - clause: exact_linked_checkout_created
       evidence:
@@ -957,14 +955,14 @@ operating_contract:
     - clause: exact_original_cleanup_condition_obligation
       evidence:
         - fact: ix://agent-ix/dev-team/E084
-          authority: ix://agent-ix/dev-team/FR-1596
+          authority: ix://agent-ix/ix-board/FR-1574
         - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_original_dispute_condition_obligation
       evidence:
         - fact: ix://agent-ix/dev-team/E084
-          authority: ix://agent-ix/dev-team/FR-1596
+          authority: ix://agent-ix/ix-board/FR-1574
         - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
@@ -975,7 +973,7 @@ operating_contract:
         - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
         - fact: ix://agent-ix/ix-board/E161
-          authority: ix://agent-ix/dev-team/FR-1596
+          authority: ix://agent-ix/ix-board/FR-1592
       on_unknown: reconcile
     - clause: exact_replacement_editor_for_case
       evidence:
@@ -1162,7 +1160,7 @@ self.condition_exact_initial_worktree_bind_compare = true
 
 ### exact_protected_merge_deadline_obligation
 
-M14's Board evaluator provides E084 for the original authenticated and attributable E201, the exact case/worktree binding and pending protected merge disposition. Join original clock identity, revisioned policy and owner.
+M14's Board evaluator supplies E084 for the original authenticated E201, exact case/worktree binding and pending protected merge disposition. Apply G35-19 to the original condition and compare the persisted clock instance, revisioned policy and pending-merge owner.
 
 ```filament
 self.condition_exact_protected_merge_deadline_obligation = true
@@ -1218,7 +1216,7 @@ self.condition_cleanup_for_exact_verified_delivery = true
 
 ### cleanup_obligation_due
 
-Verified condition for M35-T28. exact already-bound Board M14 cleanup obligation and deadline.
+Verified condition for M35-T28. Require the exact E085 from Board M14 for the already-bound CompleteCleanup condition and its original deadline and cleanup custody.
 
 ```filament
 self.condition_cleanup_obligation_due = true
@@ -1370,7 +1368,7 @@ self.condition_exact_child_unresolved = true
 
 ### exact_disposition_deadline_still_unresolved
 
-Verified condition for M35-T22. actual merge and candidate are proved; pin is proven absent, readback differs from the pin, the authorization/disposition compare is false, or the declared reconciliation deadline is due with the protected input still unknown.
+Verified condition for M35-T22. The actual merge and candidate are proved, and the Board M14 E085 matches their original pending-merge condition and deadline. The pin is proven absent, readback differs from the pin, the authorization/disposition compare is false, or the deadline is due with the protected input still unknown.
 
 ```filament
 self.condition_exact_disposition_deadline_still_unresolved = true
@@ -1740,7 +1738,7 @@ Pre: verified_head_current_spec_and_no_live_build
 
 ### m35_t21_mergeobserved_1_1
 
-M35-T21. Require original GitHub E201 and protected Board E161 from the same exact committed intent.
+M35-T21. The Board delivery controller evaluates the [local protected disposition](m35_protected_disposition.md). G35-11 joins the original GitHub E201 with the original owning Board commit receipt recorded as E161 for the same exact merge intent, current candidate and custody. E161 is read from that ledger under this guard.
 
 Pre: exact_protected_committed_merge_and_candidate_binding
 
@@ -1770,7 +1768,7 @@ Pre: bound_actual_merge_and_protected_authority_fails
 
 ### m35_t22_mergeobserved_2_1
 
-M35-T22. Keep custody at expiry if authority remains unknown; publish E211 only for independently confirmed discrepancy types.
+M35-T22. Retain the original custody and unknown disposition at exact M14 expiry. Route independently confirmed discrepancies to Board M32 for qualified publication. This row emits no E211.
 
 Pre: exact_disposition_deadline_still_unresolved
 
@@ -1920,7 +1918,7 @@ Pre: cleanup_evidence_expired
 
 ### m35_t28_releasing_1_1
 
-M35-T28. Read E085 `intervention.due` (CompleteCleanup). retain the pending cleanup; no additional action authorization
+M35-T28. Record the exact M14 E085 `intervention.due` for the bound CompleteCleanup obligation. Keep the pending cleanup and its original custody. The receipt grants no further action.
 
 Pre: cleanup_obligation_due
 
@@ -2239,7 +2237,7 @@ Pre: creation_expired_with_possible_residue
 ## Admission and replay
 
 - E400 is admitted at the constructor into Requested. T32–T34 preserve original results at duplicate, stale or terminal ingress. An unrelated E201 is retained only under its own attributable scope.
-- E161 follows M31's protected compare. The state remains MergeObserved while the original protected disposition is pending. Exact independent reconciliation is required before disputed resource cleanup. The controller submits residue evidence to the Board obligation evaluator and consumes exact E084 if required.
+- The Board delivery controller reads the original E161 recorded by M31's protected compare through the T21 disposition. The state remains MergeObserved while that disposition is pending. Exact independent reconciliation is required before disputed resource cleanup. The controller submits residue evidence to the Board obligation evaluator and consumes exact E084 if required.
 
 - **M35-T01** (none). E400 `worktree.requested`. Principal with assigned worktree-management authority. G35-1, G35-2. Requested. Record the request
 - **M35-T32** any. duplicate event ID. any. unchanged. Acknowledge
@@ -2264,7 +2262,7 @@ Board admits worktree operations using the exact assignment ID and epoch, role d
 - **G35-8**. Every other request bound to this worktree is terminal. ix-build (M36). Stays Verifying
 - **G35-9**. The pushed ref is the bound branch of the bound repository. GitHub adapter. Recorded as evidence; no move
 - **G35-10**. The PR head equals the recorded head, the PR is not a draft, no bound request is live, and the governing spec revision and assignment remain verified. GitHub adapter; M36; Board and approved design ledger. Refuse the freeze
-- **G35-11**. One readback joins original GitHub E201/provider receipt and M31's verified E161-backed Board merge disposition to the exact tenant, immutable repository ID, bound candidate/PR ID, target/base ref and authorized pre-merge base revision, frozen head, case and authorized case revision, assignment epoch, binding generation and merge intent. If E201 omits coordinates, the authorized candidate and original operation receipt supply the exact joins, including the merge commit and target readback. A compare verifies current applicable custody and freeze.. GitHub adapter; protected M31, M06/M48 and worktree ledgers. no authorized delivery; hold for exact actual merge on the bound PR, otherwise retain current phase
+- **G35-11**. One readback joins the original GitHub E201/provider receipt with the owning Board commit and E161 outbox recorded by M31-T19 and published by the M29 Board decision adapter. Match the exact tenant, immutable repository ID, bound candidate/PR ID, target/base ref and authorized pre-merge base revision, frozen head, case and authorized case revision, assignment epoch, binding generation and merge intent. If E201 omits coordinates, the authorized candidate and original operation receipt supply the exact joins, including merge commit and target readback. Compare current custody and freeze against the protected M31, M06/M48 and worktree ledgers. While the join is unresolved, retain the current phase and hold custody for an exact observed merge.
 - **G35-12**. No live process uses the path. Process evidence from the host (M41, M59). Stays Releasing
 - **G35-13**. The working tree is clean and nothing is unpushed. Local git readback. Stays Releasing
 - **G35-14**. The path is inside the declared worktree root and is not source, a backup or a shared directory. Controller path policy. Stays Releasing
@@ -2272,13 +2270,17 @@ Board admits worktree operations using the exact assignment ID and epoch, role d
 - **G35-16**. E165 comes from the authoritative ix-build result scope and joins its accepted original request ID, owner/source instance, worktree and exact source revision and operation. If admission established placement/attempt, the reported exact attempt and recorded placement must match. A queued terminal outcome follows the same request and declared absence of an execution attempt. If another request's status is unknown, retain Verifying and that request's custody.. M36 accepted/admitted request ledger and ix-build original terminal receipt. reject foreign/unverified result; do not record it as candidate evidence or discard another request
 - **G35-17**. Independent Board reconciliation commits a specific authorized cleanup/preservation disposition naming the original E201, disputed custody/occurrence, exact worktree and candidate, case and current protected revision, epoch and binding generation. E206 matches and consumes that authority once. An authorization for ordinary Delivered, another PR or successor generation cannot discharge this hold.. M32 reconciliation and authorized Board case/worktree controller, with protected compare and verified continuation owner. stays DeliveryDisputed with original custody
 - **G35-18**. Original E201 authenticates the exact bound repository ID and PR. The frozen head, target, base and protected disposition may still be pending. Known contrary head or target/base data follows T22.. GitHub adapter and frozen binding. retain exact observed fact if attributable; hold cleanup without treating absence of a pending commit as verified mismatch
-- **G35-19**. M14 E084 is authentic and its protected membership joins the worktree, current case revision and epoch, binding generation, original reservation/merge or cleanup attempt, matching residue or drift/cleanup-condition evidence and named custody owner.. Board obligation evaluator and authoritative protected readback. retain original custody and name missing obligation receipt; cannot infer settlement, replace M14 authority or allow unsupported Stop release
+- **G35-19**. The Board M14 E084 and original protected readback must join the exact obligation and condition, worktree, current case revision and epoch, binding generation, original reservation/merge or cleanup attempt and any applicable recorded ordinal. Match the residue, drift, cleanup or pending-merge evidence and named custody owner. An unreadable or mismatched join retains original custody and names the missing evidence.
 
 ## Operating clocks
 
 - **Creation**. Board worktree controller. D-077: declare a positive finite duration in the repository's revisioned controller policy before reserving; existing dev-team manual workflow gives no managed default. A missing bound refuses admission. The expiry carries its attempt and results in E402 (failed) only with proved no residue, otherwise T35.
 - **Cleanup due**. Board (M14). Consume exact persisted M14 deadline. E085 `intervention.due` for CompleteCleanup is a reminder and keeps custody. Missing clocks are traced to the obligation owner and do not authorize deletion.
 - **Merge disposition due**. Board (M14). Persist a finite deadline from the governing delivery declaration. At expiry, retained original E201 and still-unknown disposition enter T22 for independent reconciliation; no cleanup follows from expiry.
+
+The published E084 wire v1 consumer agreement covers T40 in MergeObserved, Releasing and DeliveryDisputed. It grants receipt intake for the exact M14 condition while preserving original custody. [FR-1546 at dev-team b3e63c4](https://github.com/agent-ix/dev-team/blob/b3e63c4de1d07c475169e5397d1850701bbae14c/spec/functional/FR-1546-factory-event-catalogue.md#L393) · [E084](https://github.com/agent-ix/dev-team/blob/b3e63c4de1d07c475169e5397d1850701bbae14c/spec/events/E084.md#L13)
+
+Both due rows compare Board M14's E085 with the original E084 and persisted obligation, exact worktree/case binding, condition, deadline identity and any applicable original ordinal. Resolve those coordinates from the owning record where the wire omits them. Readback and replay preserve the existing condition and custody. A foreign or superseded obligation, ordinal, deadline or cleanup scope leaves the record unchanged. Only M14 owns the deadline and any subsequent attempt admission.
 
 ## Decision and compatibility notes
 
