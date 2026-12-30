@@ -401,9 +401,9 @@ operating_contract:
 
 [FR-1630](FR-1630-qualification-run.md) defines E281 admission, refusal, observation and result qualification. An applicable immutable evidence fact materializes each guard field. An unresolved fact remains unknown. For a sealed comparison, false records a verified lack of the corresponding coverage, attribution or control result. It never represents an unreadable original comparison. An attributable mismatch takes precedence independently of the other flags.
 
-Materialize `comparison_wire_profile_verified` only after the selected original run profile matches the incoming E318 codec and the original comparison cut qualifies under it. Materialize `original_comparison_verified` from that exact cut. Version 2 cannot qualify a verdict whose only difference is outside the declared trace. The machine holds Comparing on that cut.
+Materialize `comparison_wire_profile_verified` only after the selected original run profile matches the incoming E318 codec and the original comparison cut qualifies under it. Materialize `original_comparison_verified` from that exact cut. For v2, verify the expected and observed decision or refusal, or proved absence, through the authenticated comparator record and exact row evidence. Keep an unreadable comparison unresolved and preserve independently proved differences. V1 retains the original summary and readback.
 
-The supervisor's protected clock and comparison journal determine `comparison_sealed_before_deadline` and `supervisor_stop_can_commit`. A seal strictly before the original deadline can settle even after E512 arrives. At equality or later, it cannot select T10–T12. T15 requires a qualified earlier interruption or, for run expiry, authoritative absence of an eligible on-time seal under the same compare that commits the fence. Delayed delivery cannot establish absence. An unavailable or conflicting original cut holds with `qualification_deadline_unresolved`.
+The supervisor's protected clock and comparison journal determine `comparison_sealed_before_deadline` and `supervisor_stop_can_commit`. Seal admission and independent interruption admission compare the same protected journal revision. A winning interruption commits the fence before E512 delivery. T15 projects that original admission. An earlier reported observation time cannot displace a qualified seal already committed. For run expiry, require authoritative absence of an eligible on-time seal under the compare that commits the fence. A seal strictly before the deadline survives late delivery even if expiry arrives first. An unavailable or conflicting original cut holds with `qualification_deadline_unresolved`.
 
 The `m76.result_ready` fact is scoped E001 readback from the owning source adapter. The Assurance Owner independently compares the current frozen result, limits, evidence and settled fixture custody, then commits one original E319 outbox with Recorded. Exact E319 readback returns the committed result without another effect or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
 
@@ -677,25 +677,25 @@ Pre: OriginalPinProvedChanged
 
 ### abandon_defined
 
-Source M76-T15. Commit the qualifying supervisor interruption or expiry under the protected original clock cut. Fence the qualification effect boundary once and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_prepared
 
-Source M76-T15. Commit the qualifying supervisor interruption or expiry under the protected original clock cut. Fence the qualification effect boundary once and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_executing
 
-Source M76-T15. Commit the qualifying supervisor interruption or expiry under the protected original clock cut. Fence the qualification effect boundary once and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_comparing
 
-Source M76-T15. Reread the original comparison journal on the supervisor's protected cut. An eligible on-time seal leaves Comparing for the original E318 readback. Commit a qualifying interruption or expiry only after the winning boundary is proved. Fence once and retain unresolved fixture custody.
+Source M76-T15. Reread the protected journal. Project an originally committed winning interruption and its existing fence. A qualified on-time seal keeps Comparing for original E318 readback. A run expiry commits its fence only after the same compare proves no eligible seal. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
