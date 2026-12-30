@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
+const COMMAND_SESSIONS: &str = "features.command_sessions_world_state=true";
 const THREAD: &str = "00000000-0000-0000-0000-000000000001";
 const OTHER_THREAD: &str = "00000000-0000-0000-0000-000000000002";
 const MODEL: &str = "model with spaces";
@@ -144,13 +145,18 @@ fn herdr(args: &[String]) {
         }
         ["pane", "process-info", "--pane", "w1:p1"] => {
             let cwd = env::var("ROLE_TEST_CWD").unwrap();
+            let launch = fs::read_to_string(&capture).unwrap();
+            let argv = launch.lines()
+                .map(|argument| format!("{argument:?}"))
+                .collect::<Vec<_>>()
+                .join(",");
             let pid = if capture.with_extension("replaced").exists() {
                 3
             } else {
                 2
             };
             println!(
-                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":{pid},"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":{pid},"name":"codex","cwd":{cwd:?},"argv":[{argv}]}}]}}}}}}"#
             );
         }
         ["pane", "run", "w1:p1", command] if capture.exists() => {
@@ -232,7 +238,7 @@ fn verify(launcher: &Path, root: &Path) {
     fs::write(host.join("auth.lock"), "").unwrap();
     fs::write(
         project.join(".codex/config.toml"),
-        "[tools.experimental_request_user_input]\nenabled = true\n",
+        "[tools.experimental_request_user_input]\nenabled = true\n[features]\ncommand_sessions_world_state = false\n",
     )
     .unwrap();
     let fixture = env::current_exe().unwrap();
@@ -337,14 +343,15 @@ fn verify(launcher: &Path, root: &Path) {
         );
 
         // FR-019-AC-7. Decode the exact child-granted generated home first.
-        let (prompt, _) = codex_config(&home, root, None);
+        let (prompt, _, _) = codex_config(&home, root, &[]);
         assert_eq!(prompt, expected_prompt(launcher, role, declared_lead));
         fs::write(
             &config,
             format!("{generated}\n[projects.{project:?}]\ntrust_level = \"trusted\"\n"),
         )
         .unwrap();
-        let (_, enabled) = codex_config(&home, &project, None);
+        let (_, enabled, command_sessions) = codex_config(&home, &project, &[]);
+        assert!(!command_sessions);
         assert_eq!(
             enabled.as_deref(),
             Some("true"),
@@ -399,6 +406,10 @@ fn verify(launcher: &Path, root: &Path) {
             let captured = fs::read_to_string(&capture).unwrap();
             let argv: Vec<_> = captured.lines().collect();
             assert_eq!(argv.first().copied() == Some("resume"), thread.is_some());
+            assert_eq!(
+                argv.windows(2).filter(|pair| *pair == ["-c", COMMAND_SESSIONS]).count(),
+                usize::from(is_lead)
+            );
             assert!(argv
                 .windows(2)
                 .any(|pair| pair == ["-c", "allow_login_shell=false"]));
@@ -412,7 +423,12 @@ fn verify(launcher: &Path, root: &Path) {
                 .windows(2)
                 .find_map(|pair| (pair == ["-c", OVERRIDE]).then_some(pair[1]));
             assert_eq!(override_arg.is_some(), is_lead);
-            let (_, effective) = codex_config(&home, &project, override_arg);
+            let overrides: Vec<_> = argv.windows(2)
+                .filter(|pair| pair[0] == "-c" && matches!(pair[1], OVERRIDE | COMMAND_SESSIONS))
+                .map(|pair| pair[1])
+                .collect();
+            let (_, effective, command_sessions) = codex_config(&home, &project, &overrides);
+            assert_eq!(command_sessions, is_lead);
             assert_eq!(
                 effective.as_deref(),
                 Some(if is_lead { "false" } else { "true" })
@@ -646,7 +662,7 @@ fn expected_prompt(launcher: &Path, role: &str, declared_lead: bool) -> String {
     prompt
 }
 
-fn codex_config(home: &Path, project: &Path, setting: Option<&str>) -> (String, Option<String>) {
+fn codex_config(home: &Path, project: &Path, settings: &[&str]) -> (String, Option<String>, bool) {
     let mut command = Command::new("codex");
     command.args([
         "app-server",
@@ -654,7 +670,7 @@ fn codex_config(home: &Path, project: &Path, setting: Option<&str>) -> (String, 
         "-c",
         "chatgpt_base_url=\"http://127.0.0.1:1\"",
     ]);
-    if let Some(setting) = setting {
+    for &setting in settings {
         command.args(["-c", setting]);
     }
     let mut server = command
@@ -677,17 +693,25 @@ fn codex_config(home: &Path, project: &Path, setting: Option<&str>) -> (String, 
         r#"{{"id":2,"method":"config/read","params":{{"cwd":{project:?},"includeLayers":true}}}}"#
     )
     .unwrap();
+    writeln!(
+        stdin,
+        r#"{{"id":3,"method":"experimentalFeature/list","params":{{"names":["command_sessions_world_state"]}}}}"#
+    )
+    .unwrap();
     // ConfigRead exposes the question setting in its raw layers and identifies
     // the winning layer through the setting's origin.
     let response = Command::new("jq")
         .args([
             "-ncer",
             r#"
-        first(inputs | select(.id == 2)) | .result as $result |
+        first(foreach (inputs | select(.id == 2 or .id == 3)) as $reply
+          ({}; .[($reply.id|tostring)] = $reply.result; select(has("2") and has("3")))) |
+        ."2" as $result |
         $result.origins["tools.experimental_request_user_input.enabled"] as $origin |
         [$result.config.developer_instructions,
          ([$result.layers[]? | select(.name == $origin.name and .version == $origin.version) |
-           .config.tools.experimental_request_user_input.enabled] | first | tostring)] | .[]
+           .config.tools.experimental_request_user_input.enabled] | first | tostring),
+         (."3".data[] | select(.name == "command_sessions_world_state") | .enabled)] | .[]
     "#,
         ])
         .stdin(server.stdout.take().unwrap())
@@ -706,5 +730,6 @@ fn codex_config(home: &Path, project: &Path, setting: Option<&str>) -> (String, 
         .next()
         .filter(|value| *value != "null")
         .map(str::to_owned);
-    (prompt, setting)
+    let command_sessions = values.next().unwrap().parse().unwrap();
+    (prompt, setting, command_sessions)
 }

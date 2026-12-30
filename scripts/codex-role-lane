@@ -281,13 +281,18 @@ session_start() {
 }
 
 native_codex_pid() {
-  local pane=$1 cwd=$2 model=$3 thread=$4
+  local pane=$1 cwd=$2 model=$3 thread=$4 role=${5:-}
   herdr pane process-info --pane "$pane" |
-    jq -er --arg pane "$pane" --arg cwd "$cwd" --arg model "$model" --arg thread "$thread" '
+    jq -er --arg pane "$pane" --arg cwd "$cwd" --arg model "$model" --arg thread "$thread" --arg role "$role" '
+      def command_sessions_pin:
+        . as $argv | "features.command_sessions_world_state=true" as $pin |
+        ([$argv[] | select(. == $pin)] | length) == 1 and
+        (($argv | index($pin)) as $index | $index != null and $index > 0 and $argv[$index - 1] == "-c");
       .result.process_info | select(.pane_id == $pane) |
       [.foreground_processes[] | select(.name == "codex" and .cwd == $cwd and
         (.argv | index("--no-daemon") != null and index($model) != null and
-          ($thread == "" or index($thread) != null)))] |
+          ($thread == "" or index($thread) != null) and
+          ($role != "code_lead" or command_sessions_pin)))] |
       select(length == 1) | .[0].pid | select(type == "number" and . > 0)
     '
 }
@@ -522,7 +527,7 @@ launch() {
   if [[ -n $thread ]]; then args+=(resume); fi
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
   if [[ $role == code_lead ]]; then
-    args+=(-c tools.experimental_request_user_input.enabled=false)
+    args+=(-c tools.experimental_request_user_input.enabled=false -c features.command_sessions_world_state=true)
   fi
   if [[ -n $board_link ]]; then
     # A stock shell snapshot can restore Bash startup and PATH from the login
@@ -545,7 +550,7 @@ launch() {
       jq -e --arg pane "$pane" --arg board "$board_link" '
         .result.agent | .pane_id == $pane and .agent == "codex" and
         ($board == "" or .agent_status == "idle" or .agent_status == "done")
-      ' <<<"$info" >/dev/null && pid=$(native_codex_pid "$pane" "$cwd" "$model" "$thread"); then
+      ' <<<"$info" >/dev/null && pid=$(native_codex_pid "$pane" "$cwd" "$model" "$thread" "$role"); then
       if [[ -n $board_link ]]; then
         verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target" "$lane" "$protected_resume" "$relay_link" "$relay_target" ||
           die "Codex started in $pane but its native executable paths or declared resume proof could not be verified. Inspect that pane before retrying."
