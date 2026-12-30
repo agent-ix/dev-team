@@ -1,0 +1,77 @@
+{
+  "format": "filament.state.snapshot/v1",
+  "identity": {
+    "authority": "agent-ix",
+    "identity": "ix://agent-ix/i53-m25-launch-boundary/initial"
+  },
+  "model": {
+    "identity": "agent-ix/i53-m25-launch-boundary"
+  },
+  "observation": "current",
+  "anchor": {
+    "kind": "initialization",
+    "name": "start"
+  },
+  "populations": [
+    {
+      "population": "ix://agent-ix/i53-m25-launch-boundary/boundaries",
+      "complete": true,
+      "objects": [
+        {
+          "key": "only",
+          "type": "ix://agent-ix/i53-m25-launch-boundary/Boundary",
+          "fields": {
+            "id": {
+              "integer": "1"
+            },
+            "attach": {
+              "integer": "0"
+            },
+            "wrongAttach": {
+              "boolean": false
+            },
+            "homePrepared": {
+              "boolean": false
+            },
+            "nativeAllocated": {
+              "boolean": false
+            },
+            "seatReserved": {
+              "boolean": false
+            },
+            "nativePrepared": {
+              "boolean": false
+            },
+            "grant": {
+              "integer": "0"
+            },
+            "gateClaim": {
+              "boolean": false
+            },
+            "dispatch": {
+              "integer": "0"
+            },
+            "duplicate": {
+              "boolean": false
+            },
+            "failed": {
+              "boolean": false
+            },
+            "wrongRelease": {
+              "boolean": false
+            },
+            "originalRelease": {
+              "boolean": false
+            },
+            "originalRetirement": {
+              "boolean": false
+            },
+            "cleaned": {
+              "boolean": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

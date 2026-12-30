@@ -1,0 +1,32 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m35-delivery-boundary";
+
+// M35 T21/T22/T23/T36–T38 across GitHub E201 and Board M31/M32.
+// Evidence variants fix equal head but different PR, wrong base/target, no pin or exact provenance.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  phase: Int[0, 6];
+  foreignPR: Boolean;
+  wrongTarget: Boolean;
+  pinlessMerge: Boolean;
+  protectedMerge: Boolean;
+  cleanupPrereq: Boolean;
+  cleanupRefused: Boolean;
+  buildEvidence: Int[0, 2];
+  operation Freeze() modifies self.phase;
+  operation T36ForeignPrSameHead() modifies self.foreignPR;
+  operation T22BoundMergeWrongBase() modifies self.phase, self.wrongTarget;
+  operation T22BoundMergeWithoutPin() modifies self.phase, self.pinlessMerge;
+  operation T39OriginalReadback() modifies self.phase;
+  operation T22UnknownAtBound() modifies self.phase;
+  operation T21ExactProtectedMerge() modifies self.phase, self.protectedMerge;
+  operation T23RequestFromDelivered() modifies self.phase;
+  operation T38RefuseOrdinaryCleanup() modifies self.cleanupRefused;
+  operation IndependentExactCustodyDisposition() modifies self.cleanupPrereq;
+  operation T37RequestFromDisputed() modifies self.phase;
+  operation T25VerifiedRemoval() modifies self.phase;
+  operation T10T11ForeignBuildRefused() modifies self.buildEvidence;
+  operation T10T11ExactBuildResultRecorded() modifies self.buildEvidence;
+}
+
+population boundaries: Boundary;

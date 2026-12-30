@@ -1,0 +1,53 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m35";
+
+// Reviewable finite abstraction of the state-changing branches of M35.
+// Each enabled row chooses an admissible guard outcome; external facts are abstracted.
+// Phase codes: 0=Requested, 1=Reserved, 2=Created, 3=Bound, 4=Editing, 5=Verifying, 6=Published, 7=Frozen, 8=Revising, 9=Delivered, 10=Releasing, 11=Released, 12=Preserved, 13=DeliveryDisputed, 14=MergeObserved.
+object Machine identity (id) {
+  id: Int[1, 1];
+  phase: Int[0, 14];
+  operation T02() modifies self.phase;
+  operation T03() modifies self.phase;
+  operation T04() modifies self.phase;
+  operation T05() modifies self.phase;
+  operation T06() modifies self.phase;
+  operation T07() modifies self.phase;
+  operation T08() modifies self.phase;
+  operation T09() modifies self.phase;
+  operation T10Editing() modifies self.phase;
+  operation T10Published() modifies self.phase;
+  operation T10Revising() modifies self.phase;
+  operation T11() modifies self.phase;
+  operation T12Editing() modifies self.phase;
+  operation T12Verifying() modifies self.phase;
+  operation T13() modifies self.phase;
+  operation T14() modifies self.phase;
+  operation T15() modifies self.phase;
+  operation T16() modifies self.phase;
+  operation T17() modifies self.phase;
+  operation T18() modifies self.phase;
+  operation T19() modifies self.phase;
+  operation T20() modifies self.phase;
+  operation T21() modifies self.phase;
+  operation T22() modifies self.phase;
+  operation T23() modifies self.phase;
+  operation T24() modifies self.phase;
+  operation T25() modifies self.phase;
+  operation T26() modifies self.phase;
+  operation T27() modifies self.phase;
+  operation T28() modifies self.phase;
+  operation T29() modifies self.phase;
+  operation T30() modifies self.phase;
+  operation T31() modifies self.phase;
+  operation T32() modifies self.phase;
+  operation T33() modifies self.phase;
+  operation T35() modifies self.phase;
+  operation T36() modifies self.phase;
+  operation T37() modifies self.phase;
+  operation T38() modifies self.phase;
+  operation T39() modifies self.phase;
+  operation T40() modifies self.phase;
+}
+
+population machines: Machine;

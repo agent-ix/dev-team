@@ -1,0 +1,57 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m25-launch-boundary";
+
+pre FromT03LocalHome using v on D::Boundary::T03LocalHome { not self.homePrepared and not self.failed }
+post ToT03LocalHome using v on D::Boundary::T03LocalHome { self.homePrepared }
+pre FromT28AdmitExactExistingOwner using v on D::Boundary::T28AdmitExactExistingOwner { self.homePrepared and self.attach = 0 and not self.nativeAllocated and not self.failed }
+post ToT28AdmitExactExistingOwner using v on D::Boundary::T28AdmitExactExistingOwner { self.attach = 1 }
+pre FromT29RefuseWrongNativeThread using v on D::Boundary::T29RefuseWrongNativeThread { self.attach = 1 }
+post ToT29RefuseWrongNativeThread using v on D::Boundary::T29RefuseWrongNativeThread { self.wrongAttach }
+pre FromT29ReadExactAlreadyRunningThread using v on D::Boundary::T29ReadExactAlreadyRunningThread { self.attach = 1 }
+post ToT29ReadExactAlreadyRunningThread using v on D::Boundary::T29ReadExactAlreadyRunningThread { self.attach = 2 }
+pre FromT30CompareExistingBinding using v on D::Boundary::T30CompareExistingBinding { self.attach = 2 }
+post ToT30CompareExistingBinding using v on D::Boundary::T30CompareExistingBinding { self.attach = 3 }
+pre FromT31ReadExistingActiveOwner using v on D::Boundary::T31ReadExistingActiveOwner { self.attach = 3 }
+post ToT31ReadExistingActiveOwner using v on D::Boundary::T31ReadExistingActiveOwner { self.attach = 4 }
+pre FromT05AdmitRequest using v on D::Boundary::T05AdmitRequest { self.homePrepared and self.attach = 0 and not self.nativeAllocated and not self.failed }
+post ToT05AdmitRequest using v on D::Boundary::T05AdmitRequest { self.nativeAllocated }
+pre FromT27E142 using v on D::Boundary::T27E142 { self.nativeAllocated and not self.seatReserved and not self.failed }
+post ToT27E142 using v on D::Boundary::T27E142 { self.seatReserved }
+pre FromT27E143 using v on D::Boundary::T27E143 { self.seatReserved and not self.nativePrepared and not self.failed }
+post ToT27E143 using v on D::Boundary::T27E143 { self.nativePrepared }
+pre FromForeignGrant using v on D::Boundary::ForeignGrant { self.nativePrepared and self.grant = 0 and not self.failed }
+post ToForeignGrant using v on D::Boundary::ForeignGrant { self.grant = 1 }
+pre FromExactE152 using v on D::Boundary::ExactE152 { self.nativePrepared and self.grant < 2 and not self.failed }
+post ToExactE152 using v on D::Boundary::ExactE152 { self.grant = 2 }
+pre FromM33T07UniqueClaim using v on D::Boundary::M33T07UniqueClaim { self.nativePrepared and self.grant = 2 and not self.gateClaim and not self.failed }
+post ToM33T07UniqueClaim using v on D::Boundary::M33T07UniqueClaim { self.gateClaim }
+pre FromT06ExactClaim using v on D::Boundary::T06ExactClaim { self.nativePrepared and self.grant = 2 and self.gateClaim and self.dispatch = 0 and not self.failed }
+post ToT06ExactClaim using v on D::Boundary::T06ExactClaim { self.dispatch = pre(self.dispatch) + 1 }
+pre FromReplayExactClaim using v on D::Boundary::ReplayExactClaim { self.dispatch = 1 and not self.failed }
+post ToReplayExactClaim using v on D::Boundary::ReplayExactClaim { self.duplicate }
+pre FromT19RequestOwnerCleanup using v on D::Boundary::T19RequestOwnerCleanup { self.seatReserved and not self.failed }
+post ToT19RequestOwnerCleanup using v on D::Boundary::T19RequestOwnerCleanup { self.failed }
+pre FromSuccessorSeatRelease using v on D::Boundary::SuccessorSeatRelease { self.failed }
+post ToSuccessorSeatRelease using v on D::Boundary::SuccessorSeatRelease { self.wrongRelease }
+pre FromM27OriginalE387 using v on D::Boundary::M27OriginalE387 { self.failed }
+post ToM27OriginalE387 using v on D::Boundary::M27OriginalE387 { self.originalRelease }
+pre FromM16OriginalE119 using v on D::Boundary::M16OriginalE119 { self.failed and self.dispatch > 0 }
+post ToM16OriginalE119 using v on D::Boundary::M16OriginalE119 { self.originalRetirement }
+pre FromT20ExactCleanup using v on D::Boundary::T20ExactCleanup { self.failed and self.originalRelease and (self.dispatch = 0 or self.originalRetirement) }
+post ToT20ExactCleanup using v on D::Boundary::T20ExactCleanup { self.cleaned }
+
+possible HomeBeforeIdentity using v over (b: D::Boundary) { b.homePrepared and not b.nativeAllocated }
+possible ReservationWithoutGrant using v over (b: D::Boundary) { b.nativePrepared and b.grant = 0 and b.dispatch = 0 }
+possible WrongGrantWithoutStart using v over (b: D::Boundary) { b.grant = 1 and b.dispatch = 0 }
+possible ExactGrantBeforeClaimCannotInvoke using v over (b: D::Boundary) { b.grant = 2 and not b.gateClaim and b.dispatch = 0 }
+possible ActiveExistingAttachWithoutStart using v over (b: D::Boundary) { b.attach = 4 and b.dispatch = 0 and b.grant = 0 and not b.nativeAllocated }
+possible WrongThreadAttachRemainsUnresolved using v over (b: D::Boundary) { b.attach = 1 and b.wrongAttach and b.dispatch = 0 }
+temporal NoProviderInvocationForExistingAttach using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.attach > 0 implies (b.dispatch = 0 and b.grant = 0 and not b.nativeAllocated)) }
+possible SingleExactStartAndReplay using v over (b: D::Boundary) { b.dispatch = 1 and b.duplicate }
+possible UnresolvedEarlierSeat using v over (b: D::Boundary) { b.failed and b.wrongRelease and not b.originalRelease and not b.cleaned }
+possible OriginalOwnerCleanup using v over (b: D::Boundary) { b.cleaned and b.dispatch = 1 and b.originalRelease and b.originalRetirement }
+temporal NoReservationOrWrongGrantStart using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.dispatch > 0 implies (b.grant = 2 and b.gateClaim and b.nativePrepared and b.seatReserved)) }
+temporal NoDoubleStart using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.dispatch <= 1) }
+temporal NoSuccessorReleaseOfOriginal using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.cleaned implies (b.originalRelease and (b.dispatch = 0 or b.originalRetirement))) }

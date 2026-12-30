@@ -1,0 +1,56 @@
+{
+  "format": "filament.state.snapshot/v1",
+  "identity": {
+    "authority": "agent-ix",
+    "identity": "ix://agent-ix/i53-m35-delivery-boundary/initial"
+  },
+  "model": {
+    "identity": "agent-ix/i53-m35-delivery-boundary"
+  },
+  "observation": "current",
+  "anchor": {
+    "kind": "initialization",
+    "name": "start"
+  },
+  "populations": [
+    {
+      "population": "ix://agent-ix/i53-m35-delivery-boundary/boundaries",
+      "complete": true,
+      "objects": [
+        {
+          "key": "only",
+          "type": "ix://agent-ix/i53-m35-delivery-boundary/Boundary",
+          "fields": {
+            "id": {
+              "integer": "1"
+            },
+            "phase": {
+              "integer": "0"
+            },
+            "foreignPR": {
+              "boolean": false
+            },
+            "wrongTarget": {
+              "boolean": false
+            },
+            "pinlessMerge": {
+              "boolean": false
+            },
+            "protectedMerge": {
+              "boolean": false
+            },
+            "cleanupPrereq": {
+              "boolean": false
+            },
+            "cleanupRefused": {
+              "boolean": false
+            },
+            "buildEvidence": {
+              "integer": "0"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

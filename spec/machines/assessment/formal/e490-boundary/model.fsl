@@ -1,0 +1,22 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m67-e490-boundary";
+
+// M67 T09/T11/T25 tests wire compatibility, publication, issuer and exact kind policy.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  phase: Int[0, 2];
+  wire: Int[0, 2];
+  issuer: Int[0, 2];
+  kindExact: Boolean;
+  recordedRefusal: Boolean;
+  operation ReceiveOldControllerExemption() modifies self.wire, self.issuer, self.kindExact;
+  operation ReceiveUnapprovedNewExemption() modifies self.wire, self.issuer, self.kindExact;
+  operation ReceiveApprovedExactExemption() modifies self.wire, self.issuer, self.kindExact;
+  operation ReceiveApprovedWrongKind() modifies self.wire, self.issuer, self.kindExact;
+  operation ReceiveApprovedWrongIssuer() modifies self.wire, self.issuer, self.kindExact;
+  operation T11RefuseExemption() modifies self.recordedRefusal;
+  operation T25ExactDeclaredExemption() modifies self.phase;
+  operation T09OldIndependentReview() modifies self.phase;
+}
+
+population boundaries: Boundary;

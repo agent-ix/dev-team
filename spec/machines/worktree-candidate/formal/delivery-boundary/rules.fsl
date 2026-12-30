@@ -1,0 +1,44 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m35-delivery-boundary";
+
+pre FromFreeze using v on D::Boundary::Freeze { self.phase = 0 }
+post ToFreeze using v on D::Boundary::Freeze { self.phase = 1 }
+pre FromT36ForeignPrSameHead using v on D::Boundary::T36ForeignPrSameHead { self.phase = 1 }
+post ToT36ForeignPrSameHead using v on D::Boundary::T36ForeignPrSameHead { self.foreignPR }
+pre FromT22BoundMergeWrongBase using v on D::Boundary::T22BoundMergeWrongBase { self.phase = 1 }
+post ToT22BoundMergeWrongBase using v on D::Boundary::T22BoundMergeWrongBase { self.phase = 3 and self.wrongTarget }
+pre FromT22BoundMergeWithoutPin using v on D::Boundary::T22BoundMergeWithoutPin { self.phase = 0 }
+post ToT22BoundMergeWithoutPin using v on D::Boundary::T22BoundMergeWithoutPin { self.phase = 3 and self.pinlessMerge }
+pre FromT39OriginalReadback using v on D::Boundary::T39OriginalReadback { self.phase = 1 }
+post ToT39OriginalReadback using v on D::Boundary::T39OriginalReadback { self.phase = 6 }
+pre FromT22UnknownAtBound using v on D::Boundary::T22UnknownAtBound { self.phase = 6 }
+post ToT22UnknownAtBound using v on D::Boundary::T22UnknownAtBound { self.phase = 3 }
+pre FromT21ExactProtectedMerge using v on D::Boundary::T21ExactProtectedMerge { self.phase = 6 }
+post ToT21ExactProtectedMerge using v on D::Boundary::T21ExactProtectedMerge { self.phase = 2 and self.protectedMerge }
+pre FromT23RequestFromDelivered using v on D::Boundary::T23RequestFromDelivered { self.phase = 2 and self.protectedMerge }
+post ToT23RequestFromDelivered using v on D::Boundary::T23RequestFromDelivered { self.phase = 4 }
+pre FromT38RefuseOrdinaryCleanup using v on D::Boundary::T38RefuseOrdinaryCleanup { (self.phase = 3 or self.phase = 6) and not self.cleanupPrereq }
+post ToT38RefuseOrdinaryCleanup using v on D::Boundary::T38RefuseOrdinaryCleanup { self.cleanupRefused }
+pre FromIndependentExactCustodyDisposition using v on D::Boundary::IndependentExactCustodyDisposition { self.phase = 3 }
+post ToIndependentExactCustodyDisposition using v on D::Boundary::IndependentExactCustodyDisposition { self.cleanupPrereq }
+pre FromT37RequestFromDisputed using v on D::Boundary::T37RequestFromDisputed { self.phase = 3 and self.cleanupPrereq }
+post ToT37RequestFromDisputed using v on D::Boundary::T37RequestFromDisputed { self.phase = 4 }
+pre FromT25VerifiedRemoval using v on D::Boundary::T25VerifiedRemoval { self.phase = 4 }
+post ToT25VerifiedRemoval using v on D::Boundary::T25VerifiedRemoval { self.phase = 5 }
+pre FromT10T11ForeignBuildRefused using v on D::Boundary::T10T11ForeignBuildRefused { self.phase = 0 and self.buildEvidence = 0 }
+post ToT10T11ForeignBuildRefused using v on D::Boundary::T10T11ForeignBuildRefused { self.buildEvidence = 1 }
+pre FromT10T11ExactBuildResultRecorded using v on D::Boundary::T10T11ExactBuildResultRecorded { self.phase = 0 and self.buildEvidence <= 1 }
+post ToT10T11ExactBuildResultRecorded using v on D::Boundary::T10T11ExactBuildResultRecorded { self.buildEvidence = 2 }
+
+possible ForeignPrEqualHeadHeld using v over (b: D::Boundary) { b.phase = 1 and b.foreignPR and not b.protectedMerge }
+possible ActualWrongTargetCleanupRefused using v over (b: D::Boundary) { b.phase = 3 and b.wrongTarget and b.cleanupRefused and not b.cleanupPrereq }
+possible PinlessMergeCleanupRefused using v over (b: D::Boundary) { b.phase = 3 and b.pinlessMerge and b.cleanupRefused and not b.cleanupPrereq }
+possible RawMergeWaitsForProtectedDecision using v over (b: D::Boundary) { b.phase = 6 and b.cleanupRefused and not b.protectedMerge }
+possible ExactDeliveryCleanup using v over (b: D::Boundary) { b.phase = 5 and b.protectedMerge }
+possible DisputeResolvedForCleanup using v over (b: D::Boundary) { b.phase = 5 and b.pinlessMerge and b.cleanupPrereq and not b.protectedMerge }
+possible ForeignBuildTerminalUnbound using v over (b: D::Boundary) { b.buildEvidence = 1 and b.phase = 0 }
+possible ExactBuildTerminalAccepted using v over (b: D::Boundary) { b.buildEvidence = 2 }
+temporal DeliveryNeedsQualifiedMerge using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.phase = 2 implies b.protectedMerge) }
+temporal CleanupNeedsMatchingAuthority using inf over (b: D::Boundary) clock "model-steps" on origin { always holds((b.phase = 4 or b.phase = 5) implies (b.protectedMerge or b.cleanupPrereq)) }
