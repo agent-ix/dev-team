@@ -10,7 +10,7 @@ enum ReviewOutcome { Accepted, ChangesRequested, NotRequired }
 record NumberCase { eventNumber: Integer; declared: Boolean; }
 
 function knownNumber using v(n: Integer): Boolean pure {
-  (n >= 1 and n <= 332)
+  (n >= 1 and n <= 331) or n = 333
     or (n >= 340 and n <= 344) or (n >= 360 and n <= 414)
     or (n = 420 or (n >= 422 and n <= 429)) or (n >= 440 and n <= 447)
     or (n >= 460 and n <= 474) or (n >= 480 and n <= 495)
@@ -32,7 +32,7 @@ function reviewOutcomeAllowed using v(actor: ReviewActor, outcome: ReviewOutcome
     or (outcome != ReviewOutcome::NotRequired and actor = ReviewActor::Reviewer))
 }
 
-// Materialized from 453 active kinds, one retired proposal and 58 unused slots.
+// Materialized from 453 active kinds, two retired kinds and 57 unused slots.
 function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
   sequence[
     NumberCase {eventNumber: 1, declared: true},
@@ -366,8 +366,8 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 329, declared: true},
     NumberCase {eventNumber: 330, declared: true},
     NumberCase {eventNumber: 331, declared: true},
-    NumberCase {eventNumber: 332, declared: true},
-    NumberCase {eventNumber: 333, declared: false},
+    NumberCase {eventNumber: 332, declared: false},
+    NumberCase {eventNumber: 333, declared: true},
     NumberCase {eventNumber: 334, declared: false},
     NumberCase {eventNumber: 335, declared: false},
     NumberCase {eventNumber: 336, declared: false},
@@ -622,34 +622,50 @@ function checkBuildPayloadBranches using v(): Boolean pure {
   )))))))
 }
 
-enum RecipientAcceptanceProof { RuntimeRecipientAction, RelayConsumed, RelayAcknowledged, NativeSteerObserved,
-                                RelayHandoffActed, TranscriptInference }
+enum UptakeProof { RoleTurnStart, UnboundTurnOpen, SessionBinding, SessionActivation, RelayConsumed,
+                   RelayHandoffActed, RecipientDecision, TranscriptInference }
+enum UptakeCoverage { VerifiedAbsent, ExactUptake, UnknownCoverage }
 
-// New evidence is checked against a current committed assignment. Prior adoption is not a prerequisite.
-function standaloneAcceptanceAllowed using v(proof: RecipientAcceptanceProof, committedAssignmentMatches: Boolean,
-                                              originalConsumptionMatches: Boolean, recipientAuthenticated: Boolean,
-                                              currentScopeMatches: Boolean): Boolean pure {
-  proof = RecipientAcceptanceProof::RuntimeRecipientAction and committedAssignmentMatches
-    and originalConsumptionMatches and recipientAuthenticated and currentScopeMatches
+// Exact replay compares the already recorded occurrence, including its original time.
+// Current scope is required for a fresh observation. Relay correlation and adoption do not gate it.
+function uptakeAdmission using v(proof: UptakeProof, authenticatedStart: Boolean, originalTurnAndTimeMatch: Boolean,
+                                 committedAssignmentMatches: Boolean, caseEpochAndDefinitionsMatch: Boolean,
+                                 seatSessionAndGenerationMatch: Boolean, occurrence: OccurrenceMatch): Admission pure {
+  let originalProof: Boolean = proof = UptakeProof::RoleTurnStart and authenticatedStart and originalTurnAndTimeMatch in
+  let currentScope: Boolean = committedAssignmentMatches and caseEpochAndDefinitionsMatch and seatSessionAndGenerationMatch in
+  admit(knownNumber(333), true, originalProof, occurrence != OccurrenceMatch::New or currentScope, occurrence)
 }
 
-function checkStandaloneAcceptance using v(): Boolean pure {
+function coordinatorObligationAllowed using v(overdueVerified: Boolean, coverage: UptakeCoverage): Boolean pure {
+  overdueVerified and coverage = UptakeCoverage::VerifiedAbsent
+}
+
+function checkAssignmentUptake using v(): Boolean pure {
   let evidenceValues: Sequence<Boolean>[2, 2] = sequence[true, false] in
-  let substitutes: Sequence<RecipientAcceptanceProof>[5, 5] = sequence[
-    RecipientAcceptanceProof::RelayConsumed, RecipientAcceptanceProof::RelayAcknowledged,
-    RecipientAcceptanceProof::NativeSteerObserved, RecipientAcceptanceProof::RelayHandoffActed,
-    RecipientAcceptanceProof::TranscriptInference
+  let substitutes: Sequence<UptakeProof>[7, 7] = sequence[
+    UptakeProof::UnboundTurnOpen, UptakeProof::SessionBinding, UptakeProof::SessionActivation,
+    UptakeProof::RelayConsumed, UptakeProof::RelayHandoffActed, UptakeProof::RecipientDecision,
+    UptakeProof::TranscriptInference
   ] in
-  (forall(assignmentMatches in evidenceValues: forall(consumptionMatches in evidenceValues: forall(verifiedRecipient in evidenceValues:
-    forall(scopeMatches in evidenceValues:
-      standaloneAcceptanceAllowed(RecipientAcceptanceProof::RuntimeRecipientAction, assignmentMatches,
-                                  consumptionMatches, verifiedRecipient, scopeMatches)
-        = (assignmentMatches and consumptionMatches and verifiedRecipient and scopeMatches)
-  )))))
-  and (forall(proof in substitutes: not standaloneAcceptanceAllowed(proof, true, true, true, true)))
-  and admit(knownNumber(332), true, true, true, OccurrenceMatch::New) = Admission::Record
-  and admit(knownNumber(332), true, true, true, OccurrenceMatch::ExactReplay) = Admission::Reuse
-  and admit(knownNumber(333), true, true, true, OccurrenceMatch::New) = Admission::Refuse
+  (forall(authenticated in evidenceValues: forall(originalMatches in evidenceValues:
+    forall(assignmentMatches in evidenceValues: forall(caseMatches in evidenceValues: forall(seatMatches in evidenceValues:
+      let observed: Admission = uptakeAdmission(UptakeProof::RoleTurnStart, authenticated, originalMatches,
+                                                  assignmentMatches, caseMatches, seatMatches, OccurrenceMatch::New) in
+      (observed = Admission::Record)
+        = (authenticated and originalMatches and assignmentMatches and caseMatches and seatMatches)
+  ))))))
+  and (forall(proof in substitutes:
+    uptakeAdmission(proof, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse))
+  and uptakeAdmission(UptakeProof::RoleTurnStart, true, true, false, false, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
+  and uptakeAdmission(UptakeProof::RoleTurnStart, false, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and uptakeAdmission(UptakeProof::RoleTurnStart, true, true, true, true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
+  and admit(knownNumber(332), true, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and admit(knownNumber(332), true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and admit(knownNumber(334), true, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and coordinatorObligationAllowed(true, UptakeCoverage::VerifiedAbsent)
+  and not coordinatorObligationAllowed(false, UptakeCoverage::VerifiedAbsent)
+  and not coordinatorObligationAllowed(true, UptakeCoverage::UnknownCoverage)
+  and not coordinatorObligationAllowed(true, UptakeCoverage::ExactUptake)
 }
 
 function checkCatalogue using v(): Boolean pure {
@@ -657,7 +673,7 @@ function checkCatalogue using v(): Boolean pure {
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
-  checkFrozenBatchReview() and checkBuildPayloadBranches() and checkStandaloneAcceptance()
+  checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentUptake()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
