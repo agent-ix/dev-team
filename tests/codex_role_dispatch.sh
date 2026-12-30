@@ -49,12 +49,15 @@ expected="'${bin}/ix-board' lead child-hook --program AIDLC --lane 'titan:dev:le
 jq -e --arg child "$expected" --arg relay "'${bin}/agent-msg' hook codex" '
   .hooks.PreToolUse == [
     {matcher:"spawn_agent",hooks:[{type:"command",command:$child,timeout:8}]},
-    {matcher:"multi_agent_v1close_agent",hooks:[{type:"command",command:$child,timeout:8}]}
+    {matcher:"multi_agent_v1close_agent",hooks:[{type:"command",command:$child,timeout:8}]},
+    {matcher:"multi_agent_v1resume_agent",hooks:[{type:"command",command:$child,timeout:8}]},
+    {matcher:"multi_agent_v1send_input",hooks:[{type:"command",command:$child,timeout:8}]}
   ] and
   .hooks.PostToolUse == [
     {hooks:[{type:"command",command:$relay,timeout:2}]},
     {matcher:"spawn_agent",hooks:[{type:"command",command:$child,timeout:8}]},
-    {matcher:"multi_agent_v1close_agent",hooks:[{type:"command",command:$child,timeout:8}]}
+    {matcher:"multi_agent_v1close_agent",hooks:[{type:"command",command:$child,timeout:8}]},
+    {matcher:"multi_agent_v1resume_agent",hooks:[{type:"command",command:$child,timeout:8}]}
   ] and
   .hooks.UserPromptSubmit[0].hooks == [{type:"command",command:$relay,timeout:2}] and
   (.hooks.SessionStart[0].hooks[0].command | contains("herdr-session"))

@@ -109,11 +109,14 @@ fn check_child_hook_configuration(hook_path: &Path, board: &Path, relay: &str, d
             if declared { "true" } else { "false" },
             r#"
             {hooks:[{type:"command",command:$relay,timeout:2}]} as $catch_all |
-            (["spawn_agent","multi_agent_v1close_agent"] |
-             map({matcher:.,hooks:[{type:"command",command:$child,timeout:8}]})) as $pair |
+            def handlers: map({matcher:.,hooks:[{type:"command",command:$child,timeout:8}]});
+            ["spawn_agent","multi_agent_v1close_agent","multi_agent_v1resume_agent"] as $paired |
             if $declared then
-              .hooks.PreToolUse == $pair and .hooks.PostToolUse == ([$catch_all] + $pair)
-            else (.hooks | has("PreToolUse") | not) and .hooks.PostToolUse == [$catch_all] end
+              .hooks.PreToolUse == (($paired + ["multi_agent_v1send_input"]) | handlers) and
+              .hooks.PostToolUse == ([$catch_all] + ($paired | handlers)) and
+              ([.hooks[][].hooks[]] | length) == 12
+            else (.hooks | has("PreToolUse") | not) and .hooks.PostToolUse == [$catch_all]
+              and ([.hooks[][].hooks[]] | length) == 5 end
             "#
         ])
         .arg(hook_path)
@@ -661,6 +664,12 @@ fn verify(launcher: &Path, root: &Path) {
                     r#".hooks.PreToolUse[1].matcher = "close_agent""#,
                 ),
                 ("missing-close-post", "del(.hooks.PostToolUse[2])"),
+                ("missing-resume-post", "del(.hooks.PostToolUse[3])"),
+                ("missing-send-pre", "del(.hooks.PreToolUse[3])"),
+                (
+                    "unexpected-send-post",
+                    ".hooks.PostToolUse += [.hooks.PreToolUse[3]]",
+                ),
                 (
                     "wrong-start-board",
                     r#".hooks.SessionStart[0].hooks[0].command += " unexpected""#,

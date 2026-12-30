@@ -58,9 +58,10 @@ child_hook_command() {
 
 child_tool_handlers() {
   jq -n --arg command "$1" '
-    if $command == "" then [] else
-      ["spawn_agent", "multi_agent_v1close_agent"] |
-      map({matcher:.,hooks:[{type:"command",command:$command,timeout:8}]})
+    def handlers: map({matcher:.,hooks:[{type:"command",command:$command,timeout:8}]});
+    if $command == "" then {pre:[],post:[]} else
+      ["spawn_agent", "multi_agent_v1close_agent", "multi_agent_v1resume_agent"] as $paired |
+      {pre:(($paired + ["multi_agent_v1send_input"]) | handlers),post:($paired | handlers)}
     end'
 }
 
@@ -240,9 +241,9 @@ setup() {
       {Stop:event($relay_handlers + [handler($stop;8)])} +
       (if $session_start == "" then {} else
         {SessionStart:event([handler($session_start;7)])} end) +
-      (if $child == [] then {} else {PreToolUse:$child} end) +
+      (if $child.pre == [] then {} else {PreToolUse:$child.pre} end) +
       (if $relay == "" then {} else
-        {UserPromptSubmit:event($relay_handlers), PostToolUse:(event($relay_handlers) + $child)} end)
+        {UserPromptSubmit:event($relay_handlers), PostToolUse:(event($relay_handlers) + $child.post)} end)
     )}')
   config_content="cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"
@@ -539,8 +540,8 @@ launch() {
         {type:"command",command:$command,timeout:2} as $relay |
         .hooks.Stop[0].hooks[0] == $relay and
         .hooks.UserPromptSubmit == [{hooks:[$relay]}] and
-        .hooks.PostToolUse == ([{hooks:[$relay]}] + $child) and
-        (if $child == [] then (.hooks | has("PreToolUse") | not) else .hooks.PreToolUse == $child end) and
+        .hooks.PostToolUse == ([{hooks:[$relay]}] + $child.post) and
+        (if $child.pre == [] then (.hooks | has("PreToolUse") | not) else .hooks.PreToolUse == $child.pre end) and
         .hooks.SessionStart == [{hooks:[{type:"command",command:$session_start,timeout:7}]}]
       ' "$home/hooks.json" >/dev/null || die "The native relay hooks do not match the pinned Relay executable"
     fi
