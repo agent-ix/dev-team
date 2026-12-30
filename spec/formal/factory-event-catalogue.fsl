@@ -562,12 +562,72 @@ function checkFrozenBatchReview using v(): Boolean pure {
     and not frozenBatchReviewAllowed(true, true, true, false)
 }
 
+enum ExecutionLimitArm { Deadline, Memory }
+// StopGrace and Drain are rejected draft E177 values. M41 uses E002 for those clocks.
+enum ExecutionDeadlineKind { Time, Hold, StopGrace, Drain, Absent }
+enum ArtifactOutcomeArm { Published, Failed, NoOutput, Timeout }
+
+function executionLimitAllowed using v(arm: ExecutionLimitArm, deadlineKind: ExecutionDeadlineKind,
+                                        exactAttempt: Boolean, deadlinePresent: Boolean,
+                                        deadlineBound: Boolean, thresholdBytesPresent: Boolean): Boolean pure {
+  if arm = ExecutionLimitArm::Deadline then
+    exactAttempt and (deadlineKind = ExecutionDeadlineKind::Time or deadlineKind = ExecutionDeadlineKind::Hold) and deadlinePresent
+      and deadlineBound and not thresholdBytesPresent
+  else
+    exactAttempt and deadlineKind = ExecutionDeadlineKind::Absent and not deadlinePresent and thresholdBytesPresent
+}
+
+function artifactOutcomeAllowed using v(arm: ArtifactOutcomeArm, declaredSlot: Boolean,
+                                        integrityPresent: Boolean, locationPresent: Boolean,
+                                        reasonPresent: Boolean, observedAbsence: Boolean): Boolean pure {
+  if arm = ArtifactOutcomeArm::Published then
+    declaredSlot and integrityPresent and locationPresent and not reasonPresent and not observedAbsence
+  else
+    declaredSlot and not integrityPresent and not locationPresent and reasonPresent
+      and (arm != ArtifactOutcomeArm::NoOutput or observedAbsence)
+}
+
+function checkBuildPayloadBranches using v(): Boolean pure {
+  let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let deadlines: Sequence<ExecutionDeadlineKind>[2, 2] = sequence[
+    ExecutionDeadlineKind::Time, ExecutionDeadlineKind::Hold
+  ] in
+  let nonSuccess: Sequence<ArtifactOutcomeArm>[3, 3] = sequence[
+    ArtifactOutcomeArm::Failed, ArtifactOutcomeArm::NoOutput, ArtifactOutcomeArm::Timeout
+  ] in
+  (forall(kind in deadlines: forall(attemptMatches in values: forall(deadlineSet in values:
+    forall(clockMatches in values: forall(threshold in values:
+      executionLimitAllowed(ExecutionLimitArm::Deadline, kind, attemptMatches, deadlineSet, clockMatches, threshold)
+        = (attemptMatches and deadlineSet and clockMatches and not threshold)
+  ))))))
+  and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::Absent, true, true, true, false)
+  and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::StopGrace, true, true, true, false)
+  and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::Drain, true, true, true, false)
+  and (forall(attemptMatches in values: forall(deadlineSet in values: forall(threshold in values:
+    executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::Absent, attemptMatches, deadlineSet, true, threshold)
+      = (attemptMatches and not deadlineSet and threshold)
+  ))))
+  and (forall(kind in deadlines: not executionLimitAllowed(ExecutionLimitArm::Memory, kind, true, false, false, true)))
+  and not executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::StopGrace, true, false, false, true)
+  and not executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::Drain, true, false, false, true)
+  and (forall(declared in values: forall(integrity in values: forall(location in values:
+    forall(reason in values: forall(slotMissing in values:
+      artifactOutcomeAllowed(ArtifactOutcomeArm::Published, declared, integrity, location, reason, slotMissing)
+        = (declared and integrity and location and not reason and not slotMissing)
+  ))))))
+  and (forall(arm in nonSuccess: forall(declared in values: forall(integrity in values:
+    forall(location in values: forall(reason in values: forall(slotMissing in values:
+      artifactOutcomeAllowed(arm, declared, integrity, location, reason, slotMissing)
+        = (declared and not integrity and not location and reason and (arm != ArtifactOutcomeArm::NoOutput or slotMissing))
+  )))))))
+}
+
 function checkCatalogue using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
-  checkFrozenBatchReview()
+  checkFrozenBatchReview() and checkBuildPayloadBranches()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
