@@ -47,14 +47,7 @@ CODEX_ROLE_RUNTIME_FLAGS ?= --setup-only
 .PHONY: check-codex-role-runtime test
 
 check-codex-role-runtime:
-	$(IX_BUILD_RUN) sh -eu -c '\
-		tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dev-team-role.XXXXXXXX"); \
-		trap '"'"'rm -rf "$$tmp"'"'"' 0; \
-		mkdir "$$tmp/fixture"; \
-		rustc=$$1; repo=$$2; shift 2; \
-		"$$rustc" --edition 2021 "$$repo/tests/codex_role_runtime.rs" -o "$$tmp/runtime-check"; \
-		"$$tmp/runtime-check" "$$repo/scripts/codex-role-lane" "$$tmp/fixture" "$$@"' \
-		sh "$(RUSTC)" "$(CURDIR)" $(CODEX_ROLE_RUNTIME_FLAGS)
+	RUSTC="$(RUSTC)" $(IX_BUILD_RUN) scripts/audits/codex-role-runtime.sh $(CODEX_ROLE_RUNTIME_FLAGS)
 
 # Every pytest and unittest module under tests/, plus the Rust role setup fixture.
 test: check-codex-role-runtime
