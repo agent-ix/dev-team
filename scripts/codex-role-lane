@@ -367,7 +367,7 @@ verify_native_board() (
   fi
   probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" '
   if [[ -n $relay_link ]]; then probe+='"$relay_resolved" "$relay_real" '; fi
-  probe+="> $(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
+  probe+="> $(shell_word "$receipt_dir/pending") && /bin/mv $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
   if [[ $attachment == absent ]]; then
     probe=$("$board_link" lead resume-prepare --lane "$lane" --pane "$pane" \
       --thread "$thread" --pid "$pid" --probe "$probe") || exit 1
