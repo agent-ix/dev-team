@@ -190,6 +190,11 @@ binary and exact program/lane as Stop. The PostToolUse handler SHALL coexist
 with the relay catch-all. No coder or reviewer definition may receive this
 grant.
 
+When generating a `code_lead` Codex home, the generator SHALL disable the
+native question tools through the role's Codex configuration. The lead SHALL
+route questions that require a coordinator decision through the configured
+relay and continue eligible work.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
@@ -202,6 +207,7 @@ grant.
 | FR-019-AC-6 | The installed Codex and Claude role sessions receive current state and either one permitted next move or an explicit terminal/nonterminal result on start, after a recorded move and after Stop refusal. They report completion only from a terminal result with settled obligations, verified evidence, a fresh revision and no live resume. A missing managed case source is reported as a blocker and does not claim enforcement. | Native acceptance, refusal and terminal-result checks on both harnesses |
 | FR-019-AC-7 | A declared Herdr Codex worker role generates current role guidance and a native Stop guard bound to the exact role, lane and program. The optional `child_dispatch` grant is code-lead-only and installs paired native `spawn_agent` hooks on the pinned Board while preserving relay PostToolUse. Unlisted hooks are absent and an invalid definition produces no home. | Generator checks and focused native hook checks |
 | FR-019-AC-8 | A build wait yields only after native Stop verifies the live build and wake for the exact assignment and session, with no other assigned move pending. The role re-reads the build and case after the wake. A queued build, an unregistered wake or a pending move cannot justify yielding in `waiting`. | e2e-testing |
+| FR-019-AC-9 | A generated `code_lead` Codex home disables both `request_user_input` and `request_user_input_async`, independent of the `child_dispatch` grant. Generated coder and reviewer homes omit this role setting. | Generator inspection and native tool registration check |
 
 For FR-019-AC-8, drive an admitted build through the native Stop and wake
 path. Retain the running attempt, active registration, accepted Stop, and
