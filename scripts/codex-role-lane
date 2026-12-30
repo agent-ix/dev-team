@@ -41,6 +41,10 @@ relay_hook_command() {
   printf '%s hook codex\n' "$(shell_word "$1")"
 }
 
+relay_session_start_command() {
+  printf 'bash %s session-start %s %s\n' "$(shell_word "$1")" "$(shell_word "$2")" "$(shell_word "$3")"
+}
+
 link_file() {
   local source=$1 destination=$2
   if [[ -L $destination && $(readlink "$destination") == "$source" ]]; then
@@ -119,7 +123,7 @@ setup() {
   local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
   local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup sessions_dir
   local activation board_link binding_config config_content child_hook_command=
-  local relay_activation relay_link relay_pinned=false
+  local relay_activation relay_link relay_pinned=false relay_settings=
   local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
   [[ -f $definition_file && -r $definition_file ]] || die "Supply a readable role definition file"
@@ -160,7 +164,9 @@ setup() {
       die "The relay grant requires an absolute path to the relay binary"
     relay_pinned=true
     relay_command=$(relay_hook_command "$relay")
-    session_start="bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")"
+    session_start=$(relay_session_start_command "$script" "$association" "$relay")
+    relay_settings=$(jq -n --arg launcher "$script" --arg association "$association" --arg relay "$relay" \
+      '{$launcher, $association, $relay}')
   else
     [[ $relay == - ]] || die "Use - for the ungranted relay helper"
   fi
@@ -196,7 +202,9 @@ setup() {
   shell_startup=$(role_startup "$role_bin" "$relay_pinned")
   if [[ $relay_pinned == true ]]; then
     check_link "$relay" "$relay_link"
-    check_config "$relay_activation" "$relay"
+    check_config "$relay_activation" "$relay_settings"
+    [[ ! -e $relay_activation || ( -O $relay_activation && $(stat -c '%a' -- "$relay_activation") == 600 ) ]] ||
+      die "The role-private Relay pin is invalid"
   elif [[ -e $relay_activation || -L $relay_activation || -e $relay_link || -L $relay_link ]]; then
     die "The role-private Relay pin requires the relay grant"
   fi
@@ -255,7 +263,7 @@ developer_instructions = $role_instructions"
   link_file "$board" "$board_link"
   if [[ $relay_pinned == true ]]; then
     link_file "$relay" "$relay_link"
-    write_config "$relay_activation" "$relay"
+    write_config "$relay_activation" "$relay_settings"
   fi
   write_config "$bash_env" "$shell_startup"
   # This marker is the sole launch opt-in and is written only after the
@@ -387,6 +395,7 @@ launch() {
   local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
   local role_bin board_link= board_target board_path board_pin program stop relay_granted pid protected_resume=false
   local relay_activation relay_pinned=false relay_pin relay_link= relay_target= relay_command
+  local relay_settings session_start
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -448,6 +457,7 @@ launch() {
   relay_activation="$role_bin/codex-bash-env.relay"
   if [[ -e $relay_activation || -L $relay_activation || -e $role_bin/agent-msg || -L $role_bin/agent-msg ]]; then
     [[ -f $activation && -f $relay_activation && ! -L $relay_activation && -O $relay_activation &&
+       $(stat -c '%a' -- "$relay_activation") == 600 &&
        -L $role_bin/agent-msg ]] || die "The role-private Relay pin is invalid"
     relay_pinned=true
   fi
@@ -479,18 +489,26 @@ launch() {
     ' "$home/hooks.json" >/dev/null || die "The native Stop hook does not match the pinned Board"
     if [[ $relay_pinned == true ]]; then
       [[ $relay_granted == true ]] || die "The role-private Relay pin requires the relay grant"
-      relay_pin=$(cat "$relay_activation")
+      relay_settings=$(jq -ces '
+        select(length == 1) | .[0] |
+        select(type == "object" and keys == ["association", "launcher", "relay"] and
+          all(.[]; type == "string" and startswith("/")))
+      ' "$relay_activation") || die "The role-private Relay pin is invalid"
+      relay_pin=$(jq -r '.relay' <<<"$relay_settings")
       relay_link="$role_bin/agent-msg"
       [[ $relay_pin == /* && $relay_pin == "$(readlink "$relay_link")" ]] ||
         die "The role-private Relay pin is invalid"
       relay_target=$(readlink -e -- "$relay_link") || die "The pinned Relay executable is unavailable"
       [[ -f $relay_target && -x $relay_target ]] || die "The pinned Relay executable is not executable"
       relay_command=$(relay_hook_command "$relay_pin")
-      jq -e --arg command "$relay_command" '
+      session_start=$(relay_session_start_command "$(jq -r '.launcher' <<<"$relay_settings")" \
+        "$(jq -r '.association' <<<"$relay_settings")" "$relay_pin")
+      jq -e --arg command "$relay_command" --arg session_start "$session_start" '
         {type:"command",command:$command,timeout:2} as $relay |
         .hooks.Stop[0].hooks[0] == $relay and
         .hooks.UserPromptSubmit == [{hooks:[$relay]}] and
-        .hooks.PostToolUse[0] == {hooks:[$relay]}
+        .hooks.PostToolUse[0] == {hooks:[$relay]} and
+        .hooks.SessionStart == [{hooks:[{type:"command",command:$session_start,timeout:7}]}]
       ' "$home/hooks.json" >/dev/null || die "The native relay hooks do not match the pinned Relay executable"
     fi
     board_link="$role_bin/ix-board"

@@ -5,6 +5,7 @@ use std::env;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::symlink;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -319,9 +320,16 @@ fn verify(launcher: &Path, root: &Path) {
         if is_lead {
             assert_eq!(relay_link.read_link().unwrap(), native_relay);
             assert_eq!(
-                fs::read_to_string(&relay_marker).unwrap().trim_end(),
-                relay_arg
+                relay_marker.metadata().unwrap().permissions().mode() & 0o777,
+                0o600
             );
+            assert!(Command::new("jq")
+                .args(["-e", "--arg", "relay", relay_arg, ".relay == $relay"])
+                .arg(&relay_marker)
+                .stdout(Stdio::null())
+                .status()
+                .unwrap()
+                .success());
         }
         assert_eq!(
             generated.contains("[tools.experimental_request_user_input]"),
@@ -489,6 +497,35 @@ fn verify(launcher: &Path, root: &Path) {
             ));
             assert!(!capture.with_extension("named").exists());
 
+            let hook_path = home.join("hooks.json");
+            let generated_hooks = fs::read(&hook_path).unwrap();
+            let wrong_session_relay = Command::new("jq")
+                .args([
+                    "-e",
+                    "--arg",
+                    "expected",
+                    &format!(" '{relay_arg}'"),
+                    "--arg",
+                    "wrong",
+                    " '/usr/bin/false'",
+                    r#".hooks.SessionStart[0].hooks[0].command |= (
+                        if endswith($expected) then rtrimstr($expected) + $wrong
+                        else error("fixture must replace the configured SessionStart Relay argument")
+                        end)"#,
+                ])
+                .arg(&hook_path)
+                .output()
+                .unwrap();
+            assert!(wrong_session_relay.status.success());
+            fs::write(&hook_path, wrong_session_relay.stdout).unwrap();
+            let capture = root.join("wrong-session-start-relay.args");
+            let failed = launch(&capture, None).output().unwrap();
+            assert!(!failed.status.success());
+            assert!(String::from_utf8_lossy(&failed.stderr)
+                .contains("native relay hooks do not match the pinned Relay executable"));
+            assert!(!capture.exists());
+            fs::write(&hook_path, generated_hooks).unwrap();
+
             fs::remove_file(&relay_link).unwrap();
             symlink("/usr/bin/false", &relay_link).unwrap();
             let capture = root.join("wrong-relay-link.args");
@@ -498,7 +535,12 @@ fn verify(launcher: &Path, root: &Path) {
                 .contains("role-private Relay pin is invalid"));
             assert!(!capture.exists());
 
-            fs::write(&relay_marker, "/usr/bin/false\n").unwrap();
+            let relay_settings = fs::read_to_string(&relay_marker).unwrap();
+            fs::write(
+                &relay_marker,
+                relay_settings.replace(relay_arg, "/usr/bin/false"),
+            )
+            .unwrap();
             let capture = root.join("wrong-relay-hook.args");
             let failed = launch(&capture, None).output().unwrap();
             assert!(!failed.status.success());
