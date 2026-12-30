@@ -332,8 +332,16 @@ verify_native_board() (
     final_attachment=$(stock_resume_attachment "$pane" "$readback_thread" <<<"$info") || exit 1
     [[ $final_attachment == stock || $attachment == absent ]] || exit 1
     if [[ $attachment == absent ]]; then
-      "$board_link" lead resume-verify --lane "$lane" --pane "$pane" \
-        --thread "$readback_thread" --pid "$pid" >/dev/null || exit 1
+      # The shell writes path readback before Board publishes the protected receipt.
+      started=$SECONDS
+      until timeout 2s "$board_link" lead resume-verify --lane "$lane" --pane "$pane" \
+        --thread "$readback_thread" --pid "$pid" >/dev/null 2>&1; do
+        (( SECONDS - started < 8 )) || exit 1
+        [[ $(native_codex_pid "$pane" "$cwd" "$model" "$readback_thread") == "$pid" ]] || exit 1
+        info=$(herdr agent get "$pane") || exit 1
+        stock_resume_attachment "$pane" "$readback_thread" <<<"$info" >/dev/null || exit 1
+        sleep 0.2
+      done
       info=$(herdr agent get "$pane") || exit 1
       stock_resume_attachment "$pane" "$readback_thread" <<<"$info" >/dev/null || exit 1
       [[ $(native_codex_pid "$pane" "$cwd" "$model" "$readback_thread") == "$pid" ]] || exit 1
