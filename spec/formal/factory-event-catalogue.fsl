@@ -563,6 +563,7 @@ function checkFrozenBatchReview using v(): Boolean pure {
 }
 
 enum ExecutionLimitArm { Deadline, Memory }
+// StopGrace and Drain are rejected draft E177 values. M41 uses E002 for those clocks.
 enum ExecutionDeadlineKind { Time, Hold, StopGrace, Drain, Absent }
 enum ArtifactOutcomeArm { Published, Failed, NoOutput, Timeout }
 
@@ -570,7 +571,7 @@ function executionLimitAllowed using v(arm: ExecutionLimitArm, deadlineKind: Exe
                                         exactAttempt: Boolean, deadlinePresent: Boolean,
                                         deadlineBound: Boolean, thresholdBytesPresent: Boolean): Boolean pure {
   if arm = ExecutionLimitArm::Deadline then
-    exactAttempt and deadlineKind != ExecutionDeadlineKind::Absent and deadlinePresent
+    exactAttempt and (deadlineKind = ExecutionDeadlineKind::Time or deadlineKind = ExecutionDeadlineKind::Hold) and deadlinePresent
       and deadlineBound and not thresholdBytesPresent
   else
     exactAttempt and deadlineKind = ExecutionDeadlineKind::Absent and not deadlinePresent and thresholdBytesPresent
@@ -588,8 +589,8 @@ function artifactOutcomeAllowed using v(arm: ArtifactOutcomeArm, declaredSlot: B
 
 function checkBuildPayloadBranches using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
-  let deadlines: Sequence<ExecutionDeadlineKind>[4, 4] = sequence[
-    ExecutionDeadlineKind::Time, ExecutionDeadlineKind::Hold, ExecutionDeadlineKind::StopGrace, ExecutionDeadlineKind::Drain
+  let deadlines: Sequence<ExecutionDeadlineKind>[2, 2] = sequence[
+    ExecutionDeadlineKind::Time, ExecutionDeadlineKind::Hold
   ] in
   let nonSuccess: Sequence<ArtifactOutcomeArm>[3, 3] = sequence[
     ArtifactOutcomeArm::Failed, ArtifactOutcomeArm::NoOutput, ArtifactOutcomeArm::Timeout
@@ -600,11 +601,15 @@ function checkBuildPayloadBranches using v(): Boolean pure {
         = (attemptMatches and deadlineSet and clockMatches and not threshold)
   ))))))
   and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::Absent, true, true, true, false)
+  and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::StopGrace, true, true, true, false)
+  and not executionLimitAllowed(ExecutionLimitArm::Deadline, ExecutionDeadlineKind::Drain, true, true, true, false)
   and (forall(attemptMatches in values: forall(deadlineSet in values: forall(threshold in values:
     executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::Absent, attemptMatches, deadlineSet, true, threshold)
       = (attemptMatches and not deadlineSet and threshold)
   ))))
   and (forall(kind in deadlines: not executionLimitAllowed(ExecutionLimitArm::Memory, kind, true, false, false, true)))
+  and not executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::StopGrace, true, false, false, true)
+  and not executionLimitAllowed(ExecutionLimitArm::Memory, ExecutionDeadlineKind::Drain, true, false, false, true)
   and (forall(declared in values: forall(integrity in values: forall(location in values:
     forall(reason in values: forall(slotMissing in values:
       artifactOutcomeAllowed(ArtifactOutcomeArm::Published, declared, integrity, location, reason, slotMissing)
