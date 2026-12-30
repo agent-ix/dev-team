@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The reviewer records every method of a review, and every artifact of a
+  disposition pass, in one `ix-board review post` call, and reads each record's
+  outcome from the result (SWM-1532). This needs an `ix-board` newer than
+  0.26.0 (main commit `7bff0a95` or later); with an older one it posts one
+  record per call.
+- The team planner's wave-plan reference uses `ix-board factory view --section
+  why_not_moving` in place of `ix-board plan why`, which no longer exists.
+
 ## 0.17.0
 
 - The configured Codex role-lane launcher (`scripts/codex-role-lane`, pull
