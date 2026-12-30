@@ -3,7 +3,7 @@
 
 use std::env;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::unix::fs::symlink;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -13,12 +13,38 @@ const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
 const THREAD: &str = "00000000-0000-0000-0000-000000000001";
 const OTHER_THREAD: &str = "00000000-0000-0000-0000-000000000002";
 const MODEL: &str = "model with spaces";
+const RELAY_CONTEXT: &[u8] = b"{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"fixture\"}}\n";
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
+        "agent-msg"
+            if args.len() == 1
+                && Path::new(&args[0])
+                    .parent()
+                    .and_then(Path::file_name)
+                    .is_some_and(|name| name == ".role-bin") => {}
         "agent-msg" => panic!("ordinary launch must not require an armed build-wait binding"),
+        "native relay" => {
+            assert_eq!(&args[1..], ["hook", "codex"]);
+            replay_step("relay", 32);
+            std::io::stdout().write_all(RELAY_CONTEXT).unwrap();
+        }
+        "native-board" => {
+            assert_eq!(
+                &args[1..],
+                [
+                    "lead",
+                    "child-hook",
+                    "--program",
+                    "AIDLC",
+                    "--lane",
+                    "titan:test:worker"
+                ]
+            );
+            replay_step("board", 33);
+        }
         "ix-board" => board(&args[1..]),
         "codex" => {
             let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
@@ -32,7 +58,133 @@ fn main() {
             .map(|key| env::var(key).unwrap_or_default());
             fs::write(capture.with_extension("env"), environment.join("\n")).unwrap();
         }
+        _ if args.get(1).is_some_and(|arg| arg == "fixture-association") => {
+            assert_eq!(&args[2..], ["session"]);
+            replay_step("association", 31);
+            println!("association output stays out of native hook stdout");
+        }
         _ => verify(Path::new(&args[1]), Path::new(&args[2])),
+    }
+}
+
+fn replay_step(step: &str, failure: i32) {
+    let root = PathBuf::from(env::var_os("ROLE_TEST_REPLAY_DIR").unwrap());
+    let mut event = Vec::new();
+    std::io::stdin().read_to_end(&mut event).unwrap();
+    fs::write(root.join(step), event).unwrap();
+    let mut order = fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(root.join("order"))
+        .unwrap();
+    writeln!(order, "{step}").unwrap();
+    if env::var("ROLE_TEST_REPLAY_FAILURE").as_deref() == Ok(step) {
+        eprintln!("fixture {step} refusal");
+        std::process::exit(failure);
+    }
+}
+
+// Trace: FR-019-AC-7
+fn check_child_hook_configuration(hook_path: &Path, board: &Path, relay: &str, declared: bool) {
+    let child = format!(
+        "'{}' lead child-hook --program AIDLC --lane 'titan:test:worker'",
+        board.display()
+    );
+    assert!(Command::new("jq")
+        .args([
+            "-e",
+            "--arg",
+            "child",
+            &child,
+            "--arg",
+            "relay",
+            &format!("'{relay}' hook codex"),
+            "--argjson",
+            "declared",
+            if declared { "true" } else { "false" },
+            r#"
+            {hooks:[{type:"command",command:$relay,timeout:2}]} as $catch_all |
+            (["spawn_agent","multi_agent_v1close_agent"] |
+             map({matcher:.,hooks:[{type:"command",command:$child,timeout:8}]})) as $pair |
+            if $declared then
+              .hooks.PreToolUse == $pair and .hooks.PostToolUse == ([$catch_all] + $pair)
+            else (.hooks | has("PreToolUse") | not) and .hooks.PostToolUse == [$catch_all] end
+            "#
+        ])
+        .arg(hook_path)
+        .stdout(Stdio::null())
+        .status()
+        .unwrap()
+        .success());
+}
+
+// Trace: FR-019-AC-7
+fn check_session_start_replay(root: &Path, hook_path: &Path, fixture: &Path, declared: bool) {
+    let hook = Command::new("jq")
+        .args(["-er", ".hooks.SessionStart | select(length == 1) | .[0].hooks | select(length == 1) | .[0].command"])
+        .arg(hook_path)
+        .output()
+        .unwrap();
+    assert!(hook.status.success());
+    let command = std::str::from_utf8(&hook.stdout).unwrap();
+    let cases: &[(&str, &str, i32, &[&str])] = if declared {
+        &[
+            ("startup", "", 0, &["association", "relay", "board"]),
+            ("resume", "", 0, &["association", "relay", "board"]),
+            ("startup", "association", 31, &["association"]),
+            ("startup", "relay", 32, &["association", "relay"]),
+            ("startup", "board", 33, &["association", "relay", "board"]),
+        ]
+    } else {
+        &[("startup", "", 0, &["association", "relay"])]
+    };
+    for (index, &(source, failure, exit, order)) in cases.iter().enumerate() {
+        let evidence = root.join(format!("replay-{declared}-{index}"));
+        fs::create_dir(&evidence).unwrap();
+        let event = format!(
+            "  {{\"hook_event_name\":\"SessionStart\",\"session_id\":\"{THREAD}\",\"source\":\"{source}\"}}\n\n"
+        );
+        let mut process = Command::new("bash")
+            .args(["-c", command])
+            .env_remove("BASH_ENV")
+            .env("ROLE_TEST_DRIVER", fixture)
+            .env("ROLE_TEST_REPLAY_DIR", &evidence)
+            .env("ROLE_TEST_REPLAY_FAILURE", failure)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        process
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(event.as_bytes())
+            .unwrap();
+        let output = process.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(exit));
+        assert_eq!(
+            fs::read_to_string(evidence.join("order"))
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            order
+        );
+        for step in order {
+            assert_eq!(fs::read(evidence.join(step)).unwrap(), event.as_bytes());
+        }
+        let expected_stdout = if ["association", "relay"].contains(&failure) {
+            &[]
+        } else {
+            RELAY_CONTEXT
+        };
+        assert_eq!(output.stdout, expected_stdout);
+        if !failure.is_empty() {
+            assert_eq!(
+                output.stderr,
+                format!("fixture {failure} refusal\n").as_bytes()
+            );
+        }
     }
 }
 
@@ -242,7 +394,14 @@ fn verify(launcher: &Path, root: &Path) {
     let native_board = bin.join("native-board");
     symlink(&fixture, &native_board).unwrap();
     let native_relay = bin.join("native relay");
-    symlink("/usr/bin/true", &native_relay).unwrap();
+    symlink(&fixture, &native_relay).unwrap();
+    let association = bin.join("session association");
+    fs::write(
+        &association,
+        "exec \"$ROLE_TEST_DRIVER\" fixture-association \"$@\"\n",
+    )
+    .unwrap();
+    let association_arg = association.to_str().unwrap();
     let relay_arg = native_relay.to_str().unwrap();
     symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let inherited = root.join("inherited-bash");
@@ -259,13 +418,13 @@ fn verify(launcher: &Path, root: &Path) {
             "declared-lead",
             "code_lead",
             r#"["board_stop","herdr_session","relay","child_dispatch"]"#,
-            [relay_arg, "/usr/bin/true"],
+            [relay_arg, association_arg],
         ),
         (
             "ordinary-lead",
             "code_lead",
             r#"["board_stop","herdr_session","relay"]"#,
-            [relay_arg, "/usr/bin/true"],
+            [relay_arg, association_arg],
         ),
         ("coder", "coder", r#"["board_stop"]"#, ["-", "-"]),
         ("reviewer", "reviewer", r#"["board_stop"]"#, ["-", "-"]),
@@ -330,6 +489,9 @@ fn verify(launcher: &Path, root: &Path) {
                 .status()
                 .unwrap()
                 .success());
+            let hook_path = home.join("hooks.json");
+            check_child_hook_configuration(&hook_path, &native_board, relay_arg, declared_lead);
+            check_session_start_replay(root, &hook_path, &fixture, declared_lead);
         }
         assert_eq!(
             generated.contains("[tools.experimental_request_user_input]"),
@@ -482,6 +644,37 @@ fn verify(launcher: &Path, root: &Path) {
                         OTHER_THREAD
                     );
                 }
+            }
+        }
+
+        if declared_lead {
+            let hook_path = home.join("hooks.json");
+            let original = fs::read(&hook_path).unwrap();
+            for (name, edit) in [
+                (
+                    "wrong-close-matcher",
+                    r#".hooks.PreToolUse[1].matcher = "close_agent""#,
+                ),
+                ("missing-close-post", "del(.hooks.PostToolUse[2])"),
+                (
+                    "wrong-start-board",
+                    r#".hooks.SessionStart[0].hooks[0].command += " unexpected""#,
+                ),
+            ] {
+                let mutated = Command::new("jq")
+                    .args(["-e", edit])
+                    .arg(&hook_path)
+                    .output()
+                    .unwrap();
+                assert!(mutated.status.success());
+                fs::write(&hook_path, mutated.stdout).unwrap();
+                let capture = root.join(format!("{name}.args"));
+                let failed = launch(&capture, None).output().unwrap();
+                assert!(!failed.status.success());
+                assert!(String::from_utf8_lossy(&failed.stderr)
+                    .contains("native relay hooks do not match the pinned Relay executable"));
+                assert!(!capture.exists());
+                fs::write(&hook_path, &original).unwrap();
             }
         }
 
@@ -639,7 +832,9 @@ fn expected_prompt(launcher: &Path, role: &str, declared_lead: bool) -> String {
     } else {
         role
     };
-    let mut prompt = format!("You are the {role} for program AIDLC in lane titan:test:worker. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn.");
+    let mut prompt = format!(
+        "You are the {role} for program AIDLC in lane titan:test:worker. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."
+    );
     if declared_lead {
         prompt.push_str(" For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program AIDLC --lane titan:test:worker --child-id UUID with the same JSON object on stdin.");
     }
