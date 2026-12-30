@@ -10,7 +10,7 @@ Internal trigger reference into the exact authenticated owning ledger for [M35](
 
 Origin of record: Board delivery controller. The underlying record, not this reference, carries the typed case, generation, provider or deadline details required by its owning transition.
 
-- m35_t21_mergeobserved_1_1 requires ExactProtectedCommittedMergeAndCandidateBinding.
+- m35_t21_mergeobserved_1_1 requires ExactProtectedCommittedMergeAndCandidateBinding. `merge_readback_ref` resolves to the original GitHub E201. `case_commit_ref` resolves to the original owning Board commit with the E161 outbox from M31-T19, projected by the M29 Board decision adapter. The controller reads both under the same merge intent, candidate, current case and custody compare. An E161 delivered on its own cannot trigger this local operation.
 
 ## Properties
 
@@ -113,7 +113,7 @@ Origin of record: Board delivery controller. The underlying record, not this ref
     "case_commit_ref": {
       "type": "string",
       "minLength": 1,
-      "description": "Board E161 from that exact merge"
+      "description": "Original owning Board commit and exact E161 outbox for that merge"
     },
     "custody_ref": {
       "type": "string",
