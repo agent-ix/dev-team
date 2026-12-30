@@ -1,0 +1,81 @@
+{
+  "format": "native-prove/1",
+  "request": {
+    "models": [
+      {
+        "format": "native-model-unit/1",
+        "source": {
+          "file": "model.fsl",
+          "authority": "agent-ix",
+          "identity": "agent-ix/i53-m35",
+          "document": "domain",
+          "formal_revision": 1
+        }
+      }
+    ],
+    "program": {
+      "source": {
+        "file": "rules.fsl",
+        "authority": "agent-ix",
+        "identity": "ix://agent-ix/i53-m35/rules",
+        "document": "rules",
+        "formal_revision": 1
+      }
+    },
+    "documents": [
+      {
+        "file": "initial.json"
+      }
+    ],
+    "items": [
+      {
+        "claim": "ReachRequested"
+      },
+      {
+        "claim": "ReachReserved"
+      },
+      {
+        "claim": "ReachCreated"
+      },
+      {
+        "claim": "ReachBound"
+      },
+      {
+        "claim": "ReachEditing"
+      },
+      {
+        "claim": "ReachVerifying"
+      },
+      {
+        "claim": "ReachPublished"
+      },
+      {
+        "claim": "ReachFrozen"
+      },
+      {
+        "claim": "ReachRevising"
+      },
+      {
+        "claim": "ReachMergeObserved"
+      },
+      {
+        "claim": "ReachDeliveryDisputed"
+      },
+      {
+        "claim": "ReachDelivered"
+      },
+      {
+        "claim": "ReachReleasing"
+      },
+      {
+        "claim": "ReachReleased"
+      },
+      {
+        "claim": "ReachPreserved"
+      },
+      {
+        "claim": "NonterminalCanFinish"
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+model D = "agent-ix/i53-m25";
+
+pre FromT03 using v on D::Machine::T03 { self.phase = 0 }
+post ToT03 using v on D::Machine::T03 { self.phase = 1 }
+pre FromT04 using v on D::Machine::T04 { self.phase = 0 }
+post ToT04 using v on D::Machine::T04 { self.phase = 8 }
+pre FromT05 using v on D::Machine::T05 { self.phase = 1 }
+post ToT05 using v on D::Machine::T05 { self.phase = 2 }
+pre FromT06 using v on D::Machine::T06 { self.phase = 2 }
+post ToT06 using v on D::Machine::T06 { self.phase = 3 }
+pre FromT07 using v on D::Machine::T07 { self.phase = 2 }
+post ToT07 using v on D::Machine::T07 { self.phase = 8 }
+pre FromT08 using v on D::Machine::T08 { self.phase = 2 }
+post ToT08 using v on D::Machine::T08 { self.phase = 8 }
+pre FromT09 using v on D::Machine::T09 { self.phase = 3 }
+post ToT09 using v on D::Machine::T09 { self.phase = 4 }
+pre FromT10 using v on D::Machine::T10 { self.phase = 3 }
+post ToT10 using v on D::Machine::T10 { self.phase = 8 }
+pre FromT11 using v on D::Machine::T11 { self.phase = 4 }
+post ToT11 using v on D::Machine::T11 { self.phase = 5 }
+pre FromT12 using v on D::Machine::T12 { self.phase = 4 }
+post ToT12 using v on D::Machine::T12 { self.phase = 8 }
+pre FromT13 using v on D::Machine::T13 { self.phase = 5 }
+post ToT13 using v on D::Machine::T13 { self.phase = 6 }
+pre FromT14 using v on D::Machine::T14 { self.phase = 5 }
+post ToT14 using v on D::Machine::T14 { self.phase = 8 }
+pre FromT15 using v on D::Machine::T15 { self.phase = 6 }
+post ToT15 using v on D::Machine::T15 { self.phase = 7 }
+pre FromT16 using v on D::Machine::T16 { self.phase = 6 }
+post ToT16 using v on D::Machine::T16 { self.phase = 8 }
+pre FromT17 using v on D::Machine::T17 { self.phase = 3 or self.phase = 4 or self.phase = 5 or self.phase = 6 }
+post ToT17 using v on D::Machine::T17 { self.phase = 8 }
+pre FromT18 using v on D::Machine::T18 { self.phase = 3 or self.phase = 4 }
+post ToT18 using v on D::Machine::T18 { self.phase = pre(self.phase) }
+pre FromT19 using v on D::Machine::T19 { self.phase = 8 }
+post ToT19 using v on D::Machine::T19 { self.phase = 9 }
+pre FromT20 using v on D::Machine::T20 { self.phase = 9 }
+post ToT20 using v on D::Machine::T20 { self.phase = 10 }
+pre FromT21 using v on D::Machine::T21 { self.phase = 9 }
+post ToT21 using v on D::Machine::T21 { self.phase = pre(self.phase) }
+pre FromT22 using v on D::Machine::T22 { self.phase = 0 or self.phase = 1 or self.phase = 2 }
+post ToT22 using v on D::Machine::T22 { self.phase = 8 }
+pre FromT23 using v on D::Machine::T23 { self.phase = 3 or self.phase = 4 or self.phase = 5 or self.phase = 6 }
+post ToT23 using v on D::Machine::T23 { self.phase = 8 }
+pre FromT25 using v on D::Machine::T25 { self.phase = 1 or self.phase = 2 or self.phase = 4 or self.phase = 6 }
+post ToT25 using v on D::Machine::T25 { self.phase = 8 }
+pre FromT26 using v on D::Machine::T26 { self.phase = 0 or self.phase = 1 or self.phase = 2 or self.phase = 3 or self.phase = 4 or self.phase = 5 or self.phase = 6 or self.phase = 8 or self.phase = 9 }
+post ToT26 using v on D::Machine::T26 { self.phase = pre(self.phase) }
+
+pre FromT27 using v on D::Machine::T27 { self.phase = 2 }
+post ToT27 using v on D::Machine::T27 { self.phase = pre(self.phase) }
+
+pre FromT28 using v on D::Machine::T28 { self.phase = 1 }
+post ToT28 using v on D::Machine::T28 { self.phase = 2 }
+pre FromT29 using v on D::Machine::T29 { self.phase = 2 }
+post ToT29 using v on D::Machine::T29 { self.phase = 4 }
+pre FromT30 using v on D::Machine::T30 { self.phase = 4 }
+post ToT30 using v on D::Machine::T30 { self.phase = 5 }
+pre FromT31 using v on D::Machine::T31 { self.phase = 6 }
+post ToT31 using v on D::Machine::T31 { self.phase = 7 }
+
+pre FromT32 using v on D::Machine::T32 { self.phase = 1 }
+post ToT32 using v on D::Machine::T32 { self.phase = 2 }
+pre FromT33 using v on D::Machine::T33 { self.phase = 2 }
+post ToT33 using v on D::Machine::T33 { self.phase = 3 }
+pre FromT34 using v on D::Machine::T34 { self.phase = 4 }
+post ToT34 using v on D::Machine::T34 { self.phase = 5 }
+pre FromT35 using v on D::Machine::T35 { self.phase = 6 }
+post ToT35 using v on D::Machine::T35 { self.phase = 7 }
+
+terminal Finished using v on D when { self.phase = 7 or self.phase = 10 };
+possible ReachDeclared using v over (m: D::Machine) { m.phase = 0 }
+possible ReachPrepared using v over (m: D::Machine) { m.phase = 1 }
+possible ReachValidating using v over (m: D::Machine) { m.phase = 2 }
+possible ReachStarting using v over (m: D::Machine) { m.phase = 3 }
+possible ReachDetected using v over (m: D::Machine) { m.phase = 4 }
+possible ReachBound using v over (m: D::Machine) { m.phase = 5 }
+possible ReachVerified using v over (m: D::Machine) { m.phase = 6 }
+possible ReachActive using v over (m: D::Machine) { m.phase = 7 }
+possible ReachFailed using v over (m: D::Machine) { m.phase = 8 }
+possible ReachCleaning using v over (m: D::Machine) { m.phase = 9 }
+possible ReachCleaned using v over (m: D::Machine) { m.phase = 10 }
+always possible NonterminalCanFinish using v over (m: D::Machine) from (not (m.phase = 7 or m.phase = 10)) { m.phase = 7 or m.phase = 10 }

@@ -1,0 +1,72 @@
+{
+  "format": "native-prove/1",
+  "request": {
+    "models": [
+      {
+        "format": "native-model-unit/1",
+        "source": {
+          "file": "model.fsl",
+          "authority": "agent-ix",
+          "identity": "agent-ix/i53-m25-launch-boundary",
+          "document": "domain",
+          "formal_revision": 1
+        }
+      }
+    ],
+    "program": {
+      "source": {
+        "file": "rules.fsl",
+        "authority": "agent-ix",
+        "identity": "ix://agent-ix/i53-m25-launch-boundary/rules",
+        "document": "rules",
+        "formal_revision": 1
+      }
+    },
+    "documents": [
+      {
+        "file": "initial.json"
+      }
+    ],
+    "items": [
+      {
+        "claim": "HomeBeforeIdentity"
+      },
+      {
+        "claim": "ReservationWithoutGrant"
+      },
+      {
+        "claim": "WrongGrantWithoutStart"
+      },
+      {
+        "claim": "ExactGrantBeforeClaimCannotInvoke"
+      },
+      {
+        "claim": "ActiveExistingAttachWithoutStart"
+      },
+      {
+        "claim": "WrongThreadAttachRemainsUnresolved"
+      },
+      {
+        "claim": "NoProviderInvocationForExistingAttach"
+      },
+      {
+        "claim": "SingleExactStartAndReplay"
+      },
+      {
+        "claim": "UnresolvedEarlierSeat"
+      },
+      {
+        "claim": "OriginalOwnerCleanup"
+      },
+      {
+        "claim": "NoReservationOrWrongGrantStart"
+      },
+      {
+        "claim": "NoDoubleStart"
+      },
+      {
+        "claim": "NoSuccessorReleaseOfOriginal"
+      }
+    ]
+  }
+}

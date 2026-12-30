@@ -1,0 +1,50 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m25-m26-idle-binding";
+
+pre BeforeT32AdmitIdle using v on D::Boundary::T32AdmitIdle { self.phase = 0 }
+post AfterT32AdmitIdle using v on D::Boundary::T32AdmitIdle { self.phase = 1 and self.laneVerifiedEmpty }
+pre BeforeM33ClaimAndSpendInfrastructureGrant using v on D::Boundary::M33ClaimAndSpendInfrastructureGrant { self.phase = 1 and self.laneVerifiedEmpty and not self.m27Spent and self.startInvocations = 0 }
+post AfterM33ClaimAndSpendInfrastructureGrant using v on D::Boundary::M33ClaimAndSpendInfrastructureGrant { self.m27Spent }
+pre BeforeT33StartAndDetect using v on D::Boundary::T33StartAndDetect { self.phase = 1 and self.laneVerifiedEmpty and self.m27Spent and self.startInvocations = 0 }
+post AfterT33StartAndDetect using v on D::Boundary::T33StartAndDetect { self.phase = 2 and self.startInvocations = 1 }
+pre BeforeRejectForeignOrStaleBinding using v on D::Boundary::RejectForeignOrStaleBinding { self.phase = 2 }
+post AfterRejectForeignOrStaleBinding using v on D::Boundary::RejectForeignOrStaleBinding { self.wrongBinding }
+pre BeforeRetainWithoutBinding using v on D::Boundary::RetainWithoutBinding { self.phase = 2 and not self.bindingCommitted }
+post AfterRetainWithoutBinding using v on D::Boundary::RetainWithoutBinding { self.missingBinding }
+pre BeforeM26T12CommitOriginalBinding using v on D::Boundary::M26T12CommitOriginalBinding { self.phase = 2 and self.m27Spent and self.laneVerifiedEmpty }
+post AfterM26T12CommitOriginalBinding using v on D::Boundary::M26T12CommitOriginalBinding { self.bindingCommitted }
+pre BeforeM26T13CommitOriginalIdleActivation using v on D::Boundary::M26T13CommitOriginalIdleActivation { self.phase >= 2 and self.phase <= 4 and self.bindingCommitted and self.m27Spent and self.laneVerifiedEmpty }
+post AfterM26T13CommitOriginalIdleActivation using v on D::Boundary::M26T13CommitOriginalIdleActivation { self.activationCommitted }
+pre BeforeBoardScopeChangesBeforeProjection using v on D::Boundary::BoardScopeChangesBeforeProjection { self.phase >= 2 and self.phase <= 4 and self.laneVerifiedEmpty }
+post AfterBoardScopeChangesBeforeProjection using v on D::Boundary::BoardScopeChangesBeforeProjection { not self.laneVerifiedEmpty }
+pre BeforeM25T34ProjectBinding using v on D::Boundary::M25T34ProjectBinding { self.phase = 2 and self.bindingCommitted and self.m27Spent and self.laneVerifiedEmpty }
+post AfterM25T34ProjectBinding using v on D::Boundary::M25T34ProjectBinding { self.phase = 3 and self.verificationClock }
+pre BeforeRejectWrongE113 using v on D::Boundary::RejectWrongE113 { self.phase = 3 }
+post AfterRejectWrongE113 using v on D::Boundary::RejectWrongE113 { self.wrongBinding }
+pre BeforeT13VerifySameE113AndCancel using v on D::Boundary::T13VerifySameE113AndCancel { self.phase = 3 and self.verificationClock and self.bindingCommitted }
+post AfterT13VerifySameE113AndCancel using v on D::Boundary::T13VerifySameE113AndCancel { self.phase = 4 and not self.verificationClock and self.e113Verified }
+pre BeforeFailDueUnverifiedClock using v on D::Boundary::FailDueUnverifiedClock { self.phase = 3 and self.verificationClock }
+post AfterFailDueUnverifiedClock using v on D::Boundary::FailDueUnverifiedClock { self.phase = 6 and not self.verificationClock }
+pre BeforeLateVerificationTimeoutIsReadback using v on D::Boundary::LateVerificationTimeoutIsReadback { self.phase >= 4 and self.phase <= 5 and not self.verificationClock }
+post AfterLateVerificationTimeoutIsReadback using v on D::Boundary::LateVerificationTimeoutIsReadback { self.lateTimeout }
+pre BeforeRejectForeignOrUnprovedActivation using v on D::Boundary::RejectForeignOrUnprovedActivation { self.phase = 4 }
+post AfterRejectForeignOrUnprovedActivation using v on D::Boundary::RejectForeignOrUnprovedActivation { self.wrongActivation }
+pre BeforeM25T35ProjectOriginalActivation using v on D::Boundary::M25T35ProjectOriginalActivation { self.phase = 4 and self.e113Verified and self.activationCommitted and self.bindingCommitted and self.m27Spent and self.laneVerifiedEmpty }
+post AfterM25T35ProjectOriginalActivation using v on D::Boundary::M25T35ProjectOriginalActivation { self.phase = 5 }
+
+possible IdleStartsAndReachesBoundVerifiedActive using v over (b: D::Boundary) { b.phase = 5 and b.startInvocations = 1 and b.bindingCommitted and b.e113Verified and b.activationCommitted and not b.assignmentAuthority }
+possible MissingBindingRetainsDetected using v over (b: D::Boundary) { b.phase = 2 and b.missingBinding and not b.bindingCommitted }
+possible StaleBindingRetainsDetected using v over (b: D::Boundary) { b.phase = 2 and b.wrongBinding and not b.bindingCommitted }
+possible ForeignActivationRetainsVerified using v over (b: D::Boundary) { b.phase = 4 and b.wrongActivation and not b.activationCommitted }
+possible EarlyActivationAwaitsExactVerification using v over (b: D::Boundary) { b.phase = 2 and b.activationCommitted and not b.e113Verified }
+possible ExactE113EndsOriginalClock using v over (b: D::Boundary) { b.phase = 4 and b.e113Verified and not b.verificationClock }
+possible LateTimeoutDoesNotLeaveVerification using v over (b: D::Boundary) { b.phase = 5 and b.lateTimeout and not b.verificationClock }
+possible ChangedScopeKeepsOriginalIdleActivationUnprojected using v over (b: D::Boundary) { b.phase = 4 and b.activationCommitted and not b.laneVerifiedEmpty }
+temporal NoActivationWithoutOriginalBindingSpendAndE113 using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.phase = 5 implies (b.bindingCommitted and b.m27Spent and b.e113Verified and b.activationCommitted)) }
+temporal IdleNeverConfersCaseAuthorityOrRepeatsStart using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(not b.assignmentAuthority and b.startInvocations <= 1) }
+temporal VerificationClockExistsOnlyWhileBound using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.verificationClock implies b.phase = 3) }
+temporal StaleIdleAdmissionCannotActivateLaunch using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.phase = 5 implies b.laneVerifiedEmpty) }
+possible OriginalM27SpendPrecedesProviderEntry using v over (b: D::Boundary) { b.phase = 1 and b.m27Spent and b.startInvocations = 0 and not b.activationCommitted }
+temporal NoProviderEntryWithoutExistingM27Spend using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.startInvocations > 0 implies b.m27Spent) }

@@ -1,0 +1,44 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m25-launch-boundary";
+
+// M25 T03/T05/T06/T19/T20 joined with M26 T09, M27 T10/T26, M33 T07.
+// Separate authority facts stand in for fully attributed receipt variants.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  homePrepared: Boolean;
+  attach: Int[0, 4];
+  wrongAttach: Boolean;
+  nativeAllocated: Boolean;
+  seatReserved: Boolean;
+  nativePrepared: Boolean;
+  grant: Int[0, 2];
+  gateClaim: Boolean;
+  dispatch: Int[0, 2];
+  duplicate: Boolean;
+  failed: Boolean;
+  wrongRelease: Boolean;
+  originalRelease: Boolean;
+  originalRetirement: Boolean;
+  cleaned: Boolean;
+  operation T03LocalHome() modifies self.homePrepared;
+  operation T28AdmitExactExistingOwner() modifies self.attach;
+  operation T29RefuseWrongNativeThread() modifies self.wrongAttach;
+  operation T29ReadExactAlreadyRunningThread() modifies self.attach;
+  operation T30CompareExistingBinding() modifies self.attach;
+  operation T31ReadExistingActiveOwner() modifies self.attach;
+  operation T05AdmitRequest() modifies self.nativeAllocated;
+  operation T27E142() modifies self.seatReserved;
+  operation T27E143() modifies self.nativePrepared;
+  operation ForeignGrant() modifies self.grant;
+  operation ExactE152() modifies self.grant;
+  operation M33T07UniqueClaim() modifies self.gateClaim;
+  operation T06ExactClaim() modifies self.dispatch;
+  operation ReplayExactClaim() modifies self.duplicate;
+  operation T19RequestOwnerCleanup() modifies self.failed;
+  operation SuccessorSeatRelease() modifies self.wrongRelease;
+  operation M27OriginalE387() modifies self.originalRelease;
+  operation M16OriginalE119() modifies self.originalRetirement;
+  operation T20ExactCleanup() modifies self.cleaned;
+}
+
+population boundaries: Boundary;

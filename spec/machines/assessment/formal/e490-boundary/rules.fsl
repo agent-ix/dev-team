@@ -1,0 +1,43 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m67-e490-boundary";
+
+pre FromReceiveOldControllerExemption using v on D::Boundary::ReceiveOldControllerExemption { self.phase = 0 and self.wire = 0 }
+post ToReceiveOldControllerExemption using v on D::Boundary::ReceiveOldControllerExemption { self.wire = 0 and self.issuer = 1 and self.kindExact }
+pre FromReceiveUnapprovedNewExemption using v on D::Boundary::ReceiveUnapprovedNewExemption { self.phase = 0 and self.wire = 0 }
+post ToReceiveUnapprovedNewExemption using v on D::Boundary::ReceiveUnapprovedNewExemption { self.wire = 1 and self.issuer = 1 and self.kindExact }
+pre FromReceiveApprovedExactExemption using v on D::Boundary::ReceiveApprovedExactExemption { self.phase = 0 and self.wire <= 1 }
+post ToReceiveApprovedExactExemption using v on D::Boundary::ReceiveApprovedExactExemption { self.wire = 2 and self.issuer = 1 and self.kindExact }
+pre FromReceiveApprovedWrongKind using v on D::Boundary::ReceiveApprovedWrongKind { self.phase = 0 and self.wire <= 1 }
+post ToReceiveApprovedWrongKind using v on D::Boundary::ReceiveApprovedWrongKind { self.wire = 2 and self.issuer = 1 and not self.kindExact }
+pre FromReceiveApprovedWrongIssuer using v on D::Boundary::ReceiveApprovedWrongIssuer { self.phase = 0 and self.wire <= 1 }
+post ToReceiveApprovedWrongIssuer using v on D::Boundary::ReceiveApprovedWrongIssuer { self.wire = 2 and self.issuer = 2 and self.kindExact }
+pre FromT11RefuseExemption using v on D::Boundary::T11RefuseExemption { self.phase = 0 and (self.wire < 2 or self.issuer = 2 or not self.kindExact) }
+post ToT11RefuseExemption using v on D::Boundary::T11RefuseExemption { self.recordedRefusal }
+pre FromT25ExactDeclaredExemption using v on D::Boundary::T25ExactDeclaredExemption { self.phase = 0 and self.wire = 2 and self.issuer = 1 and self.kindExact }
+post ToT25ExactDeclaredExemption using v on D::Boundary::T25ExactDeclaredExemption { self.phase = 1 }
+pre FromReceiveUnknownIndependentReview using v on D::Boundary::ReceiveUnknownIndependentReview { self.phase = 0 and self.wire = 0 }
+post ToReceiveUnknownIndependentReview using v on D::Boundary::ReceiveUnknownIndependentReview { self.wire = 1 and self.issuer = 0 and self.kindExact }
+pre FromReceiveOldExactIndependentReview using v on D::Boundary::ReceiveOldExactIndependentReview { self.phase = 0 and self.wire = 0 }
+post ToReceiveOldExactIndependentReview using v on D::Boundary::ReceiveOldExactIndependentReview { self.wire = 0 and self.issuer = 0 and self.kindExact }
+pre FromReceiveV1IndependentAcceptance using v on D::Boundary::ReceiveV1IndependentAcceptance { self.phase = 0 and self.wire <= 1 }
+post ToReceiveV1IndependentAcceptance using v on D::Boundary::ReceiveV1IndependentAcceptance { self.wire = 2 and self.issuer = 0 and self.kindExact and not self.wantsChanges }
+pre FromReceiveV1IndependentChanges using v on D::Boundary::ReceiveV1IndependentChanges { self.phase = 0 and self.wire <= 1 }
+post ToReceiveV1IndependentChanges using v on D::Boundary::ReceiveV1IndependentChanges { self.wire = 2 and self.issuer = 0 and self.kindExact and self.wantsChanges }
+pre FromT09ApprovedIndependentReview using v on D::Boundary::T09ApprovedIndependentReview { self.phase = 0 and self.wire = 2 and self.issuer = 0 and self.kindExact and not self.wantsChanges }
+post ToT09ApprovedIndependentReview using v on D::Boundary::T09ApprovedIndependentReview { self.phase = 2 }
+pre FromT10ApprovedIndependentChanges using v on D::Boundary::T10ApprovedIndependentChanges { self.phase = 0 and self.wire = 2 and self.issuer = 0 and self.kindExact and self.wantsChanges }
+post ToT10ApprovedIndependentChanges using v on D::Boundary::T10ApprovedIndependentChanges { self.phase = 3 }
+
+possible OldExemptionRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 0 and b.issuer = 1 and b.recordedRefusal }
+possible UnapprovedCatalogueRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 1 and b.issuer = 1 and b.recordedRefusal }
+possible ApprovedForeignKindRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 2 and b.issuer = 1 and not b.kindExact and b.recordedRefusal }
+possible ApprovedForeignIssuerRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 2 and b.issuer = 2 and b.recordedRefusal }
+possible PublishedExactExemptionAccepted using v over (b: D::Boundary) { b.phase = 1 and b.wire = 2 and b.issuer = 1 and b.kindExact }
+possible OldIndependentReviewRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 0 and b.issuer = 0 and b.kindExact and b.recordedRefusal }
+possible UnknownIndependentReviewRefused using v over (b: D::Boundary) { b.phase = 0 and b.wire = 1 and b.issuer = 0 and b.recordedRefusal }
+possible ApprovedIndependentReviewAccepted using v over (b: D::Boundary) { b.phase = 2 and b.wire = 2 and b.issuer = 0 and b.kindExact }
+possible ApprovedIndependentReviewRequestsChanges using v over (b: D::Boundary) { b.phase = 3 and b.wire = 2 and b.issuer = 0 and b.kindExact }
+temporal NoUnsupportedReviewOutcome using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.phase > 0 implies b.wire = 2) }
+temporal NoUnsupportedExemption using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.phase = 1 implies (b.wire = 2 and b.issuer = 1 and b.kindExact)) }

@@ -1,0 +1,71 @@
+{
+  "format": "filament.state.snapshot/v1",
+  "identity": {
+    "authority": "agent-ix",
+    "identity": "ix://agent-ix/i53-m25-declared-scope/initial"
+  },
+  "model": {
+    "identity": "agent-ix/i53-m25-declared-scope"
+  },
+  "observation": "current",
+  "anchor": {
+    "kind": "initialization",
+    "name": "start"
+  },
+  "populations": [
+    {
+      "population": "ix://agent-ix/i53-m25-declared-scope/boundaries",
+      "complete": true,
+      "objects": [
+        {
+          "key": "only",
+          "type": "ix://agent-ix/i53-m25-declared-scope/Boundary",
+          "fields": {
+            "id": {
+              "integer": "1"
+            },
+            "roleDefinition": {
+              "integer": "0"
+            },
+            "declaredKind": {
+              "integer": "0"
+            },
+            "requestedRole": {
+              "integer": "0"
+            },
+            "assignedKind": {
+              "integer": "0"
+            },
+            "caseKind": {
+              "integer": "0"
+            },
+            "launchScope": {
+              "integer": "0"
+            },
+            "grant": {
+              "integer": "0"
+            },
+            "gateClaim": {
+              "boolean": false
+            },
+            "started": {
+              "boolean": false
+            },
+            "active": {
+              "boolean": false
+            },
+            "stale": {
+              "boolean": false
+            },
+            "capability": {
+              "integer": "0"
+            },
+            "admittedWork": {
+              "integer": "0"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

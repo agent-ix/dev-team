@@ -1,0 +1,33 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m35-owner-projections";
+
+// Paths isolate worktree binding, resource custody and assessment proposal evidence.
+// Facts marked owner commit/result denote exact scope, source and original record.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  proofPath: Int[0, 3];
+  bindingCommitted: Boolean;
+  bindingReceipt: Boolean;
+  foreignEvidence: Boolean;
+  caseStart: Boolean;
+  ownerDeadline: Boolean;
+  completeDisposition: Boolean;
+  ownerSettled: Boolean;
+  improvementRequested: Boolean;
+  originalProposal: Boolean;
+  proposalReceipt: Boolean;
+  operation ChooseBinding() modifies self.proofPath;
+  operation RejectUncommittedOrForeignE184() modifies self.foreignEvidence;
+  operation CommitInitialBinding() modifies self.bindingCommitted;
+  operation ReadOriginalE184() modifies self.bindingReceipt;
+  operation M06SeparatelyCommitStart() modifies self.caseStart;
+  operation ChooseCleanup() modifies self.proofPath, self.ownerDeadline;
+  operation ReadPartialOrUnattributedE207() modifies self.foreignEvidence;
+  operation ReadCompleteOwnerResult() modifies self.completeDisposition;
+  operation M14SettlesExactClock() modifies self.ownerDeadline, self.ownerSettled;
+  operation ChooseAssessment() modifies self.proofPath;
+  operation M67RetainActionAndRequest() modifies self.improvementRequested;
+  operation M66CommitOriginalE267() modifies self.originalProposal;
+  operation M67ReadOriginalProposal() modifies self.proposalReceipt;
+}
+population boundaries: Boundary;

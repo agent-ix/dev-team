@@ -1,0 +1,75 @@
+{
+  "format": "native-prove/1",
+  "request": {
+    "models": [
+      {
+        "format": "native-model-unit/1",
+        "source": {
+          "file": "model.fsl",
+          "authority": "agent-ix",
+          "identity": "agent-ix/i53-m25-m26-idle-binding",
+          "document": "domain",
+          "formal_revision": 1
+        }
+      }
+    ],
+    "program": {
+      "source": {
+        "file": "rules.fsl",
+        "authority": "agent-ix",
+        "identity": "ix://agent-ix/i53-m25-m26-idle-binding/rules",
+        "document": "rules",
+        "formal_revision": 1
+      }
+    },
+    "documents": [
+      {
+        "file": "initial.json"
+      }
+    ],
+    "items": [
+      {
+        "claim": "IdleStartsAndReachesBoundVerifiedActive"
+      },
+      {
+        "claim": "MissingBindingRetainsDetected"
+      },
+      {
+        "claim": "StaleBindingRetainsDetected"
+      },
+      {
+        "claim": "ForeignActivationRetainsVerified"
+      },
+      {
+        "claim": "EarlyActivationAwaitsExactVerification"
+      },
+      {
+        "claim": "ExactE113EndsOriginalClock"
+      },
+      {
+        "claim": "LateTimeoutDoesNotLeaveVerification"
+      },
+      {
+        "claim": "NoActivationWithoutOriginalBindingSpendAndE113"
+      },
+      {
+        "claim": "IdleNeverConfersCaseAuthorityOrRepeatsStart"
+      },
+      {
+        "claim": "VerificationClockExistsOnlyWhileBound"
+      },
+      {
+        "claim": "ChangedScopeKeepsOriginalIdleActivationUnprojected"
+      },
+      {
+        "claim": "StaleIdleAdmissionCannotActivateLaunch"
+      },
+      {
+        "claim": "OriginalM27SpendPrecedesProviderEntry"
+      },
+      {
+        "claim": "NoProviderEntryWithoutExistingM27Spend"
+      }
+    ]
+  }
+}
