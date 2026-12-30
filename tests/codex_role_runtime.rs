@@ -46,6 +46,9 @@ fn board(args: &[String]) {
                 .unwrap()
                 .starts_with("resume\n"));
             fs::write(capture.with_extension("prepared"), THREAD).unwrap();
+            if env::var_os("ROLE_TEST_PREPARE_FAIL").is_some() {
+                std::process::exit(1);
+            }
             if env::var_os("ROLE_TEST_REPLACEMENT_RACE").is_some() {
                 fs::write(capture.with_extension("replaced"), "3").unwrap();
             }
@@ -254,17 +257,24 @@ fn verify(launcher: &Path, root: &Path) {
     )
     .unwrap();
 
-    for (role, hooks, extra_args) in [
+    for (label, role, hooks, extra_args) in [
         (
+            "declared-lead",
             "code_lead",
             r#"["board_stop","herdr_session","relay","child_dispatch"]"#,
             ["/usr/bin/true", "/usr/bin/true"],
         ),
-        ("coder", r#"["board_stop"]"#, ["-", "-"]),
-        ("reviewer", r#"["board_stop"]"#, ["-", "-"]),
+        (
+            "ordinary-lead",
+            "code_lead",
+            r#"["board_stop","herdr_session","relay"]"#,
+            ["/usr/bin/true", "/usr/bin/true"],
+        ),
+        ("coder", "coder", r#"["board_stop"]"#, ["-", "-"]),
+        ("reviewer", "reviewer", r#"["board_stop"]"#, ["-", "-"]),
     ] {
-        let home = root.join(role);
-        let definition = root.join(format!("{role}.json"));
+        let home = root.join(label);
+        let definition = root.join(format!("{label}.json"));
         fs::write(&definition, format!(r#"{{"role":"{role}","program":"AIDLC","lane":"titan:test:worker","hooks":{hooks}}}"#)).unwrap();
         let launcher_command = || {
             let mut command = Command::new(launcher);
@@ -304,6 +314,7 @@ fn verify(launcher: &Path, root: &Path) {
         let config = home.join("config.toml");
         let generated = fs::read_to_string(&config).unwrap();
         let is_lead = role == "code_lead";
+        let declared_lead = label == "declared-lead";
         assert_eq!(
             generated.contains("[tools.experimental_request_user_input]"),
             is_lead
@@ -311,7 +322,7 @@ fn verify(launcher: &Path, root: &Path) {
 
         // FR-019-AC-7. Decode the exact child-granted generated home first.
         let (prompt, _) = codex_config(&home, root, None);
-        assert_eq!(prompt, expected_prompt(launcher, role));
+        assert_eq!(prompt, expected_prompt(launcher, role, declared_lead));
         fs::write(
             &config,
             format!("{generated}\n[projects.{project:?}]\ntrust_level = \"trusted\"\n"),
@@ -330,7 +341,7 @@ fn verify(launcher: &Path, root: &Path) {
             ("resume", Some(THREAD)),
             ("wrong-board", None),
         ] {
-            let capture = root.join(format!("{role}-{mode}.args"));
+            let capture = root.join(format!("{label}-{mode}.args"));
             let mut command = launch(&capture, thread);
             if mode == "wrong-board" {
                 let output = command.env("ROLE_TEST_WRONG_BOARD", "1").output().unwrap();
@@ -349,11 +360,11 @@ fn verify(launcher: &Path, root: &Path) {
             assert!(capture.with_extension("named").is_file());
             assert_eq!(
                 capture.with_extension("receipt").is_file(),
-                thread.is_some() && is_lead
+                thread.is_some() && declared_lead
             );
             assert_eq!(
                 capture.with_extension("work").is_file(),
-                thread.is_some() && is_lead
+                thread.is_some() && declared_lead
             );
             assert_eq!(
                 fs::read_to_string(capture.with_extension("env")).unwrap(),
@@ -387,7 +398,7 @@ fn verify(launcher: &Path, root: &Path) {
             );
         }
 
-        if is_lead {
+        if declared_lead {
             let stock = root.join("stock-resume.args");
             assert!(launch(&stock, Some(THREAD))
                 .env("ROLE_TEST_STOCK", "1")
@@ -425,6 +436,7 @@ fn verify(launcher: &Path, root: &Path) {
             for (case, condition, reached_shell) in [
                 ("competing-stock", "ROLE_TEST_COMPETING_RACE", true),
                 ("replacement-pid", "ROLE_TEST_REPLACEMENT_RACE", false),
+                ("proof-unavailable", "ROLE_TEST_PREPARE_FAIL", false),
                 ("proof-refused", "ROLE_TEST_ATTEST_FAIL", true),
             ] {
                 let capture = root.join(format!("{case}.args"));
@@ -521,7 +533,7 @@ fn verify(launcher: &Path, root: &Path) {
     println!("Codex generated prompt and effective role launch configuration: PASS");
 }
 
-fn expected_prompt(launcher: &Path, role: &str) -> String {
+fn expected_prompt(launcher: &Path, role: &str, declared_lead: bool) -> String {
     let repo = launcher.parent().unwrap().parent().unwrap().display();
     let skill = if role == "code_lead" {
         "code-lead"
@@ -529,7 +541,7 @@ fn expected_prompt(launcher: &Path, role: &str) -> String {
         role
     };
     let mut prompt = format!("You are the {role} for program AIDLC in lane titan:test:worker. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn.");
-    if role == "code_lead" {
+    if declared_lead {
         prompt.push_str(" For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program AIDLC --lane titan:test:worker --child-id UUID with the same JSON object on stdin.");
     }
     prompt
