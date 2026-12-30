@@ -66,6 +66,8 @@ From the dev-team checkout, declare one worker role for a lane on its local Herd
 
 Use `code_lead`, `coder`, or `reviewer`. The `board_stop` grant is required and binds the guard to the declared program, lane, and role. The `herdr_session` grant associates the native session with its pane. The `relay` grant requires `herdr_session` and registers the relay after native association. Each grant may appear once.
 
+The optional `child_dispatch` grant adds paired `spawn_agent` hooks for a `code_lead` with `board_stop`, `herdr_session`, and `relay`. Every generated `code_lead` home sets `tools.experimental_request_user_input.enabled = false`, which disables both native question tools in Codex 0.180.0. Regenerate an existing lead's configuration in a new role home to apply this setting.
+
 Generate the private Codex home with the declared hooks and current FR-019 role guidance. The home links the host's existing file login and lock. Keep the dev-team checkout and helper binaries available while the lane uses this home.
 
 ```sh

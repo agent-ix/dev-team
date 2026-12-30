@@ -192,6 +192,9 @@ setup() {
     )}')
   config_content="cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"
+  if [[ $role == code_lead ]]; then
+    config_content+=$'\n\n[tools.experimental_request_user_input]\nenabled = false'
+  fi
 
   # Validate all immutable generated files and links before creating the opt-in
   # startup path. A failed upgrade must leave an existing launch environment intact.
