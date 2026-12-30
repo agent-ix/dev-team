@@ -47,6 +47,7 @@ fn main() {
                     "titan:test:worker"
                 ]
             );
+            println!("unexpected Board startup stdout");
             replay_step("board", 33);
         }
         "ix-board" => board(&args[1..]),

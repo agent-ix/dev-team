@@ -296,7 +296,7 @@ session_start() {
   printf '%s' "$event" | bash "$association" session >/dev/null
   printf '%s' "$event" | "$relay" hook codex
   if [[ $# == 5 ]]; then
-    printf '%s' "$event" | "$3" lead child-hook --program "$4" --lane "$5"
+    printf '%s' "$event" | "$3" lead child-hook --program "$4" --lane "$5" >/dev/null
   fi
 }
 

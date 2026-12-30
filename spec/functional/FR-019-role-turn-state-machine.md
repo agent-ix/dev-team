@@ -186,10 +186,10 @@ configured Relay executable used by the native hooks. Launch SHALL validate
 that pin, including the exact SessionStart handler reconstructed from the
 protected generated setup and pinned Relay path, before starting Codex.
 Launch SHALL read back both executable paths through the same native shell
-probe before reporting success. An earlier role home without a private Relay
-pin SHALL keep its existing startup until it adopts the generated pin.
-Legacy homes SHALL retain their inherited startup until setup enables the
-generated startup file.
+probe before reporting success. For roles without the `child_dispatch` grant,
+an earlier role home without a private Relay pin SHALL keep its existing
+startup until it adopts the generated pin, and a legacy home SHALL retain its
+inherited startup until setup enables the generated startup file.
 
 When starting or resuming a role with the private startup activated, the
 launcher SHALL pin the role PATH and Bash startup in Codex's effective shell
@@ -223,9 +223,10 @@ Stop. PostToolUse SHALL preserve the Relay catch-all.
 For that grant, the existing single SessionStart wrapper SHALL send the exact
 native event to the Herdr association helper, then to the pinned Relay, then
 to the pinned Board child hook. Each preceding command SHALL succeed before
-the next runs. Relay SHALL remain the source of native hook stdout. Board
-SHALL produce no stdout for SessionStart and return a named refusal on stderr
-with a failure status when authority is unavailable. Board owns native event
+the next runs. Relay SHALL remain the source of native hook stdout. The wrapper
+SHALL discard Herdr association and Board stdout while retaining their failure
+status and stderr. Board SHALL return a named refusal on stderr with a failure
+status when authority is unavailable. Board owns native event
 authentication and establishes first coverage only from an authenticated fresh
 startup. Resume does not establish first coverage. Before starting or resuming
 a granted lead, launch SHALL require both executable pins and validate the
