@@ -7,35 +7,35 @@ relationships:
   - type: references
     target: ix://agent-ix/dev-team/subject_m25
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e112
+    target: ix://agent-ix/ix-relay/E112
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e113
+    target: ix://agent-ix/ix-relay/E113
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e116
+    target: ix://agent-ix/ix-relay/E116
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e117
+    target: ix://agent-ix/ix-relay/E117
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e118
+    target: ix://agent-ix/ix-relay/E118
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e141
+    target: ix://agent-ix/dev-team/E141
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e142
+    target: ix://agent-ix/ix-runtime/E142
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e143
+    target: ix://agent-ix/ix-runtime/E143
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e144
+    target: ix://agent-ix/ix-runtime/E144
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e145
+    target: ix://agent-ix/ix-runtime/E145
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e380
+    target: ix://agent-ix/dev-team/E380
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e381
+    target: ix://agent-ix/dev-team/E381
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e382
+    target: ix://agent-ix/dev-team/E382
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e384
+    target: ix://agent-ix/ix-runtime/E384
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e386
+    target: ix://agent-ix/ix-runtime/E386
   - type: consumes
     target: ix://agent-ix/dev-team/m25_cancellation
   - type: consumes
@@ -53,7 +53,7 @@ relationships:
   - type: consumes
     target: ix://agent-ix/dev-team/m25_m33_t07_dispatch_claim
   - type: raises
-    target: ix://agent-ix/dev-team/factory_event_e381
+    target: ix://agent-ix/dev-team/E381
 operating_contract:
   owner: ix://agent-ix/dev-team/FR-1577
   subject: ix://agent-ix/dev-team/subject_m25
@@ -104,14 +104,14 @@ operating_contract:
       emitted_events: []
     - id: m25_t04_declared_1_1
       operation: m25_t04_declared_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t05_prepared_1_1
       operation: m25_t05_prepared_1_1
-      event: ix://agent-ix/dev-team/factory_event_e141
+      event: ix://agent-ix/dev-team/E141
       actor: role_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-2"]
@@ -160,161 +160,161 @@ operating_contract:
       emitted_events: []
     - id: m25_t27_validating_1_1
       operation: m25_t27_validating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e142
+      event: ix://agent-ix/ix-runtime/E142
       actor: runtime_m27
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-2"]
       emitted_events: []
     - id: m25_t27_validating_2_1
       operation: m25_t27_validating_2_1
-      event: ix://agent-ix/dev-team/factory_event_e143
+      event: ix://agent-ix/ix-runtime/E143
       actor: runtime_or_designated_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-2"]
       emitted_events: []
     - id: m25_t07_validating_1_1
       operation: m25_t07_validating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e386
+      event: ix://agent-ix/ix-runtime/E386
       actor: runtime_authority
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t08_validating_1_1
       operation: m25_t08_validating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t09_starting_1_1
       operation: m25_t09_starting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e112
+      event: ix://agent-ix/ix-relay/E112
       actor: genuine_session_start
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t10_starting_1_1
       operation: m25_t10_starting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t11_detected_1_1
       operation: m25_t11_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e144
+      event: ix://agent-ix/ix-runtime/E144
       actor: runtime
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t12_detected_1_1
       operation: m25_t12_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t13_bound_1_1
       operation: m25_t13_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e113
+      event: ix://agent-ix/ix-relay/E113
       actor: local_watcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t14_bound_1_1
       operation: m25_t14_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t15_verified_1_1
       operation: m25_t15_verified_1_1
-      event: ix://agent-ix/dev-team/factory_event_e145
+      event: ix://agent-ix/ix-runtime/E145
       actor: runtime
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m25_t16_verified_1_1
       operation: m25_t16_verified_1_1
-      event: ix://agent-ix/dev-team/factory_event_e386
+      event: ix://agent-ix/ix-runtime/E386
       actor: runtime_authority
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_starting_1_1
       operation: m25_t17_starting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e116
+      event: ix://agent-ix/ix-relay/E116
       actor: local_watcher
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_starting_2_1
       operation: m25_t17_starting_2_1
-      event: ix://agent-ix/dev-team/factory_event_e118
+      event: ix://agent-ix/ix-relay/E118
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_detected_1_1
       operation: m25_t17_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e116
+      event: ix://agent-ix/ix-relay/E116
       actor: local_watcher
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_detected_2_1
       operation: m25_t17_detected_2_1
-      event: ix://agent-ix/dev-team/factory_event_e118
+      event: ix://agent-ix/ix-relay/E118
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_bound_1_1
       operation: m25_t17_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e116
+      event: ix://agent-ix/ix-relay/E116
       actor: local_watcher
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_bound_2_1
       operation: m25_t17_bound_2_1
-      event: ix://agent-ix/dev-team/factory_event_e118
+      event: ix://agent-ix/ix-relay/E118
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_verified_1_1
       operation: m25_t17_verified_1_1
-      event: ix://agent-ix/dev-team/factory_event_e116
+      event: ix://agent-ix/ix-relay/E116
       actor: local_watcher
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t17_verified_2_1
       operation: m25_t17_verified_2_1
-      event: ix://agent-ix/dev-team/factory_event_e118
+      event: ix://agent-ix/ix-relay/E118
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t18_starting_1_1
       operation: m25_t18_starting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e117
+      event: ix://agent-ix/ix-relay/E117
       actor: local_watcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-3"]
       emitted_events: []
     - id: m25_t18_detected_1_1
       operation: m25_t18_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e117
+      event: ix://agent-ix/ix-relay/E117
       actor: local_watcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-3"]
       emitted_events: []
     - id: m25_t19_failed_1_1
       operation: m25_t19_failed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
@@ -328,14 +328,14 @@ operating_contract:
       emitted_events: []
     - id: m25_t20_cleaning_1_1
       operation: m25_t20_cleaning_1_1
-      event: ix://agent-ix/dev-team/factory_event_e382
+      event: ix://agent-ix/dev-team/E382
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
       emitted_events: []
     - id: m25_t21_cleaning_1_1
       operation: m25_t21_cleaning_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
@@ -346,80 +346,80 @@ operating_contract:
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t22_prepared_1_1
       operation: m25_t22_prepared_1_1
       event: ix://agent-ix/dev-team/m25_cancellation
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t22_validating_1_1
       operation: m25_t22_validating_1_1
       event: ix://agent-ix/dev-team/m25_cancellation
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t22_validating_2_1
       operation: m25_t22_validating_2_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t23_starting_1_1
       operation: m25_t23_starting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t23_detected_1_1
       operation: m25_t23_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t23_bound_1_1
       operation: m25_t23_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t23_verified_1_1
       operation: m25_t23_verified_1_1
-      event: ix://agent-ix/dev-team/factory_event_e384
+      event: ix://agent-ix/ix-runtime/E384
       actor: authorized_operator
       guard_mode: clause
       permitted_effects: []
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e381"]
+      emitted_events: ["ix://agent-ix/dev-team/E381"]
     - id: m25_t25_prepared_1_1
       operation: m25_t25_prepared_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
       emitted_events: []
     - id: m25_t25_validating_1_1
       operation: m25_t25_validating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
       emitted_events: []
     - id: m25_t25_detected_1_1
       operation: m25_t25_detected_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
       emitted_events: []
     - id: m25_t25_verified_1_1
       operation: m25_t25_verified_1_1
-      event: ix://agent-ix/dev-team/factory_event_e381
+      event: ix://agent-ix/dev-team/E381
       actor: role_lane_launcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
@@ -427,110 +427,110 @@ operating_contract:
   guards:
     - clause: activation_grant_refusal_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e386
+        - fact: ix://agent-ix/ix-runtime/E386
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: refuse
     - clause: active_grant_and_program_match
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e145
+        - fact: ix://agent-ix/ix-runtime/E145
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: allocated_native_session_and_exact_prepared_home
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e143
+        - fact: ix://agent-ix/ix-runtime/E143
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: refuse
     - clause: authorized_possible_start_cancellation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e384
+        - fact: ix://agent-ix/ix-runtime/E384
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: binding_failure_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: cleanup_proof_unavailable
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: detection_deadline_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: different_current_session_took_address
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e116
+        - fact: ix://agent-ix/ix-relay/E116
           authority: ix://agent-ix/dev-team/FR-1577
-        - fact: ix://agent-ix/dev-team/factory_event_e118
+        - fact: ix://agent-ix/ix-relay/E118
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: e152_and_single_matching_hosted_start_claim
       evidence:
         - fact: ix://agent-ix/dev-team/m25_m33_t07_dispatch_claim
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e152
+        - fact: ix://agent-ix/ix-runtime/E152
           authority: ix://agent-ix/ix-runtime/M27
-        - fact: ix://agent-ix/dev-team/factory_event_e142
+        - fact: ix://agent-ix/ix-runtime/E142
           authority: ix://agent-ix/ix-runtime/M27
-        - fact: ix://agent-ix/dev-team/factory_event_e143
+        - fact: ix://agent-ix/ix-runtime/E143
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: wait-for-evidence
     - clause: e152_and_single_matching_local_start_claim
       evidence:
         - fact: ix://agent-ix/dev-team/m25_m33_t07_dispatch_claim
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e152
+        - fact: ix://agent-ix/ix-runtime/E152
           authority: ix://agent-ix/ix-runtime/M27
-        - fact: ix://agent-ix/dev-team/factory_event_e142
+        - fact: ix://agent-ix/ix-runtime/E142
           authority: ix://agent-ix/ix-runtime/M27
-        - fact: ix://agent-ix/dev-team/factory_event_e143
+        - fact: ix://agent-ix/ix-runtime/E143
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: wait-for-evidence
     - clause: every_residue_disposition_verified
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e382
+        - fact: ix://agent-ix/dev-team/E382
           authority: ix://agent-ix/dev-team/FR-1577
-        - fact: ix://agent-ix/dev-team/factory_event_e387
+        - fact: ix://agent-ix/ix-runtime/E387
           authority: ix://agent-ix/ix-runtime/M27
-        - fact: ix://agent-ix/dev-team/factory_event_e119
+        - fact: ix://agent-ix/ix-relay/E119
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: reconcile
     - clause: exact_bound_native_generation_cancellation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e384
+        - fact: ix://agent-ix/ix-runtime/E384
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: exact_bound_native_session_cleanup_request
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e384
+        - fact: ix://agent-ix/ix-runtime/E384
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: reconcile
     - clause: exact_current_existing_owner_no_seat_or_start
       evidence:
         - fact: ix://agent-ix/dev-team/m25_existing_attach_admission
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e145
+        - fact: ix://agent-ix/ix-runtime/E145
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e144
+        - fact: ix://agent-ix/ix-runtime/E144
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: refuse
     - clause: exact_current_original_binding
       evidence:
         - fact: ix://agent-ix/dev-team/m25_existing_binding_readback
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e144
+        - fact: ix://agent-ix/ix-runtime/E144
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: wait-for-evidence
     - clause: exact_original_active_authority_and_native_pins
       evidence:
         - fact: ix://agent-ix/dev-team/m25_existing_activation_readback
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e145
+        - fact: ix://agent-ix/ix-runtime/E145
           authority: ix://agent-ix/ix-runtime/M26
-        - fact: ix://agent-ix/dev-team/factory_event_e113
+        - fact: ix://agent-ix/ix-relay/E113
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: wait-for-evidence
     - clause: exact_original_role_launch_cancellation
@@ -540,12 +540,12 @@ operating_contract:
       on_unknown: refuse
     - clause: exact_start_claim_and_genuine_new_session_start
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e112
+        - fact: ix://agent-ix/ix-relay/E112
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: failure_matches_phase_attempt_and_deadline
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: generated_home_verified_without_native_session
@@ -555,14 +555,14 @@ operating_contract:
       on_unknown: wait-for-evidence
     - clause: grant_refusal_matches_reservation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e386
+        - fact: ix://agent-ix/ix-runtime/E386
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: refuse
     - clause: native_pins_and_registration_match
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e113
+        - fact: ix://agent-ix/ix-relay/E113
           authority: ix://agent-ix/dev-team/FR-1577
-        - fact: ix://agent-ix/dev-team/factory_event_e144
+        - fact: ix://agent-ix/ix-runtime/E144
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: wait-for-evidence
     - clause: original_role_launch_cleanup_request
@@ -572,71 +572,71 @@ operating_contract:
       on_unknown: reconcile
     - clause: preparation_failure_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: prepared_hooks_pins_and_program_match
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e141
+        - fact: ix://agent-ix/dev-team/E141
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: reserved_seat_matches_original_e141
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e142
+        - fact: ix://agent-ix/ix-runtime/E142
           authority: ix://agent-ix/ix-runtime/M27
       on_unknown: refuse
     - clause: same_generation_relink_verified
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e117
+        - fact: ix://agent-ix/ix-relay/E117
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: same_original_thread_already_running
       evidence:
         - fact: ix://agent-ix/dev-team/m25_existing_attach_readback
           authority: ix://agent-ix/dev-team/FR-1577
-        - fact: ix://agent-ix/dev-team/factory_event_e145
+        - fact: ix://agent-ix/ix-runtime/E145
           authority: ix://agent-ix/ix-runtime/M26
       on_unknown: wait-for-evidence
     - clause: validation_failure_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: verification_failure_matches
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e381
+        - fact: ix://agent-ix/dev-team/E381
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
     - clause: verified_session_generation_and_seat
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e144
+        - fact: ix://agent-ix/ix-runtime/E144
           authority: ix://agent-ix/dev-team/FR-1577
       on_unknown: refuse
   clocks:
     - id: preparation
       authority: ix://agent-ix/dev-team/FR-1577
-      starts_on: ix://agent-ix/dev-team/factory_event_e380
-      expires_as: ix://agent-ix/dev-team/factory_event_e381
+      starts_on: ix://agent-ix/dev-team/E380
+      expires_as: ix://agent-ix/dev-team/E381
       duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
       cancel_on: ["ix://agent-ix/dev-team/m25_launch_home_prepared"]
     - id: native_detection
       authority: ix://agent-ix/dev-team/FR-1577
       starts_on: ix://agent-ix/dev-team/m25_m33_t07_dispatch_claim
-      expires_as: ix://agent-ix/dev-team/factory_event_e381
+      expires_as: ix://agent-ix/dev-team/E381
       duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e112"]
+      cancel_on: ["ix://agent-ix/ix-relay/E112"]
     - id: verification
       authority: ix://agent-ix/ix-runtime/M26
-      starts_on: ix://agent-ix/dev-team/factory_event_e144
-      expires_as: ix://agent-ix/dev-team/factory_event_e381
+      starts_on: ix://agent-ix/ix-runtime/E144
+      expires_as: ix://agent-ix/dev-team/E381
       duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e113"]
+      cancel_on: ["ix://agent-ix/ix-relay/E113"]
     - id: attach_verification
       authority: ix://agent-ix/dev-team/FR-1577
       starts_on: ix://agent-ix/dev-team/m25_existing_binding_readback
-      expires_as: ix://agent-ix/dev-team/factory_event_e381
+      expires_as: ix://agent-ix/dev-team/E381
       duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e113"]
+      cancel_on: ["ix://agent-ix/ix-relay/E113"]
 ---
 # [M25] M25 Role lane and launch
 

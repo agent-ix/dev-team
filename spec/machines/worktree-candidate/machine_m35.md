@@ -7,69 +7,69 @@ relationships:
   - type: references
     target: ix://agent-ix/dev-team/subject_m35
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e001
+    target: ix://agent-ix/dev-team/E001
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e002
+    target: ix://agent-ix/dev-team/E002
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e018
+    target: ix://agent-ix/quoin/E018
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e019
+    target: ix://agent-ix/quoin/E019
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e040
+    target: ix://agent-ix/ix-board/E040
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e041
+    target: ix://agent-ix/ix-board/E041
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e042
+    target: ix://agent-ix/ix-board/E042
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e043
+    target: ix://agent-ix/ix-board/E043
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e044
+    target: ix://agent-ix/ix-board/E044
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e084
+    target: ix://agent-ix/dev-team/E084
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e085
+    target: ix://agent-ix/ix-board/E085
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e155
+    target: ix://agent-ix/ix-runtime/E155
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e156
+    target: ix://agent-ix/ix-runtime/E156
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e157
+    target: ix://agent-ix/ix-runtime/E157
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e161
+    target: ix://agent-ix/ix-board/E161
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e163
+    target: ix://agent-ix/ix-build/E163
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e164
+    target: ix://agent-ix/ix-build/E164
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e165
+    target: ix://agent-ix/ix-build/E165
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e184
+    target: ix://agent-ix/dev-team/E184
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e185
+    target: ix://agent-ix/ix-board/E185
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e186
+    target: ix://agent-ix/ix-board/E186
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e187
+    target: ix://agent-ix/ix-board/E187
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e188
+    target: ix://agent-ix/ix-board/E188
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e201
+    target: ix://agent-ix/ix-board/E201
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e206
+    target: ix://agent-ix/dev-team/E206
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e207
+    target: ix://agent-ix/dev-team/E207
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e400
+    target: ix://agent-ix/dev-team/E400
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e401
+    target: ix://agent-ix/dev-team/E401
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e402
+    target: ix://agent-ix/dev-team/E402
   - type: consumes
     target: ix://agent-ix/dev-team/m35_authority_finding
   - type: consumes
     target: ix://agent-ix/dev-team/m35_protected_disposition
   - type: raises
-    target: ix://agent-ix/dev-team/factory_event_e184
+    target: ix://agent-ix/dev-team/E184
 operating_contract:
   owner: ix://agent-ix/dev-team/FR-1596
   subject: ix://agent-ix/dev-team/subject_m35
@@ -123,210 +123,210 @@ operating_contract:
   transitions:
     - id: m35_t02_requested_1_1
       operation: m35_t02_requested_1_1
-      event: ix://agent-ix/dev-team/factory_event_e401
+      event: ix://agent-ix/dev-team/E401
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t03_requested_1_1
       operation: m35_t03_requested_1_1
-      event: ix://agent-ix/dev-team/factory_event_e402
+      event: ix://agent-ix/dev-team/E402
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t04_reserved_1_1
       operation: m35_t04_reserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e402
+      event: ix://agent-ix/dev-team/E402
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t05_reserved_1_1
       operation: m35_t05_reserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e402
+      event: ix://agent-ix/dev-team/E402
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t05_reserved_2_1
       operation: m35_t05_reserved_2_1
-      event: ix://agent-ix/dev-team/factory_event_e002
+      event: ix://agent-ix/dev-team/E002
       actor: source_clock
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t06_created_1_1
       operation: m35_t06_created_1_1
-      event: ix://agent-ix/dev-team/factory_event_e184
+      event: ix://agent-ix/dev-team/E184
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t07_bound_1_1
       operation: m35_t07_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e040
+      event: ix://agent-ix/ix-board/E040
       actor: board_after_verified_coder_or_managed_submission
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m35_t08_editing_1_1
       operation: m35_t08_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e163
+      event: ix://agent-ix/ix-build/E163
       actor: ix_build_requester_queue
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t08_published_1_1
       operation: m35_t08_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e163
+      event: ix://agent-ix/ix-build/E163
       actor: ix_build_requester_queue
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t08_revising_1_1
       operation: m35_t08_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e163
+      event: ix://agent-ix/ix-build/E163
       actor: ix_build_requester_queue
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t09_verifying_1_1
       operation: m35_t09_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e163
+      event: ix://agent-ix/ix-build/E163
       actor: ix_build_requester_queue
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t09_verifying_2_1
       operation: m35_t09_verifying_2_1
-      event: ix://agent-ix/dev-team/factory_event_e164
+      event: ix://agent-ix/ix-build/E164
       actor: ix_build_local_scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t10editing_verifying_1_1
       operation: m35_t10editing_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e165
+      event: ix://agent-ix/ix-build/E165
       actor: ix_build_result_authority
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t10published_verifying_1_1
       operation: m35_t10published_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e165
+      event: ix://agent-ix/ix-build/E165
       actor: ix_build_result_authority
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t10revising_verifying_1_1
       operation: m35_t10revising_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e165
+      event: ix://agent-ix/ix-build/E165
       actor: ix_build_result_authority
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t11_verifying_1_1
       operation: m35_t11_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e165
+      event: ix://agent-ix/ix-build/E165
       actor: ix_build_result_authority
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t12editing_editing_1_1
       operation: m35_t12editing_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e185
+      event: ix://agent-ix/ix-board/E185
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t12editing_editing_2_1
       operation: m35_t12editing_editing_2_1
-      event: ix://agent-ix/dev-team/factory_event_e187
+      event: ix://agent-ix/ix-board/E187
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t12verifying_verifying_1_1
       operation: m35_t12verifying_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e185
+      event: ix://agent-ix/ix-board/E185
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t12verifying_verifying_2_1
       operation: m35_t12verifying_verifying_2_1
-      event: ix://agent-ix/dev-team/factory_event_e187
+      event: ix://agent-ix/ix-board/E187
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t13_published_1_1
       operation: m35_t13_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e187
+      event: ix://agent-ix/ix-board/E187
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t14_published_1_1
       operation: m35_t14_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e186
+      event: ix://agent-ix/ix-board/E186
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t14_published_2_1
       operation: m35_t14_published_2_1
-      event: ix://agent-ix/dev-team/factory_event_e188
+      event: ix://agent-ix/ix-board/E188
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-2"]
       emitted_events: []
     - id: m35_t15_published_1_1
       operation: m35_t15_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e041
+      event: ix://agent-ix/ix-board/E041
       actor: code_lead_through_board
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t16_published_1_1
       operation: m35_t16_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e041
+      event: ix://agent-ix/ix-board/E041
       actor: code_lead_through_board
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m35_t17_frozen_1_1
       operation: m35_t17_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e042
+      event: ix://agent-ix/ix-board/E042
       actor: board_review_authority
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t17_frozen_2_1
       operation: m35_t17_frozen_2_1
-      event: ix://agent-ix/dev-team/factory_event_e019
+      event: ix://agent-ix/quoin/E019
       actor: design_reviewer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t18_frozen_1_1
       operation: m35_t18_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e187
+      event: ix://agent-ix/ix-board/E187
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t19_revising_1_1
       operation: m35_t19_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e187
+      event: ix://agent-ix/ix-board/E187
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t20_revising_1_1
       operation: m35_t20_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e043
+      event: ix://agent-ix/ix-board/E043
       actor: code_lead_through_board
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
@@ -340,21 +340,21 @@ operating_contract:
       emitted_events: []
     - id: m35_t22_published_1_1
       operation: m35_t22_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t22_frozen_1_1
       operation: m35_t22_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t22_revising_1_1
       operation: m35_t22_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
@@ -368,406 +368,406 @@ operating_contract:
       emitted_events: []
     - id: m35_t22_mergeobserved_2_1
       operation: m35_t22_mergeobserved_2_1
-      event: ix://agent-ix/dev-team/factory_event_e085
+      event: ix://agent-ix/ix-board/E085
       actor: board_deadline_evaluator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t23_delivered_1_1
       operation: m35_t23_delivered_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t36_published_1_1
       operation: m35_t36_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t36_frozen_1_1
       operation: m35_t36_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t36_revising_1_1
       operation: m35_t36_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t36_mergeobserved_1_1
       operation: m35_t36_mergeobserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t36_deliverydisputed_1_1
       operation: m35_t36_deliverydisputed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t37_deliverydisputed_1_1
       operation: m35_t37_deliverydisputed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_deliverydisputed_1_1
       operation: m35_t38_deliverydisputed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_mergeobserved_1_1
       operation: m35_t38_mergeobserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t39_frozen_1_1
       operation: m35_t39_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e201
+      event: ix://agent-ix/ix-board/E201
       actor: git_hub_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t40_releasing_1_1
       operation: m35_t40_releasing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e084
+      event: ix://agent-ix/dev-team/E084
       actor: board_obligation_evaluator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t40_deliverydisputed_1_1
       operation: m35_t40_deliverydisputed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e084
+      event: ix://agent-ix/dev-team/E084
       actor: board_obligation_evaluator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_reserved_1_1
       operation: m35_t24_reserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_created_1_1
       operation: m35_t24_created_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_bound_1_1
       operation: m35_t24_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_editing_1_1
       operation: m35_t24_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_verifying_1_1
       operation: m35_t24_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_published_1_1
       operation: m35_t24_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_frozen_1_1
       operation: m35_t24_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_revising_1_1
       operation: m35_t24_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e206
+      event: ix://agent-ix/dev-team/E206
       actor: code_lead
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t25_releasing_1_1
       operation: m35_t25_releasing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e207
+      event: ix://agent-ix/dev-team/E207
       actor: resource_owners
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t26_releasing_1_1
       operation: m35_t26_releasing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e207
+      event: ix://agent-ix/dev-team/E207
       actor: resource_owners
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t27_releasing_1_1
       operation: m35_t27_releasing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e001
+      event: ix://agent-ix/dev-team/E001
       actor: owning_source_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t27_releasing_2_1
       operation: m35_t27_releasing_2_1
-      event: ix://agent-ix/dev-team/factory_event_e002
+      event: ix://agent-ix/dev-team/E002
       actor: source_clock
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t28_releasing_1_1
       operation: m35_t28_releasing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e085
+      event: ix://agent-ix/ix-board/E085
       actor: board_deadline_evaluator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t29_bound_1_1
       operation: m35_t29_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t29_editing_1_1
       operation: m35_t29_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t29_verifying_1_1
       operation: m35_t29_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t29_published_1_1
       operation: m35_t29_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t29_frozen_1_1
       operation: m35_t29_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t29_revising_1_1
       operation: m35_t29_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e155
+      event: ix://agent-ix/ix-runtime/E155
       actor: native_dispatcher
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e184"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
     - id: m35_t30_bound_1_1
       operation: m35_t30_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_bound_2_1
       operation: m35_t30_bound_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_editing_1_1
       operation: m35_t30_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_editing_2_1
       operation: m35_t30_editing_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_verifying_1_1
       operation: m35_t30_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_verifying_2_1
       operation: m35_t30_verifying_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_published_1_1
       operation: m35_t30_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_published_2_1
       operation: m35_t30_published_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_frozen_1_1
       operation: m35_t30_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_frozen_2_1
       operation: m35_t30_frozen_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_revising_1_1
       operation: m35_t30_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e156
+      event: ix://agent-ix/ix-runtime/E156
       actor: native_observer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t30_revising_2_1
       operation: m35_t30_revising_2_1
-      event: ix://agent-ix/dev-team/factory_event_e157
+      event: ix://agent-ix/ix-runtime/E157
       actor: runtime_child_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_bound_1_1
       operation: m35_t31_bound_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_bound_2_1
       operation: m35_t31_bound_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_editing_1_1
       operation: m35_t31_editing_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_editing_2_1
       operation: m35_t31_editing_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_verifying_1_1
       operation: m35_t31_verifying_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_verifying_2_1
       operation: m35_t31_verifying_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_published_1_1
       operation: m35_t31_published_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_published_2_1
       operation: m35_t31_published_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_frozen_1_1
       operation: m35_t31_frozen_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_frozen_2_1
       operation: m35_t31_frozen_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_revising_1_1
       operation: m35_t31_revising_1_1
-      event: ix://agent-ix/dev-team/factory_event_e018
+      event: ix://agent-ix/quoin/E018
       actor: authorized_design_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t31_revising_2_1
       operation: m35_t31_revising_2_1
-      event: ix://agent-ix/dev-team/factory_event_e044
+      event: ix://agent-ix/ix-board/E044
       actor: authorized_case_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
       emitted_events: []
     - id: m35_t35_reserved_1_1
       operation: m35_t35_reserved_1_1
-      event: ix://agent-ix/dev-team/factory_event_e402
+      event: ix://agent-ix/dev-team/E402
       actor: worktree_controller
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t35_reserved_2_1
       operation: m35_t35_reserved_2_1
-      event: ix://agent-ix/dev-team/factory_event_e002
+      event: ix://agent-ix/dev-team/E002
       actor: source_clock
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
@@ -775,7 +775,7 @@ operating_contract:
   guards:
     - clause: atomic_free_path_and_branch_reservation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e401
+        - fact: ix://agent-ix/dev-team/E401
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: bound_actual_merge_and_protected_authority_fails
@@ -785,276 +785,276 @@ operating_contract:
       on_unknown: reconcile
     - clause: bound_merge_and_missing_pin_or_verified_mismatch
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e201
+        - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: cleanup_evidence_expired
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e002
+        - fact: ix://agent-ix/dev-team/E002
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: cleanup_evidence_unknown
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e001
+        - fact: ix://agent-ix/dev-team/E001
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: cleanup_for_exact_verified_delivery
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e206
+        - fact: ix://agent-ix/dev-team/E206
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: cleanup_obligation_due
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e085
+        - fact: ix://agent-ix/ix-board/E085
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: creation_expired_and_absence_proved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e002
+        - fact: ix://agent-ix/dev-team/E002
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: creation_expired_with_possible_residue
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e002
+        - fact: ix://agent-ix/dev-team/E002
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: creation_failed_and_absence_proved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: creation_uncertain_with_possible_residue
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: current_case_cancel_return_or_retirement_authorizes_cleanup
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e206
+        - fact: ix://agent-ix/dev-team/E206
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: current_case_move_matches_worktree
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e040
+        - fact: ix://agent-ix/ix-board/E040
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: current_child_and_approved_spec
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e184
+        - fact: ix://agent-ix/dev-team/E184
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e154
+        - fact: ix://agent-ix/ix-runtime/E154
           authority: ix://agent-ix/ix-runtime/M28
-        - fact: ix://agent-ix/dev-team/factory_event_e018
+        - fact: ix://agent-ix/quoin/E018
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: current_pull_and_head
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e186
+        - fact: ix://agent-ix/ix-board/E186
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e188
+        - fact: ix://agent-ix/ix-board/E188
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: design_change_for_governing_spec
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e019
+        - fact: ix://agent-ix/quoin/E019
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: exact_accepted_build_receipt_and_all_other_requests_ended_return_editing
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e165
+        - fact: ix://agent-ix/ix-build/E165
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: exact_accepted_build_receipt_and_all_other_requests_ended_return_published
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e165
+        - fact: ix://agent-ix/ix-build/E165
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: exact_accepted_build_receipt_and_all_other_requests_ended_return_revising
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e165
+        - fact: ix://agent-ix/ix-build/E165
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: exact_accepted_build_receipt_and_another_verified_bound_request_remains_live
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e165
+        - fact: ix://agent-ix/ix-build/E165
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
     - clause: exact_bound_head_changed_while_frozen
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e187
+        - fact: ix://agent-ix/ix-board/E187
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: exact_bound_pull_and_head
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e185
+        - fact: ix://agent-ix/ix-board/E185
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: exact_bound_ref_and_head
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e187
+        - fact: ix://agent-ix/ix-board/E187
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: exact_child_closed
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e157
+        - fact: ix://agent-ix/ix-runtime/E157
           authority: ix://agent-ix/ix-runtime/M28
       on_unknown: refuse
     - clause: exact_child_unresolved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e156
+        - fact: ix://agent-ix/ix-runtime/E156
           authority: ix://agent-ix/ix-runtime/M28
       on_unknown: refuse
     - clause: exact_disposition_deadline_still_unresolved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e085
+        - fact: ix://agent-ix/ix-board/E085
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_linked_checkout_created
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_original_cleanup_condition_obligation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e084
+        - fact: ix://agent-ix/dev-team/E084
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_original_dispute_condition_obligation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e084
+        - fact: ix://agent-ix/dev-team/E084
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_protected_committed_merge_and_candidate_binding
       evidence:
         - fact: ix://agent-ix/dev-team/m35_protected_disposition
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e201
+        - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e161
+        - fact: ix://agent-ix/ix-board/E161
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: exact_replacement_coder_for_case
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e155
+        - fact: ix://agent-ix/ix-runtime/E155
           authority: ix://agent-ix/ix-runtime/M28
       on_unknown: refuse
     - clause: exact_request_admitted
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e164
+        - fact: ix://agent-ix/ix-build/E164
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: failed_before_reservation_no_allocation
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e402
+        - fact: ix://agent-ix/dev-team/E402
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: findings_for_frozen_head
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e042
+        - fact: ix://agent-ix/ix-board/E042
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: foreign_or_unattributable_repository_candidate
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e201
+        - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: freeze_requirements_not_proved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e041
+        - fact: ix://agent-ix/ix-board/E041
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: independent_exact_custody_disposition
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e206
+        - fact: ix://agent-ix/dev-team/E206
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e201
+        - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e394
+        - fact: ix://agent-ix/ix-board/E394
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: merge_disposition_pending
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e206
+        - fact: ix://agent-ix/dev-team/E206
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: missing_exact_dispute_cleanup_disposition
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e206
+        - fact: ix://agent-ix/dev-team/E206
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: named_owner_accepts_preserved_copy
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e207
+        - fact: ix://agent-ix/dev-team/E207
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: new_approved_revision_for_case
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e018
+        - fact: ix://agent-ix/quoin/E018
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: owned_case_blocked
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e044
+        - fact: ix://agent-ix/ix-board/E044
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: owned_further_request_matches_source
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: owned_request_matches_source_revision
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e163
+        - fact: ix://agent-ix/ix-build/E163
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: raw_actual_merge_matches_candidate_readback
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e201
+        - fact: ix://agent-ix/ix-board/E201
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
     - clause: verified_head_current_spec_and_no_live_build
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e041
+        - fact: ix://agent-ix/ix-board/E041
           authority: ix://agent-ix/dev-team/FR-1596
-        - fact: ix://agent-ix/dev-team/factory_event_e043
+        - fact: ix://agent-ix/ix-board/E043
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: refuse
     - clause: verified_removal_with_safe_resource_proof
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e207
+        - fact: ix://agent-ix/dev-team/E207
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: wait-for-evidence
   clocks:
     - id: worktree_creation
       authority: ix://agent-ix/dev-team/FR-1596
-      starts_on: ix://agent-ix/dev-team/factory_event_e401
-      expires_as: ix://agent-ix/dev-team/factory_event_e002
+      starts_on: ix://agent-ix/dev-team/E401
+      expires_as: ix://agent-ix/dev-team/E002
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e402"]
+      cancel_on: ["ix://agent-ix/dev-team/E402"]
     - id: cleanup
       authority: ix://agent-ix/dev-team/FR-1596
-      starts_on: ix://agent-ix/dev-team/factory_event_e084
-      expires_as: ix://agent-ix/dev-team/factory_event_e085
+      starts_on: ix://agent-ix/dev-team/E084
+      expires_as: ix://agent-ix/ix-board/E085
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e207"]
+      cancel_on: ["ix://agent-ix/dev-team/E207"]
     - id: protected_merge_disposition
       authority: ix://agent-ix/dev-team/FR-1596
-      starts_on: ix://agent-ix/dev-team/factory_event_e201
-      expires_as: ix://agent-ix/dev-team/factory_event_e085
+      starts_on: ix://agent-ix/ix-board/E201
+      expires_as: ix://agent-ix/ix-board/E085
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e161"]
+      cancel_on: ["ix://agent-ix/ix-board/E161"]
 ---
 # [M35] M35 Worktree and candidate
 

@@ -7,45 +7,45 @@ relationships:
   - type: references
     target: ix://agent-ix/dev-team/subject_m67
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e001
+    target: ix://agent-ix/dev-team/E001
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e002
+    target: ix://agent-ix/dev-team/E002
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e066
+    target: ix://agent-ix/ix-runtime/E066
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e243
+    target: ix://agent-ix/dev-team/E243
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e244
+    target: ix://agent-ix/dev-team/E244
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e245
+    target: ix://agent-ix/dev-team/E245
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e246
+    target: ix://agent-ix/dev-team/E246
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e247
+    target: ix://agent-ix/dev-team/E247
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e248
+    target: ix://agent-ix/dev-team/E248
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e267
+    target: ix://agent-ix/ix-board/E267
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e268
+    target: ix://agent-ix/ix-board/E268
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e269
+    target: ix://agent-ix/ix-board/E269
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e270
+    target: ix://agent-ix/ix-board/E270
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e271
+    target: ix://agent-ix/dev-team/E271
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e272
+    target: ix://agent-ix/dev-team/E272
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e273
+    target: ix://agent-ix/dev-team/E273
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e489
+    target: ix://agent-ix/dev-team/E489
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e490
+    target: ix://agent-ix/dev-team/E490
   - type: consumes
-    target: ix://agent-ix/dev-team/factory_event_e491
+    target: ix://agent-ix/dev-team/E491
   - type: raises
-    target: ix://agent-ix/dev-team/factory_event_e267
+    target: ix://agent-ix/ix-board/E267
 operating_contract:
   owner: ix://agent-ix/dev-team/FR-1622
   subject: ix://agent-ix/dev-team/subject_m67
@@ -81,623 +81,623 @@ operating_contract:
   transitions:
     - id: m67_t02_due_1_1
       operation: m67_t02_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e271
+      event: ix://agent-ix/dev-team/E271
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t03_due_1_1
       operation: m67_t03_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e271
+      event: ix://agent-ix/dev-team/E271
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t04_collecting_1_1
       operation: m67_t04_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e489
+      event: ix://agent-ix/dev-team/E489
       actor: assigned_assessor_through_board
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t05_collecting_1_1
       operation: m67_t05_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e489
+      event: ix://agent-ix/dev-team/E489
       actor: assigned_assessor_through_board
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t06_collecting_1_1
       operation: m67_t06_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e489
+      event: ix://agent-ix/dev-team/E489
       actor: assigned_assessor_through_board
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t07_evaluating_1_1
       operation: m67_t07_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e272
+      event: ix://agent-ix/dev-team/E272
       actor: assigned_assessor
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t08_evaluating_1_1
       operation: m67_t08_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e272
+      event: ix://agent-ix/dev-team/E272
       actor: assigned_assessor
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t09_drafted_1_1
       operation: m67_t09_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e490
+      event: ix://agent-ix/dev-team/E490
       actor: independent_reviewer_of_the_assessment
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-2"]
       emitted_events: []
     - id: m67_t10_drafted_1_1
       operation: m67_t10_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e490
+      event: ix://agent-ix/dev-team/E490
       actor: independent_reviewer_of_the_assessment
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-2"]
       emitted_events: []
     - id: m67_t12_reviewed_1_1
       operation: m67_t12_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e491
+      event: ix://agent-ix/dev-team/E491
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t13_reviewed_1_1
       operation: m67_t13_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e491
+      event: ix://agent-ix/dev-team/E491
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t14_actionsrecorded_1_1
       operation: m67_t14_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t15_due_1_1
       operation: m67_t15_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t15_collecting_1_1
       operation: m67_t15_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t15_evaluating_1_1
       operation: m67_t15_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t15_drafted_1_1
       operation: m67_t15_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t15_reviewed_1_1
       operation: m67_t15_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t16_actionsrecorded_1_1
       operation: m67_t16_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t17_due_1_1
       operation: m67_t17_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t17_collecting_1_1
       operation: m67_t17_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t17_evaluating_1_1
       operation: m67_t17_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t17_drafted_1_1
       operation: m67_t17_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t17_reviewed_1_1
       operation: m67_t17_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t17_actionsrecorded_1_1
       operation: m67_t17_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e248
+      event: ix://agent-ix/dev-team/E248
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t18_collecting_1_1
       operation: m67_t18_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e267
+      event: ix://agent-ix/ix-board/E267
       actor: coordinator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_collecting_1_2
       operation: m67_t18_collecting_1_2
-      event: ix://agent-ix/dev-team/factory_event_e267
+      event: ix://agent-ix/ix-board/E267
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_collecting_2_1
       operation: m67_t18_collecting_2_1
-      event: ix://agent-ix/dev-team/factory_event_e268
+      event: ix://agent-ix/ix-board/E268
       actor: authorized_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_collecting_3_1
       operation: m67_t18_collecting_3_1
-      event: ix://agent-ix/dev-team/factory_event_e269
+      event: ix://agent-ix/ix-board/E269
       actor: board_analysis
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_collecting_4_1
       operation: m67_t18_collecting_4_1
-      event: ix://agent-ix/dev-team/factory_event_e270
+      event: ix://agent-ix/ix-board/E270
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_evaluating_1_1
       operation: m67_t18_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e267
+      event: ix://agent-ix/ix-board/E267
       actor: coordinator
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_evaluating_1_2
       operation: m67_t18_evaluating_1_2
-      event: ix://agent-ix/dev-team/factory_event_e267
+      event: ix://agent-ix/ix-board/E267
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_evaluating_2_1
       operation: m67_t18_evaluating_2_1
-      event: ix://agent-ix/dev-team/factory_event_e268
+      event: ix://agent-ix/ix-board/E268
       actor: authorized_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_evaluating_3_1
       operation: m67_t18_evaluating_3_1
-      event: ix://agent-ix/dev-team/factory_event_e269
+      event: ix://agent-ix/ix-board/E269
       actor: board_analysis
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t18_evaluating_4_1
       operation: m67_t18_evaluating_4_1
-      event: ix://agent-ix/dev-team/factory_event_e270
+      event: ix://agent-ix/ix-board/E270
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_collecting_1_1
       operation: m67_t19_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e247
+      event: ix://agent-ix/dev-team/E247
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_collecting_2_1
       operation: m67_t19_collecting_2_1
-      event: ix://agent-ix/dev-team/factory_event_e066
+      event: ix://agent-ix/ix-runtime/E066
       actor: native_session_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_evaluating_1_1
       operation: m67_t19_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e247
+      event: ix://agent-ix/dev-team/E247
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_evaluating_2_1
       operation: m67_t19_evaluating_2_1
-      event: ix://agent-ix/dev-team/factory_event_e066
+      event: ix://agent-ix/ix-runtime/E066
       actor: native_session_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_drafted_1_1
       operation: m67_t19_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e247
+      event: ix://agent-ix/dev-team/E247
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_drafted_2_1
       operation: m67_t19_drafted_2_1
-      event: ix://agent-ix/dev-team/factory_event_e066
+      event: ix://agent-ix/ix-runtime/E066
       actor: native_session_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_reviewed_1_1
       operation: m67_t19_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e247
+      event: ix://agent-ix/dev-team/E247
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_reviewed_2_1
       operation: m67_t19_reviewed_2_1
-      event: ix://agent-ix/dev-team/factory_event_e066
+      event: ix://agent-ix/ix-runtime/E066
       actor: native_session_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_actionsrecorded_1_1
       operation: m67_t19_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e247
+      event: ix://agent-ix/dev-team/E247
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t19_actionsrecorded_2_1
       operation: m67_t19_actionsrecorded_2_1
-      event: ix://agent-ix/dev-team/factory_event_e066
+      event: ix://agent-ix/ix-runtime/E066
       actor: native_session_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t20_due_1_1
       operation: m67_t20_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e244
+      event: ix://agent-ix/dev-team/E244
       actor: scheduler
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
     - id: m67_t23_due_1_1
       operation: m67_t23_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t23_collecting_1_1
       operation: m67_t23_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t23_evaluating_1_1
       operation: m67_t23_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t23_drafted_1_1
       operation: m67_t23_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t23_reviewed_1_1
       operation: m67_t23_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t23_actionsrecorded_1_1
       operation: m67_t23_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e243
+      event: ix://agent-ix/dev-team/E243
       actor: service_or_program_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_due_1_1
       operation: m67_t24_due_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_due_2_1
       operation: m67_t24_due_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_collecting_1_1
       operation: m67_t24_collecting_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_collecting_2_1
       operation: m67_t24_collecting_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_evaluating_1_1
       operation: m67_t24_evaluating_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_evaluating_2_1
       operation: m67_t24_evaluating_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_drafted_1_1
       operation: m67_t24_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_drafted_2_1
       operation: m67_t24_drafted_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_reviewed_1_1
       operation: m67_t24_reviewed_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_reviewed_2_1
       operation: m67_t24_reviewed_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_actionsrecorded_1_1
       operation: m67_t24_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e246
+      event: ix://agent-ix/dev-team/E246
       actor: scheduled_worker
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t24_actionsrecorded_2_1
       operation: m67_t24_actionsrecorded_2_1
-      event: ix://agent-ix/dev-team/factory_event_e245
+      event: ix://agent-ix/dev-team/E245
       actor: scheduler
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
     - id: m67_t25_drafted_1_1
       operation: m67_t25_drafted_1_1
-      event: ix://agent-ix/dev-team/factory_event_e490
+      event: ix://agent-ix/dev-team/E490
       actor: board_assessment_controller_published_approved_revision_only
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-2"]
       emitted_events: []
     - id: m67_t26_actionsrecorded_1_1
       operation: m67_t26_actionsrecorded_1_1
-      event: ix://agent-ix/dev-team/factory_event_e273
+      event: ix://agent-ix/dev-team/E273
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
       emitted_events: []
     - id: m67_t12_reviewed_2_1
       operation: m67_t12_reviewed_2_1
-      event: ix://agent-ix/dev-team/factory_event_e491
+      event: ix://agent-ix/dev-team/E491
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
-      emitted_events: ["ix://agent-ix/dev-team/factory_event_e267"]
+      emitted_events: ["ix://agent-ix/ix-board/E267"]
   guards:
     - clause: attributable_evidence_and_coverage_sufficient
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e489
+        - fact: ix://agent-ix/dev-team/E489
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: wait-for-evidence
     - clause: complete_reference_and_reviewed_artifact
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e273
+        - fact: ix://agent-ix/dev-team/E273
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e491
+        - fact: ix://agent-ix/dev-team/E491
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: wait-for-evidence
     - clause: coverage_insufficient_or_unknown
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e489
+        - fact: ix://agent-ix/dev-team/E489
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: wait-for-evidence
     - clause: every_finding_accounted_with_exact_new_improvement
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e491
+        - fact: ix://agent-ix/dev-team/E491
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: every_finding_accounted_with_no_new_improvement
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e491
+        - fact: ix://agent-ix/dev-team/E491
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: evidence_not_attributable
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e489
+        - fact: ix://agent-ix/dev-team/E489
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: exact_assessor_generation_ended
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e066
+        - fact: ix://agent-ix/ix-runtime/E066
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: exact_authorized_kind_exemption
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e490
+        - fact: ix://agent-ix/dev-team/E490
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e489
+        - fact: ix://agent-ix/dev-team/E489
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e272
+        - fact: ix://agent-ix/dev-team/E272
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: exact_claim_failed
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e247
+        - fact: ix://agent-ix/dev-team/E247
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: finding_evidence_or_uncertainty_missing
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e272
+        - fact: ix://agent-ix/dev-team/E272
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: grounded_findings_and_explicit_uncertainty
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e272
+        - fact: ix://agent-ix/dev-team/E272
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: in_scope_before_or_after_cut
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e267
+        - fact: ix://agent-ix/ix-board/E267
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e268
+        - fact: ix://agent-ix/ix-board/E268
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e269
+        - fact: ix://agent-ix/ix-board/E269
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e270
+        - fact: ix://agent-ix/ix-board/E270
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: incomplete_reason_and_retention_recorded
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e273
+        - fact: ix://agent-ix/dev-team/E273
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: incomplete_retains_unresolved_action_owners
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e273
+        - fact: ix://agent-ix/dev-team/E273
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: incomplete_would_discard_action_custody
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e273
+        - fact: ix://agent-ix/dev-team/E273
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: independent_assessor_has_exclusive_period_claim
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e271
+        - fact: ix://agent-ix/dev-team/E271
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e245
+        - fact: ix://agent-ix/dev-team/E245
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: independent_claim_not_proved
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e271
+        - fact: ix://agent-ix/dev-team/E271
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: independent_review_accepted_exact_draft
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e490
+        - fact: ix://agent-ix/dev-team/E490
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e489
+        - fact: ix://agent-ix/dev-team/E489
           authority: ix://agent-ix/dev-team/FR-1622
-        - fact: ix://agent-ix/dev-team/factory_event_e272
+        - fact: ix://agent-ix/dev-team/E272
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: independent_review_requests_changes
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e490
+        - fact: ix://agent-ix/dev-team/E490
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: matching_run_claimed
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e245
+        - fact: ix://agent-ix/dev-team/E245
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: matching_run_started
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e246
+        - fact: ix://agent-ix/dev-team/E246
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: missing_finding_disposition
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e491
+        - fact: ix://agent-ix/dev-team/E491
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: next_period_declaration_changed
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e243
+        - fact: ix://agent-ix/dev-team/E243
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: overdue_does_not_close
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e248
+        - fact: ix://agent-ix/dev-team/E248
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
     - clause: same_declared_period_already_held
       evidence:
-        - fact: ix://agent-ix/dev-team/factory_event_e244
+        - fact: ix://agent-ix/dev-team/E244
           authority: ix://agent-ix/dev-team/FR-1622
       on_unknown: refuse
   clocks:
     - id: assessment_period
       authority: ix://agent-ix/dev-team/FR-1622
-      starts_on: ix://agent-ix/dev-team/factory_event_e244
-      expires_as: ix://agent-ix/dev-team/factory_event_e248
+      starts_on: ix://agent-ix/dev-team/E244
+      expires_as: ix://agent-ix/dev-team/E248
       duration_rule: ix://agent-ix/dev-team/FR-1622-AC-4
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e273"]
+      cancel_on: ["ix://agent-ix/dev-team/E273"]
     - id: immutable_evidence_freshness
       authority: ix://agent-ix/dev-team/FR-1622
-      starts_on: ix://agent-ix/dev-team/factory_event_e001
-      expires_as: ix://agent-ix/dev-team/factory_event_e002
+      starts_on: ix://agent-ix/dev-team/E001
+      expires_as: ix://agent-ix/dev-team/E002
       duration_rule: ix://agent-ix/dev-team/FR-1622-AC-4
-      cancel_on: ["ix://agent-ix/dev-team/factory_event_e489"]
+      cancel_on: ["ix://agent-ix/dev-team/E489"]
 ---
 # [M67] M67 Retro and department assessment
 
