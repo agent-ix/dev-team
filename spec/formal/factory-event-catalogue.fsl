@@ -10,7 +10,7 @@ enum ReviewOutcome { Accepted, ChangesRequested, NotRequired }
 record NumberCase { eventNumber: Integer; declared: Boolean; }
 
 function knownNumber using v(n: Integer): Boolean pure {
-  (n >= 1 and n <= 332)
+  (n >= 1 and n <= 331) or n = 333
     or (n >= 340 and n <= 344) or (n >= 360 and n <= 414)
     or (n = 420 or (n >= 422 and n <= 429)) or (n >= 440 and n <= 447)
     or (n >= 460 and n <= 474) or (n >= 480 and n <= 495)
@@ -18,7 +18,7 @@ function knownNumber using v(n: Integer): Boolean pure {
 }
 
 function schemaVersionKnown using v(n: Integer, schemaVersion: String): Boolean pure {
-  knownNumber(n) and (if n = 332 then schemaVersion = "2" else schemaVersion = "1")
+  knownNumber(n) and schemaVersion = "1"
 }
 
 function admit using v(known: Boolean, schemaKnown: Boolean, producerAuthentic: Boolean,
@@ -370,8 +370,8 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 329, declared: true},
     NumberCase {eventNumber: 330, declared: true},
     NumberCase {eventNumber: 331, declared: true},
-    NumberCase {eventNumber: 332, declared: true},
-    NumberCase {eventNumber: 333, declared: false},
+    NumberCase {eventNumber: 332, declared: false},
+    NumberCase {eventNumber: 333, declared: true},
     NumberCase {eventNumber: 334, declared: false},
     NumberCase {eventNumber: 335, declared: false},
     NumberCase {eventNumber: 336, declared: false},
@@ -642,15 +642,15 @@ record AcknowledgementFields {
 // Current scope is required for a fresh acknowledgement. E101 publication and E075 do not gate it.
 function acknowledgementAdmission using v(eventNumber: Integer, schemaVersion: String, fields: AcknowledgementFields,
                                           proof: AcknowledgementProof, authenticatedStart: Boolean,
-                                          protectedIngressMatches: Boolean, originalTurnAndTimeMatch: Boolean,
+                                          protectedIngressMatches: Boolean, originalE067CauseAndTimeMatch: Boolean,
                                           currentAssignmentScopeMatches: Boolean, seatSessionAndGenerationMatch: Boolean,
                                           occurrence: OccurrenceMatch): Admission pure {
   let completeFields: Boolean = fields.assignmentPresent and fields.revisionPresent and fields.seatPresent
     and fields.turnPresent and fields.authenticationPresent in
   let originalProof: Boolean = proof = AcknowledgementProof::NativeTurnStart and authenticatedStart
-    and protectedIngressMatches and originalTurnAndTimeMatch in
+    and protectedIngressMatches and originalE067CauseAndTimeMatch in
   let currentScope: Boolean = currentAssignmentScopeMatches and seatSessionAndGenerationMatch in
-  admit(eventNumber = 332, schemaVersionKnown(eventNumber, schemaVersion), originalProof,
+  admit(eventNumber = 333, schemaVersionKnown(eventNumber, schemaVersion), originalProof,
         completeFields and (occurrence != OccurrenceMatch::New or currentScope), occurrence)
 }
 
@@ -670,7 +670,7 @@ function checkAssignmentAcknowledgement using v(): Boolean pure {
   ] in
   (forall(authenticated in evidenceValues: forall(ingressMatches in evidenceValues: forall(originalMatches in evidenceValues:
     forall(scopeMatches in evidenceValues: forall(seatMatches in evidenceValues:
-      let decision: Admission = acknowledgementAdmission(332, "2", allFields, nativeStart, authenticated, ingressMatches,
+      let decision: Admission = acknowledgementAdmission(333, "1", allFields, nativeStart, authenticated, ingressMatches,
                                                           originalMatches, scopeMatches, seatMatches, OccurrenceMatch::New) in
       if authenticated and ingressMatches and originalMatches and scopeMatches and seatMatches
       then decision = Admission::Record else decision = Admission::Refuse
@@ -681,20 +681,21 @@ function checkAssignmentAcknowledgement using v(): Boolean pure {
         assignmentPresent: assignmentField, revisionPresent: revisionField, seatPresent: seatField,
         turnPresent: turnField, authenticationPresent: authenticationField
       } in
-      let decision: Admission = acknowledgementAdmission(332, "2", fields, nativeStart, true, true, true, true, true,
+      let decision: Admission = acknowledgementAdmission(333, "1", fields, nativeStart, true, true, true, true, true,
                                                           OccurrenceMatch::New) in
       if assignmentField and revisionField and seatField and turnField and authenticationField
       then decision = Admission::Record else decision = Admission::Refuse
   ))))))
   and (forall(proof in substitutes:
-    acknowledgementAdmission(332, "2", allFields, proof, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse))
-  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, false, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
-  and acknowledgementAdmission(332, "2", allFields, nativeStart, false, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
-  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, false, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
-  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
+    acknowledgementAdmission(333, "1", allFields, proof, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse))
+  and acknowledgementAdmission(333, "1", allFields, nativeStart, true, true, true, false, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
+  and acknowledgementAdmission(333, "1", allFields, nativeStart, false, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(333, "1", allFields, nativeStart, true, false, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(333, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
   and acknowledgementAdmission(332, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and acknowledgementAdmission(332, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
-  and acknowledgementAdmission(333, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and acknowledgementAdmission(333, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and not schemaVersionKnown(334, "1") and not schemaVersionKnown(334, "2")
   and coordinatorObligationAllowed(true, AcknowledgementCoverage::VerifiedAbsent)
@@ -710,8 +711,8 @@ function checkCatalogue using v(): Boolean pure {
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
   checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentAcknowledgement()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared
-    and schemaVersionKnown(entry.eventNumber, "1") = (entry.declared and entry.eventNumber != 332)
-    and schemaVersionKnown(entry.eventNumber, "2") = (entry.declared and entry.eventNumber = 332)))
+    and schemaVersionKnown(entry.eventNumber, "1") = entry.declared
+    and not schemaVersionKnown(entry.eventNumber, "2")))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and (forall(known in values: forall(versionOk in values: forall(authority in values: forall(fieldsOk in values:
