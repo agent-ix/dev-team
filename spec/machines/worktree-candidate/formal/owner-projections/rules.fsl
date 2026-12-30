@@ -1,0 +1,41 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m35-owner-projections";
+
+pre BeforeChooseBinding using v on D::Boundary::ChooseBinding { self.proofPath = 0 }
+post AfterChooseBinding using v on D::Boundary::ChooseBinding { self.proofPath = 1 }
+pre BeforeRejectUncommittedOrForeignE184 using v on D::Boundary::RejectUncommittedOrForeignE184 { self.proofPath = 1 }
+post AfterRejectUncommittedOrForeignE184 using v on D::Boundary::RejectUncommittedOrForeignE184 { self.foreignEvidence }
+pre BeforeCommitInitialBinding using v on D::Boundary::CommitInitialBinding { self.proofPath = 1 and not self.bindingCommitted }
+post AfterCommitInitialBinding using v on D::Boundary::CommitInitialBinding { self.bindingCommitted }
+pre BeforeReadOriginalE184 using v on D::Boundary::ReadOriginalE184 { self.proofPath = 1 and self.bindingCommitted }
+post AfterReadOriginalE184 using v on D::Boundary::ReadOriginalE184 { self.bindingReceipt }
+pre BeforeM06SeparatelyCommitStart using v on D::Boundary::M06SeparatelyCommitStart { self.proofPath = 1 and self.bindingReceipt }
+post AfterM06SeparatelyCommitStart using v on D::Boundary::M06SeparatelyCommitStart { self.caseStart }
+pre BeforeChooseCleanup using v on D::Boundary::ChooseCleanup { self.proofPath = 0 }
+post AfterChooseCleanup using v on D::Boundary::ChooseCleanup { self.proofPath = 2 and self.ownerDeadline }
+pre BeforeReadPartialOrUnattributedE207 using v on D::Boundary::ReadPartialOrUnattributedE207 { self.proofPath = 2 and not self.completeDisposition }
+post AfterReadPartialOrUnattributedE207 using v on D::Boundary::ReadPartialOrUnattributedE207 { self.foreignEvidence }
+pre BeforeReadCompleteOwnerResult using v on D::Boundary::ReadCompleteOwnerResult { self.proofPath = 2 and self.ownerDeadline }
+post AfterReadCompleteOwnerResult using v on D::Boundary::ReadCompleteOwnerResult { self.completeDisposition }
+pre BeforeM14SettlesExactClock using v on D::Boundary::M14SettlesExactClock { self.proofPath = 2 and self.completeDisposition }
+post AfterM14SettlesExactClock using v on D::Boundary::M14SettlesExactClock { not self.ownerDeadline and self.ownerSettled }
+pre BeforeChooseAssessment using v on D::Boundary::ChooseAssessment { self.proofPath = 0 }
+post AfterChooseAssessment using v on D::Boundary::ChooseAssessment { self.proofPath = 3 }
+pre BeforeM67RetainActionAndRequest using v on D::Boundary::M67RetainActionAndRequest { self.proofPath = 3 }
+post AfterM67RetainActionAndRequest using v on D::Boundary::M67RetainActionAndRequest { self.improvementRequested }
+pre BeforeM66CommitOriginalE267 using v on D::Boundary::M66CommitOriginalE267 { self.proofPath = 3 and self.improvementRequested }
+post AfterM66CommitOriginalE267 using v on D::Boundary::M66CommitOriginalE267 { self.originalProposal }
+pre BeforeM67ReadOriginalProposal using v on D::Boundary::M67ReadOriginalProposal { self.proofPath = 3 and self.originalProposal }
+post AfterM67ReadOriginalProposal using v on D::Boundary::M67ReadOriginalProposal { self.proposalReceipt }
+
+possible ForeignPrematureBindingNeverAuthorizesStart using v over (b: D::Boundary) { b.proofPath = 1 and b.foreignEvidence and not b.bindingCommitted and not b.caseStart }
+possible ExactBindingAllowsSeparateOwnerStart using v over (b: D::Boundary) { b.proofPath = 1 and b.bindingReceipt and b.caseStart }
+possible PartialCleanupRetainsOwnerDeadline using v over (b: D::Boundary) { b.proofPath = 2 and b.foreignEvidence and not b.completeDisposition and b.ownerDeadline }
+possible CompleteReceiptWaitsForM14Settlement using v over (b: D::Boundary) { b.proofPath = 2 and b.completeDisposition and b.ownerDeadline }
+temporal OnlyM14SettlesAfterCompleteDisposition using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.proofPath = 2 and not b.ownerDeadline implies (b.ownerSettled and b.completeDisposition)) }
+temporal BindingProjectionRequiresCommit using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.bindingReceipt implies b.bindingCommitted) }
+possible RequestWithoutOwnerProposalDoesNotPublish using v over (b: D::Boundary) { b.proofPath = 3 and b.improvementRequested and not b.originalProposal and not b.proposalReceipt }
+possible AssessmentProjectsOriginalM66Proposal using v over (b: D::Boundary) { b.proofPath = 3 and b.proposalReceipt and b.originalProposal }
+temporal ProposalReadbackRequiresM66 using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.proposalReceipt implies b.originalProposal) }

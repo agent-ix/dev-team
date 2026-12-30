@@ -4,6 +4,8 @@ title: "M35 Worktree and candidate"
 type: state_machine
 object: state_machine
 relationships:
+  - type: consumes
+    target: ix://agent-ix/dev-team/m35_binding_commit_request
   - type: references
     target: ix://agent-ix/dev-team/subject_m35
   - type: consumes
@@ -82,7 +84,7 @@ operating_contract:
       authority: ix://agent-ix/dev-team/FR-1596
     - id: authorized_design_owner
       authority: ix://agent-ix/dev-team/FR-1596
-    - id: board_after_verified_coder_or_managed_submission
+    - id: board_after_verified_editor_or_managed_submission
       authority: ix://agent-ix/dev-team/FR-1596
     - id: board_deadline_evaluator
       authority: ix://agent-ix/dev-team/FR-1596
@@ -92,9 +94,9 @@ operating_contract:
       authority: ix://agent-ix/dev-team/FR-1596
     - id: board_review_authority
       authority: ix://agent-ix/dev-team/FR-1596
-    - id: code_lead
+    - id: case_authorized_worktree_manager
       authority: ix://agent-ix/dev-team/FR-1596
-    - id: code_lead_through_board
+    - id: case_authorized_worktree_manager_through_board
       authority: ix://agent-ix/dev-team/FR-1596
     - id: design_reviewer
       authority: ix://agent-ix/dev-team/FR-1596
@@ -121,6 +123,20 @@ operating_contract:
     - id: worktree_controller
       authority: ix://agent-ix/dev-team/FR-1596
   transitions:
+    - id: m35_t41_created_1_1
+      operation: m35_t41_created_1_1
+      event: ix://agent-ix/dev-team/m35_binding_commit_request
+      actor: worktree_controller
+      guard_mode: clause
+      permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
+      emitted_events: ["ix://agent-ix/dev-team/E184"]
+    - id: m35_t40_mergeobserved_1_1
+      operation: m35_t40_mergeobserved_1_1
+      event: ix://agent-ix/dev-team/E084
+      actor: board_obligation_evaluator
+      guard_mode: clause
+      permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
+      emitted_events: []
     - id: m35_t02_requested_1_1
       operation: m35_t02_requested_1_1
       event: ix://agent-ix/dev-team/E401
@@ -161,12 +177,12 @@ operating_contract:
       event: ix://agent-ix/dev-team/E184
       actor: worktree_controller
       guard_mode: clause
-      permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-1"]
+      permitted_effects: []
       emitted_events: []
     - id: m35_t07_bound_1_1
       operation: m35_t07_bound_1_1
       event: ix://agent-ix/ix-board/E040
-      actor: board_after_verified_coder_or_managed_submission
+      actor: board_after_verified_editor_or_managed_submission
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
@@ -285,14 +301,14 @@ operating_contract:
     - id: m35_t15_published_1_1
       operation: m35_t15_published_1_1
       event: ix://agent-ix/ix-board/E041
-      actor: code_lead_through_board
+      actor: case_authorized_worktree_manager_through_board
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
     - id: m35_t16_published_1_1
       operation: m35_t16_published_1_1
       event: ix://agent-ix/ix-board/E041
-      actor: code_lead_through_board
+      actor: case_authorized_worktree_manager_through_board
       guard_mode: clause
       permitted_effects: []
       emitted_events: []
@@ -327,7 +343,7 @@ operating_contract:
     - id: m35_t20_revising_1_1
       operation: m35_t20_revising_1_1
       event: ix://agent-ix/ix-board/E043
-      actor: code_lead_through_board
+      actor: case_authorized_worktree_manager_through_board
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-3"]
       emitted_events: []
@@ -376,7 +392,7 @@ operating_contract:
     - id: m35_t23_delivered_1_1
       operation: m35_t23_delivered_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -418,21 +434,21 @@ operating_contract:
     - id: m35_t37_deliverydisputed_1_1
       operation: m35_t37_deliverydisputed_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_deliverydisputed_1_1
       operation: m35_t38_deliverydisputed_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_mergeobserved_1_1
       operation: m35_t38_mergeobserved_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -460,56 +476,56 @@ operating_contract:
     - id: m35_t24_reserved_1_1
       operation: m35_t24_reserved_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_created_1_1
       operation: m35_t24_created_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_bound_1_1
       operation: m35_t24_bound_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_editing_1_1
       operation: m35_t24_editing_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_verifying_1_1
       operation: m35_t24_verifying_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_published_1_1
       operation: m35_t24_published_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_frozen_1_1
       operation: m35_t24_frozen_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_revising_1_1
       operation: m35_t24_revising_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: code_lead
+      actor: case_authorized_worktree_manager
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -773,6 +789,20 @@ operating_contract:
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
   guards:
+    - clause: exact_initial_worktree_bind_compare
+      evidence:
+        - fact: ix://agent-ix/dev-team/m35_binding_commit_request
+          authority: ix://agent-ix/dev-team/FR-1596
+        - fact: ix://agent-ix/ix-runtime/E154
+          authority: ix://agent-ix/ix-runtime/M28
+      on_unknown: refuse
+    - clause: exact_protected_merge_deadline_obligation
+      evidence:
+        - fact: ix://agent-ix/dev-team/E084
+          authority: ix://agent-ix/ix-board/FR-1574
+        - fact: ix://agent-ix/ix-board/E201
+          authority: ix://agent-ix/dev-team/FR-1596
+      on_unknown: reconcile
     - clause: atomic_free_path_and_branch_reservation
       evidence:
         - fact: ix://agent-ix/dev-team/E401
@@ -945,7 +975,7 @@ operating_contract:
         - fact: ix://agent-ix/ix-board/E161
           authority: ix://agent-ix/dev-team/FR-1596
       on_unknown: reconcile
-    - clause: exact_replacement_coder_for_case
+    - clause: exact_replacement_editor_for_case
       evidence:
         - fact: ix://agent-ix/ix-runtime/E155
           authority: ix://agent-ix/ix-runtime/M28
@@ -1044,17 +1074,17 @@ operating_contract:
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
       cancel_on: ["ix://agent-ix/dev-team/E402"]
     - id: cleanup
-      authority: ix://agent-ix/dev-team/FR-1596
+      authority: ix://agent-ix/ix-board/FR-1574
       starts_on: ix://agent-ix/dev-team/E084
       expires_as: ix://agent-ix/ix-board/E085
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
-      cancel_on: ["ix://agent-ix/dev-team/E207"]
+      cancel_on: []
     - id: protected_merge_disposition
-      authority: ix://agent-ix/dev-team/FR-1596
-      starts_on: ix://agent-ix/ix-board/E201
+      authority: ix://agent-ix/ix-board/FR-1574
+      starts_on: ix://agent-ix/dev-team/E084
       expires_as: ix://agent-ix/ix-board/E085
       duration_rule: ix://agent-ix/dev-team/FR-1596-AC-5
-      cancel_on: ["ix://agent-ix/ix-board/E161"]
+      cancel_on: []
 ---
 # [M35] M35 Worktree and candidate
 
@@ -1068,6 +1098,8 @@ Each guard field projects the named condition from authenticated, versioned evid
 
 | Field | Type | Multiplicity | Constraints |
 |---|---|---|---|
+| condition_exact_initial_worktree_bind_compare | Boolean | 0..1 | |
+| condition_exact_protected_merge_deadline_obligation | Boolean | 0..1 | |
 | condition_atomic_free_path_and_branch_reservation | Boolean | 0..1 | |
 | condition_bound_actual_merge_and_protected_authority_fails | Boolean | 0..1 | |
 | condition_bound_merge_and_missing_pin_or_verified_mismatch | Boolean | 0..1 | |
@@ -1098,7 +1130,7 @@ Each guard field projects the named condition from authenticated, versioned evid
 | condition_exact_original_cleanup_condition_obligation | Boolean | 0..1 | |
 | condition_exact_original_dispute_condition_obligation | Boolean | 0..1 | |
 | condition_exact_protected_committed_merge_and_candidate_binding | Boolean | 0..1 | |
-| condition_exact_replacement_coder_for_case | Boolean | 0..1 | |
+| condition_exact_replacement_editor_for_case | Boolean | 0..1 | |
 | condition_exact_request_admitted | Boolean | 0..1 | |
 | condition_failed_before_reservation_no_allocation | Boolean | 0..1 | |
 | condition_findings_for_frozen_head | Boolean | 0..1 | |
@@ -1117,6 +1149,22 @@ Each guard field projects the named condition from authenticated, versioned evid
 | condition_verified_removal_with_safe_resource_proof | Boolean | 0..1 | |
 
 ## Invariants
+
+### exact_initial_worktree_bind_compare
+
+The Board worktree controller compares the original created checkout, exact assigned role/task kind and case, immutable repository/branch/path, current epoch, verified authorized editing child and its native/binding generation. Replay reads the original compare and cannot create a second binding.
+
+```filament
+self.condition_exact_initial_worktree_bind_compare = true
+```
+
+### exact_protected_merge_deadline_obligation
+
+M14's Board evaluator provides E084 for the original authenticated and attributable E201, the exact case/worktree binding and pending protected merge disposition. Join original clock identity, revisioned policy and owner.
+
+```filament
+self.condition_exact_protected_merge_deadline_obligation = true
+```
 
 ### atomic_free_path_and_branch_reservation
 
@@ -1358,12 +1406,12 @@ Verified condition for M35-T21. G35-11.
 self.condition_exact_protected_committed_merge_and_candidate_binding = true
 ```
 
-### exact_replacement_coder_for_case
+### exact_replacement_editor_for_case
 
 Verified condition for M35-T29. G35-5.
 
 ```filament
-self.condition_exact_replacement_coder_for_case = true
+self.condition_exact_replacement_editor_for_case = true
 ```
 
 ### exact_request_admitted
@@ -1496,6 +1544,18 @@ self.condition_verified_removal_with_safe_resource_proof = true
 
 ## Operations
 
+### m35_t41_created_1_1
+
+M35-T41. The Board worktree controller alone commits the exact initial binding and stable E184 outbox in one protected compare. Emit the original E184 after that commit. No case-start effect follows from this compare.
+
+Pre: exact_initial_worktree_bind_compare
+
+### m35_t40_mergeobserved_1_1
+
+M35-T40. Join M14's exact pending-merge disposition obligation to the original bound GitHub E201 and current protected custody. Keep the original deadline and hold cleanup while the protected merge result remains unknown.
+
+Pre: exact_protected_merge_deadline_obligation
+
 ### m35_t02_requested_1_1
 
 M35-T02. Read E401 `worktree.reserved`. Reserve path and branch name
@@ -1528,7 +1588,7 @@ Pre: creation_expired_and_absence_proved
 
 ### m35_t06_created_1_1
 
-M35-T06. Read E184 `worktree.bound`. commit one case, repository, branch and coder child binding
+M35-T06. Read the original E184 from T41 and verify the already-committed case, repository, branch and authorized editing-child binding. Correlate the protected original operation and epoch/generation; E184 alone cannot supply them. Replay preserves the producer ID. M06 alone can subsequently commit E040 when its conditions hold. The managed E163 path remains independent.
 
 Pre: current_child_and_approved_spec
 
@@ -1864,109 +1924,109 @@ Pre: cleanup_obligation_due
 
 ### m35_t29_bound_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t29_editing_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t29_verifying_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t29_published_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t29_frozen_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t29_revising_1_1
 
-M35-T29. Read E155 `child.started` for a replacement coder on the same case. Rebind the child; binding generation plus one
+M35-T29. Read E155 `child.started` for a replacement child with declared edit capability on the same case. Rebind the child; binding generation plus one
 
-Pre: exact_replacement_coder_for_case
+Pre: exact_replacement_editor_for_case
 
 ### m35_t30_bound_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_bound_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
 ### m35_t30_editing_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_editing_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
 ### m35_t30_verifying_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_verifying_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
 ### m35_t30_published_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_published_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
 ### m35_t30_frozen_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_frozen_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
 ### m35_t30_revising_1_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_unresolved
 
 ### m35_t30_revising_2_1
 
-M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no coder is bound
+M35-T30. Read E156 `child.outcome_observed` (interrupted, unresolved), E157 `child.closed`. Custody stays with the case; record that no editing child is bound
 
 Pre: exact_child_closed
 
@@ -2061,7 +2121,7 @@ Pre: creation_expired_with_possible_residue
 | Requested | One worktree proposed under the current case |
 | Reserved | Board holds exact path and branch under one allocation |
 | Created | Git provider confirms the reserved checkout |
-| Bound | The worktree, candidate branch and coder belong to one case |
+| Bound | The worktree, candidate branch and authorized editor belong to one case |
 | Editing | Bound source is available for editing |
 | Verifying | Exact accepted ix-build requests are tracked |
 | Published | The current bound PR or ref is verified |
@@ -2078,6 +2138,8 @@ Pre: creation_expired_with_possible_residue
 
 | From | To | Trigger | Guard | Emits |
 |---|---|---|---|---|
+| Created | Created | m35_t41_created_1_1 | exact_initial_worktree_bind_compare | |
+| MergeObserved | MergeObserved | m35_t40_mergeobserved_1_1 | exact_protected_merge_deadline_obligation | |
 | Requested | Reserved | m35_t02_requested_1_1 | atomic_free_path_and_branch_reservation | |
 | Requested | Released | m35_t03_requested_1_1 | failed_before_reservation_no_allocation | |
 | Reserved | Created | m35_t04_reserved_1_1 | exact_linked_checkout_created | |
@@ -2139,12 +2201,12 @@ Pre: creation_expired_with_possible_residue
 | Releasing | Releasing | m35_t27_releasing_1_1 | cleanup_evidence_unknown | |
 | Releasing | Releasing | m35_t27_releasing_2_1 | cleanup_evidence_expired | |
 | Releasing | Releasing | m35_t28_releasing_1_1 | cleanup_obligation_due | |
-| Bound | Bound | m35_t29_bound_1_1 | exact_replacement_coder_for_case | |
-| Editing | Editing | m35_t29_editing_1_1 | exact_replacement_coder_for_case | |
-| Verifying | Verifying | m35_t29_verifying_1_1 | exact_replacement_coder_for_case | |
-| Published | Published | m35_t29_published_1_1 | exact_replacement_coder_for_case | |
-| Frozen | Frozen | m35_t29_frozen_1_1 | exact_replacement_coder_for_case | |
-| Revising | Revising | m35_t29_revising_1_1 | exact_replacement_coder_for_case | |
+| Bound | Bound | m35_t29_bound_1_1 | exact_replacement_editor_for_case | |
+| Editing | Editing | m35_t29_editing_1_1 | exact_replacement_editor_for_case | |
+| Verifying | Verifying | m35_t29_verifying_1_1 | exact_replacement_editor_for_case | |
+| Published | Published | m35_t29_published_1_1 | exact_replacement_editor_for_case | |
+| Frozen | Frozen | m35_t29_frozen_1_1 | exact_replacement_editor_for_case | |
+| Revising | Revising | m35_t29_revising_1_1 | exact_replacement_editor_for_case | |
 | Bound | Bound | m35_t30_bound_1_1 | exact_child_unresolved | |
 | Bound | Bound | m35_t30_bound_2_1 | exact_child_closed | |
 | Editing | Editing | m35_t30_editing_1_1 | exact_child_unresolved | |
@@ -2177,12 +2239,14 @@ Pre: creation_expired_with_possible_residue
 - E400 is admitted at the constructor into Requested. T32–T34 preserve original results at duplicate, stale or terminal ingress. An unrelated E201 is retained only under its own attributable scope.
 - E161 follows M31's protected compare. The state remains MergeObserved while the original protected disposition is pending. Exact independent reconciliation is required before disputed resource cleanup. The controller submits residue evidence to the Board obligation evaluator and consumes exact E084 if required.
 
-- **M35-T01** (none). E400 `worktree.requested`. Code lead. G35-1, G35-2. Requested. Record the request
+- **M35-T01** (none). E400 `worktree.requested`. Principal with assigned worktree-management authority. G35-1, G35-2. Requested. Record the request
 - **M35-T32** any. duplicate event ID. any. unchanged. Acknowledge
 - **M35-T33** any. stale case revision or binding generation; wrong actor; no row. any. unchanged. Typed refusal
 - **M35-T34** Released, Preserved. any event. any. unchanged. Refuse; late evidence is appended as a record only
 
 ## Authority and scope
+
+Board admits worktree operations using the exact assignment ID and epoch, role declaration and revision, task-kind declaration and revision, case of that kind and applicable worktree capability. The manager, editing child and independent reviewer are capability bindings in those declarations. Role names alone confer no authority. A replacement child must match the same authorized task-kind/case scope before changing the binding generation. Different, unregistered or unreadable scope cannot reserve, rebind, authorize delivery or release custody.
 
 
 
@@ -2192,7 +2256,7 @@ Pre: creation_expired_with_possible_residue
 - **G35-2**. No other worktree record for this ticket and repository is outside Released or Preserved. Worktree controller's own records. No move
 - **G35-3**. The path and the branch name are free in the repository. Local git readback by the controller. No move
 - **G35-4**. The working copy is the exact reserved linked checkout on the expected repo/base/branch. Its creation receipt is bound to the compare-and-create attempt. Local git readback and Board compare. No move, with retained reservation; expiry is T05 or T35 depending on proven residue
-- **G35-5**. A coder child for this case is reserved or live (E154, E155). Runtime child controller (M28). No move
+- **G35-5**. A child reserved or running under the exact assignment has the declared worktree edit capability for this task kind and case (E154, E155). Runtime child controller (M28). No move
 - **G35-6**. The governing specification revision is Approved. M02 through Board. No move
 - **G35-7**. The request's worktree ID and source revision match this record. ix-build request identity (M36). Event recorded as unbound evidence; no move
 - **G35-8**. Every other request bound to this worktree is terminal. ix-build (M36). Stays Verifying
@@ -2202,7 +2266,7 @@ Pre: creation_expired_with_possible_residue
 - **G35-12**. No live process uses the path. Process evidence from the host (M41, M59). Stays Releasing
 - **G35-13**. The working tree is clean and nothing is unpushed. Local git readback. Stays Releasing
 - **G35-14**. The path is inside the declared worktree root and is not source, a backup or a shared directory. Controller path policy. Stays Releasing
-- **G35-15**. A named owner accepts the preserved copy. Code lead or coordinator record. Stays Releasing
+- **G35-15**. A named owner accepts the preserved copy. record of a principal with declared preservation acceptance authority. Stays Releasing
 - **G35-16**. E165 comes from the authoritative ix-build result scope and joins its accepted original request ID, owner/source instance, worktree and exact source revision and operation. If admission established placement/attempt, the reported exact attempt and recorded placement must match. A queued terminal outcome follows the same request and declared absence of an execution attempt. If another request's status is unknown, retain Verifying and that request's custody.. M36 accepted/admitted request ledger and ix-build original terminal receipt. reject foreign/unverified result; do not record it as candidate evidence or discard another request
 - **G35-17**. Independent Board reconciliation commits a specific authorized cleanup/preservation disposition naming the original E201, disputed custody/occurrence, exact worktree and candidate, case and current protected revision, epoch and binding generation. E206 matches and consumes that authority once. An authorization for ordinary Delivered, another PR or successor generation cannot discharge this hold.. M32 reconciliation and authorized Board case/worktree controller, with protected compare and verified continuation owner. stays DeliveryDisputed with original custody
 - **G35-18**. Original E201 authenticates the exact bound repository ID and PR. The frozen head, target, base and protected disposition may still be pending. Known contrary head or target/base data follows T22.. GitHub adapter and frozen binding. retain exact observed fact if attributable; hold cleanup without treating absence of a pending commit as verified mismatch
@@ -2220,19 +2284,27 @@ Pre: creation_expired_with_possible_residue
 
 ## Protected operating records
 
+For a replacement editing child, T29's original Board compare independently commits the changed binding generation and its new stable E184. A later E184 is readback of the existing commit. Wrong child, stale epoch or precommit receipt cannot move custody.
+
+E206 is the original cleanup request, not a disposition. Join its exact authorized issuer, case revision, worktree, original request and ordered resources and exclusions. The current shared issuer arm must resolve to the declared authorized principal or its exact delegated issuance. Owner-initiated release through an additional issuer arm remains unavailable until the catalogue and Board owners approve the arm. E048, E049 and E020 are causal authorization readbacks only; they do not substitute for qualified E206. An ordinary cleanup request cannot discharge disputed custody without G35-17.
+
+E207 is resource-owner evidence in original order and with each item attributed. Empty, partial, mixed without fully accounted ownership, excluded, foreign or unreadable dispositions cannot settle the exact M14 CompleteCleanup condition. M14 reads a complete terminal disposition only when it covers the original obligation, worktree generation, all required resources, preserved owners and exclusions. The owner settles or transfers the persisted deadline explicitly. This does not supply M12 fencing/custody or M13 capacity-headroom proof.
+
+An authenticated E201 for the bound candidate can lead M14 to arm the original pending-merge condition. A raw E161 never cancels that clock. M14 accepts only the original G35-11-qualified protected merge disposition or separately authorized successor with verified original settlement. At expiry T22 preserves evidence and cleanup hold.
+
 D-071 recorded Board operational custody. SWM-1596 specifically resolves the specification-placement half to dev-team. Publish this machine once under dev-team and retain the single Board record/controller. Board validation, approval and provider ownership remain separately controlled. No local Git title, branch name or tool transcript can establish the case relation. D-077 leaves new policy values owner-controlled and supplies no guessed default.
 
 ## Actor authority
 
 - **authorized_case_owner** Authorized case owner. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **authorized_design_owner** Authorized design owner. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
-- **board_after_verified_coder_or_managed_submission** Board after verified coder or managed submission. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
+- **board_after_verified_editor_or_managed_submission** Board after verified authorized editor or managed submission. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_deadline_evaluator** Board deadline evaluator. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_delivery_controller** Board delivery controller. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_obligation_evaluator** Board obligation evaluator. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_review_authority** Board review authority. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
-- **code_lead** Code lead. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
-- **code_lead_through_board** Code lead through Board. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
+- **case_authorized_worktree_manager** Principal with assigned worktree-management authority. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
+- **case_authorized_worktree_manager_through_board** Worktree-management authority through Board. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **design_reviewer** Design reviewer. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **git_hub_adapter** GitHub adapter. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **ix_build_local_scheduler** ix-build local scheduler. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
@@ -2259,4 +2331,4 @@ D-071 recorded Board operational custody. SWM-1596 specifically resolves the spe
 
 ## Verification
 
-Run FSL 0.4.0 using the [structural prove inputs](formal/prove.json) and the [authority and adverse boundary inputs](formal/delivery-boundary/prove.json). They check finite reachability, possible terminal paths and the named safety conditions. Provider and native qualification require independent evidence.
+Run FSL 0.4.0 using the [structural prove inputs](formal/prove.json) and the [authority and adverse boundary inputs](formal/delivery-boundary/prove.json). They check finite reachability, possible terminal paths and the named safety conditions. The [owning projection proof](formal/owner-projections/prove.json) checks precommit E184 rejection, separate M06 start, partial versus settled owner disposition, and retention of the original M66 proposal. Provider and native qualification require independent evidence.

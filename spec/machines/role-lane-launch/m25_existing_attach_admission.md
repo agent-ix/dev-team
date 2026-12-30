@@ -16,6 +16,7 @@ Origin of record: Runtime owner read. The underlying record, not this reference,
 
 | Field | Type | Multiplicity | Constraints |
 |---|---|---|---|
+| launch_scope_ref | String | 1..1 | |
 | occurred_at | Timestamp | 1..1 | |
 | record_id | String | 1..1 | |
 | subject_ref | String | 1..1 | |
@@ -48,7 +49,8 @@ Origin of record: Runtime owner read. The underlying record, not this reference,
     "provider_generation",
     "thread_ref",
     "pane_process_ref",
-    "current_grant_ref"
+    "current_grant_ref",
+    "launch_scope_ref"
   ],
   "properties": {
     "occurred_at": {
@@ -118,6 +120,11 @@ Origin of record: Runtime owner read. The underlying record, not this reference,
       "type": "string",
       "minLength": 1,
       "description": "Exact M26 steering authorization if required"
+    },
+    "launch_scope_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Exact current role/task-kind/case assignment tuple or original idle scope with verified absence."
     }
   },
   "additionalProperties": false

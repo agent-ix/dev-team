@@ -17,6 +17,7 @@ Origin of record: M26 and designated local launcher adapter, M26 and designated 
 
 | Field | Type | Multiplicity | Constraints |
 |---|---|---|---|
+| launch_scope_ref | String | 1..1 | |
 | occurred_at | Timestamp | 1..1 | |
 | record_id | String | 1..1 | |
 | subject_ref | String | 1..1 | |
@@ -24,7 +25,7 @@ Origin of record: M26 and designated local launcher adapter, M26 and designated 
 | owner_revision | String | 1..1 | |
 | evidence_refs | String | 0..* | |
 | role_launch_ref | String | 1..1 | |
-| seat_reservation_ref | String | 1..1 | |
+| seat_reservation_ref | String | 0..1 | |
 | preparation_ref | String | 1..1 | |
 | start_grant_ref | String | 1..1 | |
 | claim_ref | String | 1..1 | |
@@ -45,14 +46,14 @@ Origin of record: M26 and designated local launcher adapter, M26 and designated 
     "authority_ref",
     "owner_revision",
     "role_launch_ref",
-    "seat_reservation_ref",
     "preparation_ref",
     "start_grant_ref",
     "claim_ref",
     "designated_adapter",
     "native_generation",
     "provider_generation",
-    "claim_deadline_ref"
+    "claim_deadline_ref",
+    "launch_scope_ref"
   ],
   "properties": {
     "occurred_at": {
@@ -91,7 +92,7 @@ Origin of record: M26 and designated local launcher adapter, M26 and designated 
     "seat_reservation_ref": {
       "type": "string",
       "minLength": 1,
-      "description": "M27 E142 original reservation"
+      "description": "Exact E142 original assigned reservation. Required in assigned scope and absent in idle scope."
     },
     "preparation_ref": {
       "type": "string",
@@ -127,6 +128,11 @@ Origin of record: M26 and designated local launcher adapter, M26 and designated 
       "type": "string",
       "minLength": 1,
       "description": "Original scoped expiry record"
+    },
+    "launch_scope_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Protected assignment tuple or exact Runtime idle admission with original lane resource grant."
     }
   },
   "additionalProperties": false

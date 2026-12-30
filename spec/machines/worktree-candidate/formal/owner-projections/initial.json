@@ -1,0 +1,65 @@
+{
+  "format": "filament.state.snapshot/v1",
+  "identity": {
+    "authority": "agent-ix",
+    "identity": "ix://agent-ix/i53-m35-owner-projections/initial"
+  },
+  "model": {
+    "identity": "agent-ix/i53-m35-owner-projections"
+  },
+  "observation": "current",
+  "anchor": {
+    "kind": "initialization",
+    "name": "start"
+  },
+  "populations": [
+    {
+      "population": "ix://agent-ix/i53-m35-owner-projections/boundaries",
+      "complete": true,
+      "objects": [
+        {
+          "key": "only",
+          "type": "ix://agent-ix/i53-m35-owner-projections/Boundary",
+          "fields": {
+            "id": {
+              "integer": "1"
+            },
+            "proofPath": {
+              "integer": "0"
+            },
+            "bindingCommitted": {
+              "boolean": false
+            },
+            "bindingReceipt": {
+              "boolean": false
+            },
+            "foreignEvidence": {
+              "boolean": false
+            },
+            "caseStart": {
+              "boolean": false
+            },
+            "ownerDeadline": {
+              "boolean": false
+            },
+            "completeDisposition": {
+              "boolean": false
+            },
+            "ownerSettled": {
+              "boolean": false
+            },
+            "improvementRequested": {
+              "boolean": false
+            },
+            "originalProposal": {
+              "boolean": false
+            },
+            "proposalReceipt": {
+              "boolean": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

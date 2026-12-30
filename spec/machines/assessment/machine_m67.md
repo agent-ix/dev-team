@@ -7,10 +7,6 @@ relationships:
   - type: references
     target: ix://agent-ix/dev-team/subject_m67
   - type: consumes
-    target: ix://agent-ix/dev-team/E001
-  - type: consumes
-    target: ix://agent-ix/dev-team/E002
-  - type: consumes
     target: ix://agent-ix/ix-runtime/E066
   - type: consumes
     target: ix://agent-ix/dev-team/E243
@@ -44,8 +40,6 @@ relationships:
     target: ix://agent-ix/dev-team/E490
   - type: consumes
     target: ix://agent-ix/dev-team/E491
-  - type: raises
-    target: ix://agent-ix/ix-board/E267
 operating_contract:
   owner: ix://agent-ix/dev-team/FR-1622
   subject: ix://agent-ix/dev-team/subject_m67
@@ -66,8 +60,8 @@ operating_contract:
       authority: ix://agent-ix/dev-team/FR-1622
     - id: board_assessment_controller_published_approved_revision_only
       authority: ix://agent-ix/dev-team/FR-1622
-    - id: coordinator
-      authority: ix://agent-ix/dev-team/FR-1622
+    - id: m66_publication_adapter
+      authority: ix://agent-ix/ix-board/M66
     - id: independent_reviewer_of_the_assessment
       authority: ix://agent-ix/dev-team/FR-1622
     - id: native_session_owner
@@ -250,14 +244,7 @@ operating_contract:
     - id: m67_t18_collecting_1_1
       operation: m67_t18_collecting_1_1
       event: ix://agent-ix/ix-board/E267
-      actor: coordinator
-      guard_mode: clause
-      permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
-      emitted_events: []
-    - id: m67_t18_collecting_1_2
-      operation: m67_t18_collecting_1_2
-      event: ix://agent-ix/ix-board/E267
-      actor: assessment_owner
+      actor: m66_publication_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
@@ -285,14 +272,7 @@ operating_contract:
     - id: m67_t18_evaluating_1_1
       operation: m67_t18_evaluating_1_1
       event: ix://agent-ix/ix-board/E267
-      actor: coordinator
-      guard_mode: clause
-      permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
-      emitted_events: []
-    - id: m67_t18_evaluating_1_2
-      operation: m67_t18_evaluating_1_2
-      event: ix://agent-ix/ix-board/E267
-      actor: assessment_owner
+      actor: m66_publication_adapter
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-1"]
       emitted_events: []
@@ -540,7 +520,7 @@ operating_contract:
       actor: assessment_owner
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1622-AC-3"]
-      emitted_events: ["ix://agent-ix/ix-board/E267"]
+      emitted_events: []
   guards:
     - clause: attributable_evidence_and_coverage_sufficient
       evidence:
@@ -606,7 +586,7 @@ operating_contract:
     - clause: in_scope_before_or_after_cut
       evidence:
         - fact: ix://agent-ix/ix-board/E267
-          authority: ix://agent-ix/dev-team/FR-1622
+          authority: ix://agent-ix/ix-board/M66
         - fact: ix://agent-ix/ix-board/E268
           authority: ix://agent-ix/dev-team/FR-1622
         - fact: ix://agent-ix/ix-board/E269
@@ -687,17 +667,11 @@ operating_contract:
       on_unknown: refuse
   clocks:
     - id: assessment_period
-      authority: ix://agent-ix/dev-team/FR-1622
+      authority: ix://agent-ix/ix-board/M57
       starts_on: ix://agent-ix/dev-team/E244
       expires_as: ix://agent-ix/dev-team/E248
       duration_rule: ix://agent-ix/dev-team/FR-1622-AC-4
-      cancel_on: ["ix://agent-ix/dev-team/E273"]
-    - id: immutable_evidence_freshness
-      authority: ix://agent-ix/dev-team/FR-1622
-      starts_on: ix://agent-ix/dev-team/E001
-      expires_as: ix://agent-ix/dev-team/E002
-      duration_rule: ix://agent-ix/dev-team/FR-1622-AC-4
-      cancel_on: ["ix://agent-ix/dev-team/E489"]
+      cancel_on: []
 ---
 # [M67] M67 Retro and department assessment
 
@@ -949,7 +923,7 @@ Pre: independent_assessor_has_exclusive_period_claim
 
 ### m67_t03_due_1_1
 
-M67-T03. Read E271. Refuse (wrong assessor, for example the coordinator assessing itself, or a second claim)
+M67-T03. Read E271. Refuse (wrong assessor, for example an assessed principal assigned to assess itself, or a second claim)
 
 Pre: independent_claim_not_proved
 
@@ -1091,12 +1065,6 @@ M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evi
 
 Pre: in_scope_before_or_after_cut
 
-### m67_t18_collecting_1_2
-
-M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evidence if before the cut; otherwise note as after the cut
-
-Pre: in_scope_before_or_after_cut
-
 ### m67_t18_collecting_2_1
 
 M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evidence if before the cut; otherwise note as after the cut
@@ -1116,12 +1084,6 @@ M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evi
 Pre: in_scope_before_or_after_cut
 
 ### m67_t18_evaluating_1_1
-
-M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evidence if before the cut; otherwise note as after the cut
-
-Pre: in_scope_before_or_after_cut
-
-### m67_t18_evaluating_1_2
 
 M67-T18. Read E267, E268, E269, E270 for an improvement in scope. Add to the evidence if before the cut; otherwise note as after the cut
 
@@ -1321,7 +1283,7 @@ Pre: matching_run_claimed
 
 ### m67_t25_drafted_1_1
 
-M67-T25. Approved published E490 catalogue/codec and this controller's exact kind, draft and sealed cut are mandatory.
+M67-T25. Approved wire-v1 E490 and the controller's exact owner-issued decision must match the declared kind, policy rule and revision, inner and outer draft revision, and the sealed E489 cut recorded in the E272 draft lineage. The owner decision supplies the exemption reason through protected causal evidence; the wire format adds no cut or reason field. No older codec is admitted on this revision. Any future legacy compatibility requires a separately approved exact version, independent issuer and accepted/changes-requested variants bound to the original exact draft.
 
 Pre: exact_authorized_kind_exemption
 
@@ -1333,7 +1295,7 @@ Pre: incomplete_retains_unresolved_action_owners
 
 ### m67_t12_reviewed_2_1
 
-M67-T12. Record each finding disposition and publish E267 only for an explicit newly authorised improvement request with exact scope and immutable evidence. A work proposal for M01 is a delegated request.
+M67-T12. Record each finding disposition and submit the owner-authorized improvement request to M66 with exact hypothesis, scope and immutable baseline. Only M66 may publish E267; retain the original M66 event on replay. No action or unverified baseline cannot submit a proposal. A work proposal for M01 is a delegated request.
 
 Pre: every_finding_accounted_with_exact_new_improvement
 
@@ -1379,12 +1341,10 @@ Pre: every_finding_accounted_with_exact_new_improvement
 | Reviewed | Reviewed | m67_t17_reviewed_1_1 | overdue_does_not_close | |
 | ActionsRecorded | ActionsRecorded | m67_t17_actionsrecorded_1_1 | overdue_does_not_close | |
 | Collecting | Collecting | m67_t18_collecting_1_1 | in_scope_before_or_after_cut | |
-| Collecting | Collecting | m67_t18_collecting_1_2 | in_scope_before_or_after_cut | |
 | Collecting | Collecting | m67_t18_collecting_2_1 | in_scope_before_or_after_cut | |
 | Collecting | Collecting | m67_t18_collecting_3_1 | in_scope_before_or_after_cut | |
 | Collecting | Collecting | m67_t18_collecting_4_1 | in_scope_before_or_after_cut | |
 | Evaluating | Evaluating | m67_t18_evaluating_1_1 | in_scope_before_or_after_cut | |
-| Evaluating | Evaluating | m67_t18_evaluating_1_2 | in_scope_before_or_after_cut | |
 | Evaluating | Evaluating | m67_t18_evaluating_2_1 | in_scope_before_or_after_cut | |
 | Evaluating | Evaluating | m67_t18_evaluating_3_1 | in_scope_before_or_after_cut | |
 | Evaluating | Evaluating | m67_t18_evaluating_4_1 | in_scope_before_or_after_cut | |
@@ -1433,7 +1393,9 @@ Pre: every_finding_accounted_with_exact_new_improvement
 
 ## Authority and scope
 
-- Owner: dev-team assessment protocol (team-retro and department-health skills); Board supplies the evidence. The assessor is a separate session from the coordinator it assesses.
+An approved assessment-kind declaration supplies the eligible assessment profile, period, evidence and review policy. The schedule claim and assigned role must match that exact task kind and case of the same kind, including their current revisions and epoch. Assessment and independent-review capabilities come from registered role declarations. Existing coordinator-origin improvement evidence remains admissible through the published issuer scope, which is distinct from assess/review authority. A newly declared kind uses these same guards. A mismatch or unknown binding cannot open an assessment, accept evidence or waive review.
+
+- Owner: dev-team assessment protocol (team-retro and department-health skills); Board supplies the evidence. The assessor is a separate session from the assessed principal.
 - Subject: one scheduled assessment for one scope and period. Identity: assessment id from the Board schedule controller (job id plus period).
 - Initial state: Due.
 - Terminal states: Completed, Incomplete.
@@ -1442,7 +1404,7 @@ Pre: every_finding_accounted_with_exact_new_improvement
 
 - **G67-1 correct period**. The job is declared, and no assessment exists for this job and period. Board schedule controller. Refuse
 - **G67-2 exclusive claim**. This run holds M57's claim. M57 record. Refuse
-- **G67-3 assessor independent**. The assessor session is not the role being assessed. Runtime role assignment (identity 9). Refuse
+- **G67-3 assessor independent**. The assessor's exact principal and session generation are independent of the assessed assignment. The current role declaration authorizes assessment for the exact task kind and case. Runtime role assignment (identity 9). Refuse
 - **G67-4 attributable evidence**. Every item in the cut names its source record. Journal, M64, tracker. Refuse
 - **G67-5 coverage**. The cut covers the scope and period to the declared minimum, with every gap stated. T1 coverage on each reading. Treated as false
 - **G67-6 findings grounded**. Every finding cites evidence in the cut and states its uncertainty. The draft. Refuse
@@ -1454,14 +1416,16 @@ Pre: every_finding_accounted_with_exact_new_improvement
 
 ## Operating clocks
 
-- **Assessment due date**. M57 scheduler. Exact `period.start`, `period.end` and `due_at` from the approved job declaration. Light/full/department assessment kinds can pin different schedule rules. No default schedule or coverage value. E244 opens Due and E248 records an unresolved duty.
-- **Source coverage and freshness**. M64 and provider owners. Declare finite freshness per source/series, minimum sampling/period coverage and measurement window in the pinned assessment kind. Missing values cause G67-5 refusal. An elapsed source deadline creates a named gap or Incomplete, never a complete fact.
+- **Assessment due date**. M57 owns the arm, deadline and overdue evidence for the exact eligible job and period. M67 reads the original E244 and only its attributable E248. A replaced claim or unrelated receipt cannot settle it. E273 can finish this assessment's handling of the deadline only. M68 settlement still requires E275. Exact `period.start`, `period.end` and `due_at` from the approved job declaration. Light/full/department assessment kinds can pin different schedule rules. No default schedule or coverage value. E244 opens Due and E248 records an unresolved duty.
+- **Source coverage and freshness**. M64 and provider owners retain their own clocks. E001/E002 are provenance reads on the owning source window. An E489 seal preserves cut membership and cannot cancel a source clock. Declare finite freshness per source/series, minimum sampling/period coverage and measurement window in the pinned assessment kind. Missing values cause G67-5 refusal. An elapsed source deadline creates a named gap or Incomplete, never a complete fact.
 
 ## Decision and compatibility notes
 
 
 
 ## Protected operating records
+
+Read E491 finding actions in original array order, attributing each item to its finding and disposition owner. Do not infer coverage, duplicate dispositions or scope from a sorted or re-encoded view. The catalogue owners retain responsibility for the ordered Quire projection.
 
 `Assessment` carries the stable job/period key and Board assessment revision. The evidence cut includes precise UTC instant boundaries with fixed offset, governing source revisions and record IDs, coverage numerator/denominator with per-source units, and the reason for each excluded or uncertain source. Draft findings bind finding ID, exact draft and cut, supporting EvidenceRefs and uncertainty. Each `FindingAction` is `action(action_ref, accountable_principal)` or `no_action(reason)`. The versioned `ReviewExemption` binds the approved kind and kind-policy revision, exact draft and evidence cut, and exemption reason. Old wire shapes and unapproved issuer/kind combinations cannot satisfy it.
 
@@ -1473,7 +1437,7 @@ Pre: every_finding_accounted_with_exact_new_improvement
 - **authorized_owner** Authorized owner. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_analysis** Board analysis. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **board_assessment_controller_published_approved_revision_only** Board assessment controller (published approved revision only). The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
-- **coordinator** Coordinator. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
+- **m66_publication_adapter** M66's sole Board publication authority for E267. The initiator's identity remains original provenance and cannot publish an independently issued copy.
 - **independent_reviewer_of_the_assessment** Independent reviewer of the assessment. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **native_session_owner** Native session owner. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.
 - **scheduled_worker** Scheduled worker. The referenced contract identifies the accountable authority; use the exact authenticated issuer, bound subject, deployment scope and revision on each operation.

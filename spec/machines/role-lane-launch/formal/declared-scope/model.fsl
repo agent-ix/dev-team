@@ -1,0 +1,46 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m25-declared-scope";
+
+// Values 1 and 2 stand for two distinct registry records. The second was not installed
+// initially. Guards compare declaration identities rather than matching a fixed vocabulary.
+// Scope: 0=unresolved, 1=verified idle, 2=assigned, 3=unreadable. Grant: 0=none, 1=infrastructure,
+// 2=assigned start. Capability IDs refer to each downstream permission, not role names.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  roleDefinition: Int[0, 2];
+  declaredKind: Int[0, 2];
+  requestedRole: Int[0, 2];
+  assignedKind: Int[0, 2];
+  caseKind: Int[0, 2];
+  launchScope: Int[0, 3];
+  grant: Int[0, 2];
+  gateClaim: Boolean;
+  started: Boolean;
+  active: Boolean;
+  stale: Boolean;
+  capability: Int[0, 4];
+  admittedWork: Int[0, 4];
+  operation ReadEarlierRegistry() modifies self.roleDefinition, self.declaredKind;
+  operation ReadNewRegistryDeclarations() modifies self.roleDefinition, self.declaredKind;
+  operation ReadAssignedScope() modifies self.launchScope, self.requestedRole, self.assignedKind, self.caseKind;
+  operation ReadWrongAssignmentRole() modifies self.launchScope, self.requestedRole, self.assignedKind, self.caseKind;
+  operation ReadWrongCaseKind() modifies self.launchScope, self.requestedRole, self.assignedKind, self.caseKind;
+  operation ReadUnverifiedScope() modifies self.launchScope, self.requestedRole;
+  operation T32ReadVerifiedIdleScope() modifies self.launchScope, self.requestedRole;
+  operation AdmitAssignedStart() modifies self.grant;
+  operation AdmitIdleStart() modifies self.grant;
+  operation ReadScopeChanged() modifies self.stale;
+  operation ClaimM33() modifies self.gateClaim;
+  operation T06OrT33Invoke() modifies self.started;
+  operation ReadExactActivation() modifies self.active;
+  operation ReadWorktreeCapability() modifies self.capability;
+  operation AuthorizeWorktree() modifies self.admittedWork;
+  operation ReadAssessmentCapability() modifies self.capability;
+  operation AuthorizeAssessment() modifies self.admittedWork;
+  operation ReadProtectedEffectCapability() modifies self.capability;
+  operation AuthorizeProtectedEffect() modifies self.admittedWork;
+  operation ReadReconciliationCapability() modifies self.capability;
+  operation AuthorizeReconciliation() modifies self.admittedWork;
+}
+
+population boundaries: Boundary;

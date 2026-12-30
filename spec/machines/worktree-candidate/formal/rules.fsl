@@ -85,8 +85,10 @@ post ToT38 using v on D::Machine::T38 { self.phase = pre(self.phase) }
 pre FromT39 using v on D::Machine::T39 { self.phase = 7 }
 post ToT39 using v on D::Machine::T39 { self.phase = 14 }
 
-pre FromT40 using v on D::Machine::T40 { self.phase = 10 or self.phase = 13 }
+pre FromT40 using v on D::Machine::T40 { self.phase = 10 or self.phase = 13 or self.phase = 14 }
 post ToT40 using v on D::Machine::T40 { self.phase = pre(self.phase) }
+pre FromT41 using v on D::Machine::T41 { self.phase = 2 }
+post ToT41 using v on D::Machine::T41 { self.phase = pre(self.phase) }
 
 terminal Finished using v on D when { self.phase = 11 or self.phase = 12 };
 possible ReachRequested using v over (m: D::Machine) { m.phase = 0 }

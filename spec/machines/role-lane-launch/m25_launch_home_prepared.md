@@ -16,6 +16,7 @@ Origin of record: Role launcher. The underlying record, not this reference, carr
 
 | Field | Type | Multiplicity | Constraints |
 |---|---|---|---|
+| role_definition_id | String | 1..1 | |
 | occurred_at | Timestamp | 1..1 | |
 | record_id | String | 1..1 | |
 | subject_ref | String | 1..1 | |
@@ -45,7 +46,8 @@ Origin of record: Role launcher. The underlying record, not this reference, carr
     "canonical_home",
     "file_set_digest",
     "pin_set_ref",
-    "approved_pane_ref"
+    "approved_pane_ref",
+    "role_definition_id"
   ],
   "properties": {
     "occurred_at": {
@@ -105,6 +107,11 @@ Origin of record: Role launcher. The underlying record, not this reference, carr
       "type": "string",
       "minLength": 1,
       "description": "Declared pane and expected process scope"
+    },
+    "role_definition_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Issuer-qualified role declaration identity. Native profile resolves through the exact declared revision."
     }
   },
   "additionalProperties": false

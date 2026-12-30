@@ -35,6 +35,8 @@ object Machine identity (id) {
   operation T29() modifies self.phase;
   operation T30() modifies self.phase;
   operation T31() modifies self.phase;
+  operation T32() modifies self.phase;
+  operation T33() modifies self.phase;
 }
 
 population machines: Machine;

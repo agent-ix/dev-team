@@ -61,6 +61,11 @@ post ToT30 using v on D::Machine::T30 { self.phase = 5 }
 pre FromT31 using v on D::Machine::T31 { self.phase = 6 }
 post ToT31 using v on D::Machine::T31 { self.phase = 7 }
 
+pre FromT32 using v on D::Machine::T32 { self.phase = 1 }
+post ToT32 using v on D::Machine::T32 { self.phase = 2 }
+pre FromT33 using v on D::Machine::T33 { self.phase = 2 }
+post ToT33 using v on D::Machine::T33 { self.phase = 3 }
+
 terminal Finished using v on D when { self.phase = 7 or self.phase = 10 };
 possible ReachDeclared using v over (m: D::Machine) { m.phase = 0 }
 possible ReachPrepared using v over (m: D::Machine) { m.phase = 1 }

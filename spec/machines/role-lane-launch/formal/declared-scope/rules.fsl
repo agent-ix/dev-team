@@ -1,0 +1,62 @@
+language "ix:native" edition "1-draft";
+profile v = "filament.model.complete/v1";
+profile inf = "filament.temporal.infinite-trace/v1";
+model D = "agent-ix/i53-m25-declared-scope";
+
+pre BeforeReadEarlierRegistry using v on D::Boundary::ReadEarlierRegistry { self.roleDefinition = 0 }
+post AfterReadEarlierRegistry using v on D::Boundary::ReadEarlierRegistry { self.roleDefinition = 1 and self.declaredKind = 1 }
+pre BeforeReadNewRegistryDeclarations using v on D::Boundary::ReadNewRegistryDeclarations { self.roleDefinition = 0 }
+post AfterReadNewRegistryDeclarations using v on D::Boundary::ReadNewRegistryDeclarations { self.roleDefinition = 2 and self.declaredKind = 2 }
+pre BeforeReadAssignedScope using v on D::Boundary::ReadAssignedScope { self.launchScope = 0 and self.roleDefinition > 0 }
+post AfterReadAssignedScope using v on D::Boundary::ReadAssignedScope { self.launchScope = 2 and self.requestedRole = pre(self.roleDefinition) and self.assignedKind = pre(self.declaredKind) and self.caseKind = pre(self.declaredKind) }
+pre BeforeReadWrongAssignmentRole using v on D::Boundary::ReadWrongAssignmentRole { self.launchScope = 0 and self.roleDefinition > 0 }
+post AfterReadWrongAssignmentRole using v on D::Boundary::ReadWrongAssignmentRole { self.launchScope = 2 and self.requestedRole = (if pre(self.roleDefinition) = 2 then 1 else 2) and self.assignedKind = pre(self.declaredKind) and self.caseKind = pre(self.declaredKind) }
+pre BeforeReadWrongCaseKind using v on D::Boundary::ReadWrongCaseKind { self.launchScope = 0 and self.roleDefinition > 0 }
+post AfterReadWrongCaseKind using v on D::Boundary::ReadWrongCaseKind { self.launchScope = 2 and self.requestedRole = pre(self.roleDefinition) and self.assignedKind = pre(self.declaredKind) and self.caseKind = (if pre(self.declaredKind) = 2 then 1 else 2) }
+pre BeforeReadUnverifiedScope using v on D::Boundary::ReadUnverifiedScope { self.launchScope = 0 and self.roleDefinition > 0 }
+post AfterReadUnverifiedScope using v on D::Boundary::ReadUnverifiedScope { self.launchScope = 3 and self.requestedRole = pre(self.roleDefinition) }
+pre BeforeT32ReadVerifiedIdleScope using v on D::Boundary::T32ReadVerifiedIdleScope { self.launchScope = 0 and self.roleDefinition > 0 }
+post AfterT32ReadVerifiedIdleScope using v on D::Boundary::T32ReadVerifiedIdleScope { self.launchScope = 1 and self.requestedRole = pre(self.roleDefinition) }
+pre BeforeAdmitAssignedStart using v on D::Boundary::AdmitAssignedStart { self.launchScope = 2 and self.grant = 0 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterAdmitAssignedStart using v on D::Boundary::AdmitAssignedStart { self.grant = 2 }
+pre BeforeAdmitIdleStart using v on D::Boundary::AdmitIdleStart { self.launchScope = 1 and self.grant = 0 and self.requestedRole = self.roleDefinition }
+post AfterAdmitIdleStart using v on D::Boundary::AdmitIdleStart { self.grant = 1 }
+pre BeforeReadScopeChanged using v on D::Boundary::ReadScopeChanged { self.grant > 0 and not self.started }
+post AfterReadScopeChanged using v on D::Boundary::ReadScopeChanged { self.stale }
+pre BeforeClaimM33 using v on D::Boundary::ClaimM33 { self.grant > 0 and not self.stale and not self.gateClaim }
+post AfterClaimM33 using v on D::Boundary::ClaimM33 { self.gateClaim }
+pre BeforeT06OrT33Invoke using v on D::Boundary::T06OrT33Invoke { self.gateClaim and not self.stale and not self.started }
+post AfterT06OrT33Invoke using v on D::Boundary::T06OrT33Invoke { self.started }
+pre BeforeReadExactActivation using v on D::Boundary::ReadExactActivation { self.started and not self.stale }
+post AfterReadExactActivation using v on D::Boundary::ReadExactActivation { self.active }
+pre BeforeReadWorktreeCapability using v on D::Boundary::ReadWorktreeCapability { self.launchScope = 2 and self.capability = 0 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterReadWorktreeCapability using v on D::Boundary::ReadWorktreeCapability { self.capability = 1 }
+pre BeforeAuthorizeWorktree using v on D::Boundary::AuthorizeWorktree { self.active and self.launchScope = 2 and self.grant = 2 and self.capability = 1 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterAuthorizeWorktree using v on D::Boundary::AuthorizeWorktree { self.admittedWork = 1 }
+pre BeforeReadAssessmentCapability using v on D::Boundary::ReadAssessmentCapability { self.launchScope = 2 and self.capability = 0 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterReadAssessmentCapability using v on D::Boundary::ReadAssessmentCapability { self.capability = 2 }
+pre BeforeAuthorizeAssessment using v on D::Boundary::AuthorizeAssessment { self.active and self.launchScope = 2 and self.grant = 2 and self.capability = 2 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterAuthorizeAssessment using v on D::Boundary::AuthorizeAssessment { self.admittedWork = 2 }
+pre BeforeReadProtectedEffectCapability using v on D::Boundary::ReadProtectedEffectCapability { self.launchScope = 2 and self.capability = 0 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterReadProtectedEffectCapability using v on D::Boundary::ReadProtectedEffectCapability { self.capability = 3 }
+pre BeforeAuthorizeProtectedEffect using v on D::Boundary::AuthorizeProtectedEffect { self.active and self.launchScope = 2 and self.grant = 2 and self.capability = 3 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterAuthorizeProtectedEffect using v on D::Boundary::AuthorizeProtectedEffect { self.admittedWork = 3 }
+pre BeforeReadReconciliationCapability using v on D::Boundary::ReadReconciliationCapability { self.launchScope = 2 and self.capability = 0 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterReadReconciliationCapability using v on D::Boundary::ReadReconciliationCapability { self.capability = 4 }
+pre BeforeAuthorizeReconciliation using v on D::Boundary::AuthorizeReconciliation { self.active and self.launchScope = 2 and self.grant = 2 and self.capability = 4 and self.roleDefinition > 0 and self.requestedRole = self.roleDefinition and self.declaredKind > 0 and self.assignedKind = self.declaredKind and self.caseKind = self.assignedKind }
+post AfterAuthorizeReconciliation using v on D::Boundary::AuthorizeReconciliation { self.admittedWork = 4 }
+
+possible ExactNewRoleAndKindStart using v over (b: D::Boundary) { b.roleDefinition = 2 and b.declaredKind = 2 and b.launchScope = 2 and b.active }
+possible VerifiedIdleStartsWithNoCaseAuthority using v over (b: D::Boundary) { b.launchScope = 1 and b.active and b.caseKind = 0 and b.assignedKind = 0 and b.admittedWork = 0 }
+possible ForeignRoleHasNoStart using v over (b: D::Boundary) { b.launchScope = 2 and b.requestedRole != b.roleDefinition and b.grant = 0 }
+possible ForeignCaseKindHasNoStart using v over (b: D::Boundary) { b.launchScope = 2 and b.caseKind != b.assignedKind and b.grant = 0 }
+possible UnknownScopeRemainsUndispatched using v over (b: D::Boundary) { b.launchScope = 3 and not b.started }
+possible ChangedScopeAfterClaimRemainsUndispatched using v over (b: D::Boundary) { b.stale and b.gateClaim and not b.started }
+temporal RoleOrKindMismatchCannotClaim using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.launchScope = 2 and (b.requestedRole != b.roleDefinition or b.assignedKind != b.declaredKind or b.caseKind != b.assignedKind) implies (b.grant = 0 and not b.gateClaim)) }
+temporal IdleOrUnknownCannotAuthorizeCaseWork using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.launchScope != 2 implies b.admittedWork = 0) }
+temporal ChangedScopeCannotStart using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.stale implies not b.started) }
+temporal AssignedCaseWorkRequiresExactTupleAndCapability using inf over (b: D::Boundary) clock "model-steps" on origin { always holds(b.admittedWork > 0 implies (b.launchScope = 2 and b.requestedRole = b.roleDefinition and b.assignedKind = b.declaredKind and b.caseKind = b.assignedKind and b.capability = b.admittedWork)) }
+possible NewDeclarationsCanAuthorizeWorktree using v over (b: D::Boundary) { b.roleDefinition = 2 and b.declaredKind = 2 and b.admittedWork = 1 }
+possible NewDeclarationsCanAuthorizeAssessment using v over (b: D::Boundary) { b.roleDefinition = 2 and b.declaredKind = 2 and b.admittedWork = 2 }
+possible NewDeclarationsCanAuthorizeProtectedEffect using v over (b: D::Boundary) { b.roleDefinition = 2 and b.declaredKind = 2 and b.admittedWork = 3 }
+possible NewDeclarationsCanAuthorizeReconciliation using v over (b: D::Boundary) { b.roleDefinition = 2 and b.declaredKind = 2 and b.admittedWork = 4 }
