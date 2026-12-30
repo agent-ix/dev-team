@@ -63,7 +63,7 @@ The provider's issuing role remains the authority for a provider receipt even wh
 
 ## Event envelope
 
-Every event kind composes the [Quire envelope](../contracts/factory-event-envelope.md) with its separately declared payload schema. A schema version identifies the wire shape for that event kind. A model revision identifies the decision rule set. The consumer resolves both independently. The wire encoding, including concrete ID formats and timestamp representation, follows the owning event declaration under this contract. An authority reference attests an event at its origin. Permission to consume it or act on it is a separate decision.
+Every event kind composes the [Quire envelope](../contracts/factory-event-envelope.md) with its separately declared payload schema through one `uses_envelope` relationship. A schema version identifies the wire shape for that event kind. A model revision identifies the decision rule set. The consumer resolves both independently. The wire encoding, including concrete ID formats and timestamp representation, follows the owning event declaration under this contract. An authority reference attests an event at its origin. Permission to consume it or act on it is a separate decision.
 
 Each catalogue entry declares which additional context is required: program revision, case revision, assignment epoch, session generation, provider generation and effect intent ID. These coordinates bind to their corresponding identities. Inapplicable fields can be absent. An absent required coordinate is a failed binding. A missing optional observation remains unknown wherever a guard depends on it. A per-delivery attempt ID or timestamp belongs to delivery evidence, leaving the original envelope unchanged.
 
@@ -134,15 +134,21 @@ Elapsed deadlines can produce the declared expiry or intervention request. The m
 
 ## Referencing this contract
 
-An owning machine artifact cites `ix://agent-ix/dev-team/FR-020` as a `depends_on` edge. Its approved model binds the exact revision of this contract. It names relevant identity kinds, catalogue event kinds, provider bindings, evidence sources and clocks by reference. It declares the local transition and its required evidence without copying the selection table, effect rules or timer policy from this contract.
+An owning machine artifact SHALL declare exactly one binding to this common contract using `operating_contract.common_contract` and `operating_contract.common_revision`. The first field names `ix://agent-ix/dev-team/FR-020`. The second carries a nonempty identifier for the exact published immutable specification revision containing the approved contract. The owning machine reader resolves the pair against the approved source and verifies approval for that exact revision before selection. An absent, unresolved, mutable, mismatched or unapproved binding leaves dependent decisions `unknown`.
 
-For example, the M06 draft records `E164` (`build.admitted`) as evidence in `Assigned`. Its separate `E040` (`change.started`) transition selects `Building` only when adoption, assignment and the admitted Build or bound worktree match the case. M06 references `case`, `assignment`, `build_request` and `provider_receipt` from this registry. The event declarations supply their payloads and issuing authorities. The owning M06 specification supplies its actual transition and completion rules. This contract supplies the shared selection, revision binding and replay semantics.
+The pair is the machine's sole binding to FR-020. A generic `depends_on` edge is neither required alongside it nor a substitute for it. Keep other requirement dependencies that express a separate dependency. The owning machine names relevant identity kinds, catalogue event kinds, provider bindings, evidence sources and clocks by reference. It declares its local transition and evidence while using the common selection, effect and timer rules.
+
+For example, the M06 managed build route uses provider readback of the exact original accepted submission in queued, admitted or running status. It binds that receipt to the reserved operation and exact case revision, assignment epoch and native worktree before Board records `E040` (`change.started`) and advances `Assigned` to `Building`. The scheduler's `E164` (`build.admitted`) records a distinct provider fact. An ordinary start separately follows its declared worktree binding. M06 references `case`, `assignment`, `build_request` and `provider_receipt` from this registry. [Board FR-057-AC-29](ix://agent-ix/ix-board/FR-057) supplies the managed route's exact qualifications. This contract supplies the shared selection, revision binding and replay semantics.
+
+The following excerpt shows the two machine fields. Supply the approved immutable revision for the machine using this excerpt.
 
 ```yaml
-relationships:
-  - type: depends_on
-    target: ix://agent-ix/dev-team/FR-020
+operating_contract:
+  common_contract: ix://agent-ix/dev-team/FR-020
+  common_revision: "<approved immutable dev-team specification revision>"
 ```
+
+The common event declarations cover evidence, authority and effect facts E001–E009. Non-common event repository and codec ownership must be established by the event catalogue and the corresponding owning specifications. This contract supplies no ownership assignment or numeric allocation for those events.
 
 ## Acceptance Criteria
 
@@ -154,7 +160,7 @@ relationships:
 | FR-020-AC-4 | Selection returns unknown for a matching unknown guard even alongside a true guard, returns ambiguous for concurrent true guards, and distinguishes move, verified terminal, waiting, blocked and no applicable transition. | Test |
 | FR-020-AC-5 | A protected attempt reserves before execution, commits only with matching verified readback on the reserved revision, and retains or reconciles the same attempt after loss. | Test |
 | FR-020-AC-6 | A declared clock expiry produces only its scoped event and never supplies authority for an unrelated result, release or replacement. | Test |
-| FR-020-AC-7 | A repository author can bind an exact common model revision and reference this contract without adding policy to the knowledge base or duplicating common rules. | Inspection |
+| FR-020-AC-7 | The machine declares one FR-020 binding using `operating_contract.common_contract` and `operating_contract.common_revision`. Its reader requires an approved immutable revision and treats dependent decisions as unknown when the binding is absent or invalid. | Inspection |
 
 ## Formal checks
 
