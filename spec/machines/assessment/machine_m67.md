@@ -50,7 +50,7 @@ operating_contract:
   owner: ix://agent-ix/dev-team/FR-1622
   subject: ix://agent-ix/dev-team/subject_m67
   common_contract: ix://agent-ix/dev-team/FR-020
-  common_revision: "cb47d0f26688218a040805a6b18180415979c130"
+  common_revision: "aba3ce767b18eb268c1bbbb18876d9297d0da7a9"
   initial_state: Due
   terminal_states: ["Completed","Incomplete"]
   actors:
@@ -703,7 +703,7 @@ operating_contract:
 
 Normative transition model for SWM-1622. Bind the exact scheduled period and exclusive assessor scope, qualified source evidence, coverage and gaps. Retain the same cut after restart.
 
-The [acceptance contract](FR-1622.md) binds the scoped authority and the [protected subject](subject_m67.md) defines the instance identity. FR-020 revision `cb47d0f26688218a040805a6b18180415979c130` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
+The [acceptance contract](FR-1622.md) binds the scoped authority and the [protected subject](subject_m67.md) defines the instance identity. FR-020 revision `aba3ce767b18eb268c1bbbb18876d9297d0da7a9` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
 
 ## Properties
 

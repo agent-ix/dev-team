@@ -74,7 +74,7 @@ operating_contract:
   owner: ix://agent-ix/dev-team/FR-1596
   subject: ix://agent-ix/dev-team/subject_m35
   common_contract: ix://agent-ix/dev-team/FR-020
-  common_revision: "cb47d0f26688218a040805a6b18180415979c130"
+  common_revision: "aba3ce767b18eb268c1bbbb18876d9297d0da7a9"
   initial_state: Requested
   terminal_states: ["Released","Preserved"]
   actors:
@@ -1060,7 +1060,7 @@ operating_contract:
 
 Normative transition model for SWM-1596. Reserve and prove the linked checkout by exact ticket, case, repository, branch/base, path and authorized child. Board owns the only protected record; dev-team owns the specification and role bindings.
 
-The [acceptance contract](FR-1596.md) binds the scoped authority and the [protected subject](subject_m35.md) defines the instance identity. FR-020 revision `cb47d0f26688218a040805a6b18180415979c130` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
+The [acceptance contract](FR-1596.md) binds the scoped authority and the [protected subject](subject_m35.md) defines the instance identity. FR-020 revision `aba3ce767b18eb268c1bbbb18876d9297d0da7a9` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
 
 ## Properties
 

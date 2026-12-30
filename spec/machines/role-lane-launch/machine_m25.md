@@ -58,7 +58,7 @@ operating_contract:
   owner: ix://agent-ix/dev-team/FR-1577
   subject: ix://agent-ix/dev-team/subject_m25
   common_contract: ix://agent-ix/dev-team/FR-020
-  common_revision: "cb47d0f26688218a040805a6b18180415979c130"
+  common_revision: "aba3ce767b18eb268c1bbbb18876d9297d0da7a9"
   initial_state: Declared
   terminal_states: ["Active","Cleaned"]
   actors:
@@ -642,7 +642,7 @@ operating_contract:
 
 Normative transition model for SWM-1577. Accept generated homes only with the declared role, allowed hooks, separate sessions directory, exact provider pins and verified upgrade provenance. Prepared does not require a native session.
 
-The [acceptance contract](FR-1577.md) binds the scoped authority and the [protected subject](subject_m25.md) defines the instance identity. FR-020 revision `cb47d0f26688218a040805a6b18180415979c130` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
+The [acceptance contract](FR-1577.md) binds the scoped authority and the [protected subject](subject_m25.md) defines the instance identity. FR-020 revision `aba3ce767b18eb268c1bbbb18876d9297d0da7a9` provides the operating contract. Public E-number kinds use the SWM-1546 catalogue namespace. Final catalogue approval and owner codec verification remain prerequisites for operational qualification.
 
 ## Properties
 
