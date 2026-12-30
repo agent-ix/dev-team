@@ -714,6 +714,7 @@ enum ControlObservation { Detected, Missed, Unverified, Unrun }
 enum FitKind { ReviewProof, Qualification }
 enum FitFields { Absent, Partial, Complete }
 enum FitDisposition { Accepted, Adverse, Insufficient }
+enum FailedRowScope { InMethod, OutsideMethod, Unverified }
 
 function supportsVersionTwo using v(n: Integer): Boolean pure {
   n = 163 or n = 282 or n = 295 or n = 318 or n = 403
@@ -765,17 +766,32 @@ function comparisonV2Allowed using v(version: String, exactCut: FitEvidence, dec
   version = "2" and exactCut = FitEvidence::Exact and declared = compareV2(leftRow, rightRow, coverageComplete, control)
 }
 
+// Inputs represent attributable rows from the exact cut joined to the pinned
+// method. A proof from one mismatch does not depend on unrelated rows.
+function failedRowsInMethod using v(leftRow: RowObservation, leftMethod: FitEvidence,
+                                   rightRow: RowObservation, rightMethod: FitEvidence): FailedRowScope pure {
+  if (leftRow = RowObservation::Different and leftMethod = FitEvidence::Exact)
+    or (rightRow = RowObservation::Different and rightMethod = FitEvidence::Exact) then FailedRowScope::InMethod
+  else if (leftRow = RowObservation::Different and leftMethod = FitEvidence::Unknown)
+    or (rightRow = RowObservation::Different and rightMethod = FitEvidence::Unknown) then FailedRowScope::Unverified
+  else if leftRow = RowObservation::Different or rightRow = RowObservation::Different then FailedRowScope::OutsideMethod
+  else FailedRowScope::Unverified
+}
+
+// failedRowScope is derived from original evidence and is independent of overall coverage.
 function fitV2Allowed using v(version: String, kindValue: FitKind, fields: FitFields, pins: FitEvidence,
                               originalE319: FitEvidence, limitsFit: FitEvidence, outcome: QualificationOutcome,
-                              disposition: FitDisposition): Boolean pure {
+                              failedRowScope: FailedRowScope, disposition: FitDisposition): Boolean pure {
   version = "2" and pins = FitEvidence::Exact
   and (if kindValue = FitKind::ReviewProof then fields = FitFields::Absent
        else fields = FitFields::Complete and originalE319 = FitEvidence::Exact
-         and limitsFit != FitEvidence::Unknown
-         and (if outcome = QualificationOutcome::Failed then disposition = FitDisposition::Adverse
-              else if outcome = QualificationOutcome::Inconclusive then disposition = FitDisposition::Insufficient
-              else if limitsFit = FitEvidence::Exact then disposition = FitDisposition::Accepted
-              else disposition = FitDisposition::Insufficient))
+         and (if outcome = QualificationOutcome::Failed
+              then ((failedRowScope = FailedRowScope::InMethod and disposition = FitDisposition::Adverse)
+                 or (failedRowScope = FailedRowScope::OutsideMethod and disposition = FitDisposition::Insufficient))
+              else limitsFit != FitEvidence::Unknown
+                and (if outcome = QualificationOutcome::Passed and limitsFit = FitEvidence::Exact
+                     then disposition = FitDisposition::Accepted
+                     else disposition = FitDisposition::Insufficient)))
 }
 
 function checkManagedCaseV2 using v(): Boolean pure {
@@ -855,30 +871,70 @@ function checkQualificationFitV2 using v(): Boolean pure {
   let dispositions: Sequence<FitDisposition>[3, 3] = sequence[FitDisposition::Accepted, FitDisposition::Adverse,
     FitDisposition::Insufficient] in
   let fitValues: Sequence<FitEvidence>[3, 3] = sequence[proved, wrong, unknownProof] in
+  let rowScopes: Sequence<FailedRowScope>[3, 3] = sequence[FailedRowScope::InMethod,
+    FailedRowScope::OutsideMethod, FailedRowScope::Unverified] in
   (forall(resultValue in outcomes: forall(disposition in dispositions: forall(methodFit in fitValues:
+    forall(rowScope in rowScopes:
     let allowed: Boolean = fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
-      proved, proved, methodFit, resultValue, disposition) in
-    allowed = (methodFit != unknownProof and
-      ((resultValue = QualificationOutcome::Failed and disposition = FitDisposition::Adverse)
-       or (resultValue = QualificationOutcome::Inconclusive and disposition = FitDisposition::Insufficient)
+      proved, proved, methodFit, resultValue, rowScope, disposition) in
+    if resultValue = QualificationOutcome::Failed
+    then allowed = ((rowScope = FailedRowScope::InMethod and disposition = FitDisposition::Adverse)
+      or (rowScope = FailedRowScope::OutsideMethod and disposition = FitDisposition::Insufficient))
+    else allowed = (methodFit != unknownProof and
+      ((resultValue = QualificationOutcome::Inconclusive and disposition = FitDisposition::Insufficient)
        or (resultValue = QualificationOutcome::Passed and methodFit = proved and disposition = FitDisposition::Accepted)
-       or (resultValue = QualificationOutcome::Passed and methodFit = wrong and disposition = FitDisposition::Insufficient)))))))
+       or (resultValue = QualificationOutcome::Passed and methodFit = wrong and disposition = FitDisposition::Insufficient))))))))
   and fitV2Allowed("2", FitKind::ReviewProof, FitFields::Absent,
-    proved, unknownProof, unknownProof, QualificationOutcome::Passed, FitDisposition::Accepted)
+    proved, unknownProof, unknownProof, QualificationOutcome::Passed, FailedRowScope::Unverified, FitDisposition::Accepted)
   and not fitV2Allowed("2", FitKind::ReviewProof, FitFields::Complete,
-    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+    proved, proved, proved, QualificationOutcome::Passed, FailedRowScope::Unverified, FitDisposition::Accepted)
   and not fitV2Allowed("2", FitKind::Qualification, FitFields::Partial,
-    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+    proved, proved, proved, QualificationOutcome::Passed, FailedRowScope::Unverified, FitDisposition::Accepted)
   and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
-    wrong, proved, proved, QualificationOutcome::Failed, FitDisposition::Adverse)
+    wrong, proved, proved, QualificationOutcome::Failed, FailedRowScope::InMethod, FitDisposition::Adverse)
   and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
-    proved, unknownProof, proved, QualificationOutcome::Failed, FitDisposition::Adverse)
+    proved, unknownProof, proved, QualificationOutcome::Failed, FailedRowScope::InMethod, FitDisposition::Adverse)
   and not fitV2Allowed("1", FitKind::Qualification, FitFields::Complete,
-    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+    proved, proved, proved, QualificationOutcome::Passed, FailedRowScope::Unverified, FitDisposition::Accepted)
+}
+
+function checkFailedRowScope using v(): Boolean pure {
+  let proved: FitEvidence = FitEvidence::Exact in
+  let incompleteFit: FitEvidence = FitEvidence::Wrong in
+  let unverifiedFit: FitEvidence = FitEvidence::Unknown in
+  let failedWithGap: QualificationOutcome = compareV2(RowObservation::Different, RowObservation::Unreadable,
+    false, ControlObservation::Unverified) in
+  let inMethod: FailedRowScope = failedRowsInMethod(RowObservation::Different, proved,
+    RowObservation::Unreadable, unverifiedFit) in
+  let outsideMethod: FailedRowScope = failedRowsInMethod(RowObservation::Different, incompleteFit,
+    RowObservation::Unreadable, unverifiedFit) in
+  let unresolvedMethod: FailedRowScope = failedRowsInMethod(RowObservation::Different, incompleteFit,
+    RowObservation::Different, unverifiedFit) in
+  failedWithGap = QualificationOutcome::Failed
+  and inMethod = FailedRowScope::InMethod
+  and outsideMethod = FailedRowScope::OutsideMethod
+  and unresolvedMethod = FailedRowScope::Unverified
+  and failedRowsInMethod(RowObservation::Different, unverifiedFit,
+    RowObservation::Different, proved) = FailedRowScope::InMethod
+  and failedRowsInMethod(RowObservation::Matched, proved,
+    RowObservation::Unreadable, unverifiedFit) = FailedRowScope::Unverified
+  and fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, incompleteFit, failedWithGap, inMethod, FitDisposition::Adverse)
+  and fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, unverifiedFit, failedWithGap, inMethod, FitDisposition::Adverse)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, incompleteFit, failedWithGap, outsideMethod, FitDisposition::Adverse)
+  and fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, incompleteFit, failedWithGap, outsideMethod, FitDisposition::Insufficient)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, proved, failedWithGap, unresolvedMethod, FitDisposition::Adverse)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, proved, incompleteFit, failedWithGap, unresolvedMethod, FitDisposition::Insufficient)
 }
 
 function checkVersionedCaseAndQualification using v(): Boolean pure {
   checkManagedCaseV2() and checkPublisherV2() and checkComparatorV2() and checkQualificationFitV2()
+  and checkFailedRowScope()
 }
 
 function checkCatalogue using v(): Boolean pure {
