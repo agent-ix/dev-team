@@ -39,9 +39,16 @@ check-role-specs:
 	SPEC_ARTIFACTS_PROCESS_MODULE=$(SPEC_ARTIFACTS_PROCESS_MODULE) QUIRE=$(QUIRE) python3 -m unittest tests.test_role_spec_checks
 
 PYTHON ?= python3
+# An already admitted job can clear this prefix and run the same fixture in its lease.
+IX_BUILD_RUN ?= ix-build run --class point --units 4 --memory 8GB --
+RUSTC ?= rustc
+CODEX_ROLE_RUNTIME_FLAGS ?= --setup-only
 
-.PHONY: test
+.PHONY: check-codex-role-runtime test
 
-# Every test module under tests/ (pytest runs the unittest ones too). Needs pytest, and Python 3.11 or newer for TOML.
-test:
+check-codex-role-runtime:
+	RUSTC="$(RUSTC)" $(IX_BUILD_RUN) scripts/audits/codex-role-runtime.sh $(CODEX_ROLE_RUNTIME_FLAGS)
+
+# Every pytest and unittest module under tests/, plus the Rust role setup fixture.
+test: check-codex-role-runtime
 	$(PYTHON) -m pytest tests
