@@ -90,6 +90,10 @@ owner unless an explicit `--owner` is supplied.
 
 For a role with private startup activated, `launch` pins the role PATH and Bash startup in the native Codex shell environment. It runs a local shell action inside the idle Codex pane to verify the exact role link and the executable used by the Stop hook. The check requires a fresh private receipt from the same pane and foreground process, and it checks the native thread against the requested or observed identity. If the check fails, inspect the started pane before retrying. Regenerate a role home whose private startup predates this check.
 
+Setup also generates a private `agent-msg` link for a role with the `relay` grant, using the same supplied Relay executable as its hooks. Launch verifies both native paths through the same shell action. This lets Board tool subprocesses resolve the configured Relay executable. Earlier homes without the Relay pin retain their original startup. Generate a new role home to activate both pins.
+
+On explicit resume of an activated code lead with the `child_dispatch`, `board_stop`, `herdr_session` and `relay` grants, `launch` checks for an exact stock native attachment. If none exists, the pinned Board prepares the same native shell probe to attest the resumed process. Launch reads back the verified Board receipt before proceeding. This check makes no model request. The ordinary watcher handles Relay enrollment. The controlled build-restart check separately verifies the original scoped wait and the fresh Relay work binding for the replacement process. If the proof fails or the pane has a conflicting stock identity, inspect the resumed pane before retrying.
+
 The command returns after detecting and naming the intended Codex process. Review and approve the generated commands if the dedicated home prompts for hook trust. Launch defaults to the `workspace-write` sandbox and `on-request` approvals. Set `CODEX_ROLE_SANDBOX_MODE` and `CODEX_ROLE_APPROVAL_POLICY` to the lane's approved settings when they differ.
 
 Set `CODEX_ROLE_BOARD_CACHE_PATH` to an existing absolute board cache file when the Stop guard uses a nondefault cache.

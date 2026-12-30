@@ -13,7 +13,7 @@ shell_word() {
 }
 
 role_startup() {
-  local role_bin=$1
+  local role_bin=$1 relay_pinned=$2
   printf '%s\n' \
     'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
     '  _role_inherited=$(readlink -f -- "$CODEX_ROLE_INHERITED_BASH_ENV" 2>/dev/null || :)' \
@@ -22,7 +22,11 @@ role_startup() {
     '  unset _role_inherited _role_current' \
     'fi' \
     'builtin unset -f ix-board 2>/dev/null || :' \
-    'builtin unalias ix-board 2>/dev/null || :' \
+    'builtin unalias ix-board 2>/dev/null || :'
+  if [[ $relay_pinned == true ]]; then
+    printf '%s\n' 'builtin unset -f agent-msg 2>/dev/null || :' 'builtin unalias agent-msg 2>/dev/null || :'
+  fi
+  printf '%s\n' \
     "PATH=$(shell_word "$role_bin")\${PATH:+:\$PATH}" \
     'export PATH BASH_ENV="${BASH_SOURCE[0]}"'
 }
@@ -31,6 +35,14 @@ stop_command() {
   local board=$1 program=$2 lane=$3 role=$4
   printf '%s lead stop --program %s --lane %s --enforce --require-halt --role-state %s\n' \
     "$(shell_word "$board")" "$program" "$(shell_word "$lane")" "$role"
+}
+
+relay_hook_command() {
+  printf '%s hook codex\n' "$(shell_word "$1")"
+}
+
+relay_session_start_command() {
+  printf 'bash %s session-start %s %s\n' "$(shell_word "$1")" "$(shell_word "$2")" "$(shell_word "$3")"
 }
 
 link_file() {
@@ -111,6 +123,7 @@ setup() {
   local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
   local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup sessions_dir
   local activation board_link binding_config config_content child_hook_command=
+  local relay_activation relay_link relay_pinned=false relay_settings=
   local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
   [[ -f $definition_file && -r $definition_file ]] || die "Supply a readable role definition file"
@@ -149,8 +162,11 @@ setup() {
   if jq -e '.hooks | index("relay") != null' <<<"$definition" >/dev/null; then
     [[ $relay == /* && -f $relay && -x $relay ]] ||
       die "The relay grant requires an absolute path to the relay binary"
-    relay_command="$(shell_word "$relay") hook codex"
-    session_start="bash $(shell_word "$script") session-start $(shell_word "$association") $(shell_word "$relay")"
+    relay_pinned=true
+    relay_command=$(relay_hook_command "$relay")
+    session_start=$(relay_session_start_command "$script" "$association" "$relay")
+    relay_settings=$(jq -n --arg launcher "$script" --arg association "$association" --arg relay "$relay" \
+      '{$launcher, $association, $relay}')
   else
     [[ $relay == - ]] || die "Use - for the ungranted relay helper"
   fi
@@ -180,8 +196,18 @@ setup() {
   board_link="$role_bin/ix-board"
   bash_env="$role_bin/codex-bash-env"
   activation="$role_bin/codex-bash-env.board"
+  relay_link="$role_bin/agent-msg"
+  relay_activation="$role_bin/codex-bash-env.relay"
   check_link "$board" "$board_link"
-  shell_startup=$(role_startup "$role_bin")
+  shell_startup=$(role_startup "$role_bin" "$relay_pinned")
+  if [[ $relay_pinned == true ]]; then
+    check_link "$relay" "$relay_link"
+    check_config "$relay_activation" "$relay_settings"
+    [[ ! -e $relay_activation || ( -O $relay_activation && $(stat -c '%a' -- "$relay_activation") == 600 ) ]] ||
+      die "The role-private Relay pin is invalid"
+  elif [[ -e $relay_activation || -L $relay_activation || -e $relay_link || -L $relay_link ]]; then
+    die "The role-private Relay pin requires the relay grant"
+  fi
   binding_config=$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")
   stop=$(stop_command "$board" "$program" "$lane" "$role")
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" --arg child "$child_hook_command" '
@@ -235,6 +261,10 @@ developer_instructions = $role_instructions"
   mkdir -p "$role_bin"
   chmod 700 "$role_bin"
   link_file "$board" "$board_link"
+  if [[ $relay_pinned == true ]]; then
+    link_file "$relay" "$relay_link"
+    write_config "$relay_activation" "$relay_settings"
+  fi
   write_config "$bash_env" "$shell_startup"
   # This marker is the sole launch opt-in and is written only after the
   # configured Board link and startup file are ready.
@@ -262,23 +292,60 @@ native_codex_pid() {
     '
 }
 
+stock_resume_attachment() {
+  local pane=$1 thread=$2
+  jq -er --arg pane "$pane" --arg thread "$thread" '
+    .result.agent | select(.pane_id == $pane and .agent == "codex") | .agent_session |
+    if . == null then "absent"
+    elif .source == "herdr:codex" and .agent == "codex" and .kind == "id" and .value == $thread
+    then "stock"
+    else empty end
+  '
+}
+
 verify_native_board() (
-  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 board_link=$6 board_target=$7
-  local receipt_dir probe info observed_thread readback_thread resolved target
+  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 board_link=$6 board_target=$7 lane=$8 protected_resume=$9
+  local relay_link=${10} relay_target=${11} relay_resolved relay_real
+  local receipt_dir probe info observed_thread readback_thread resolved target attachment final_attachment
   local agent_filter='.result.agent | select(.pane_id == $pane and .agent == "codex")'
   receipt_dir=$(mktemp -d "${board_link%/*}/launch-proof.XXXXXXXX") || exit 1
   trap 'rm -f -- "$receipt_dir/readback" "$receipt_dir/pending"; rmdir -- "$receipt_dir"' EXIT
-  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
-  probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" > '
-  probe+="$(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
 
   info=$(herdr agent get "$pane") || exit 1
   observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | select(.agent_status == \"idle\" or .agent_status == \"done\") | .agent_session.value // \"\"" <<<"$info") || exit 1
   [[ -z $thread || -z $observed_thread || $thread == "$observed_thread" ]] || exit 1
   [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  attachment=
+  if [[ $protected_resume == true ]]; then
+    attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
+  fi
+
+  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
+  if [[ -n $relay_link ]]; then
+    probe+='relay_resolved=$(command -v agent-msg) && relay_real=$(/usr/bin/readlink -e -- "$relay_resolved") && '
+    probe+="[ \"\$relay_resolved\" = $(shell_word "$relay_link") ] && [ \"\$relay_real\" = $(shell_word "$relay_target") ] && "
+  fi
+  if [[ $attachment == absent ]]; then
+    probe+="[ \"\$CODEX_THREAD_ID\" = $(shell_word "$thread") ] && [ \"\$resolved\" = $(shell_word "$board_link") ] && [ \"\$target\" = $(shell_word "$board_target") ] && "
+  fi
+  probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" '
+  if [[ -n $relay_link ]]; then probe+='"$relay_resolved" "$relay_real" '; fi
+  probe+="> $(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
+  if [[ $attachment == absent ]]; then
+    probe=$("$board_link" lead resume-prepare --lane "$lane" --pane "$pane" \
+      --thread "$thread" --pid "$pid" --probe "$probe") || exit 1
+    [[ -n $probe && ! $probe =~ [[:cntrl:]] ]] || exit 1
+  fi
+
+  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
   herdr pane send-keys "$pane" '!' >/dev/null || exit 1
   herdr pane wait-output "$pane" --source visible --match 'Shell mode' --timeout 5000 >/dev/null || exit 1
   [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  if [[ $protected_resume == true ]]; then
+    info=$(herdr agent get "$pane") || exit 1
+    final_attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
+    [[ $final_attachment == stock || $attachment == absent ]] || exit 1
+  fi
   herdr pane run "$pane" "$probe" >/dev/null || exit 1
 
   local started=$SECONDS
@@ -287,23 +354,48 @@ verify_native_board() (
   done
   [[ -f $receipt_dir/readback && ! -L $receipt_dir/readback && -O $receipt_dir/readback ]] || exit 1
   {
-    IFS= read -r readback_thread && IFS= read -r resolved && IFS= read -r target
+    IFS= read -r readback_thread && IFS= read -r resolved && IFS= read -r target || exit 1
+    if [[ -n $relay_link ]]; then IFS= read -r relay_resolved && IFS= read -r relay_real || exit 1; fi
   } < "$receipt_dir/readback" || exit 1
   [[ $readback_thread =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ &&
      ( -z $thread || $readback_thread == "$thread" ) &&
      ( -z $observed_thread || $readback_thread == "$observed_thread" ) &&
      $resolved == "$board_link" && $target == "$board_target" ]] || exit 1
+  if [[ -n $relay_link ]]; then
+    [[ $relay_resolved == "$relay_link" && $relay_real == "$relay_target" ]] || exit 1
+  fi
   info=$(herdr agent get "$pane") || exit 1
   observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | .agent_session.value // \"\"" <<<"$info") || exit 1
   [[ ( -z $observed_thread || $readback_thread == "$observed_thread" ) &&
-     $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]]
+     $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  if [[ $protected_resume == true ]]; then
+    final_attachment=$(stock_resume_attachment "$pane" "$readback_thread" <<<"$info") || exit 1
+    [[ $final_attachment == stock || $attachment == absent ]] || exit 1
+    if [[ $attachment == absent ]]; then
+      # The shell writes path readback before Board publishes the protected receipt.
+      started=$SECONDS
+      until timeout 2s "$board_link" lead resume-verify --lane "$lane" --pane "$pane" \
+        --thread "$readback_thread" --pid "$pid" >/dev/null 2>&1; do
+        (( SECONDS - started < 8 )) || exit 1
+        [[ $(native_codex_pid "$pane" "$cwd" "$model" "$readback_thread") == "$pid" ]] || exit 1
+        info=$(herdr agent get "$pane") || exit 1
+        stock_resume_attachment "$pane" "$readback_thread" <<<"$info" >/dev/null || exit 1
+        sleep 0.2
+      done
+      info=$(herdr agent get "$pane") || exit 1
+      stock_resume_attachment "$pane" "$readback_thread" <<<"$info" >/dev/null || exit 1
+      [[ $(native_codex_pid "$pane" "$cwd" "$model" "$readback_thread") == "$pid" ]] || exit 1
+    fi
+  fi
 )
 
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
   local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
-  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid
+  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid protected_resume=false
+  local relay_activation relay_pinned=false relay_pin relay_link= relay_target= relay_command
+  local relay_settings session_start
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -362,6 +454,13 @@ launch() {
   role_bin="$home/.role-bin"
   activation="$role_bin/codex-bash-env.board"
   bash_env="$role_bin/codex-bash-env"
+  relay_activation="$role_bin/codex-bash-env.relay"
+  if [[ -e $relay_activation || -L $relay_activation || -e $role_bin/agent-msg || -L $role_bin/agent-msg ]]; then
+    [[ -f $activation && -f $relay_activation && ! -L $relay_activation && -O $relay_activation &&
+       $(stat -c '%a' -- "$relay_activation") == 600 &&
+       -L $role_bin/agent-msg ]] || die "The role-private Relay pin is invalid"
+    relay_pinned=true
+  fi
   if [[ -e $activation || -L $activation ]]; then
     [[ -d $role_bin && ! -L $role_bin && -O $role_bin &&
        -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
@@ -370,11 +469,17 @@ launch() {
     board_pin=$(cat "$activation")
     [[ $board_pin == /* && $board_pin == "$(readlink "$role_bin/ix-board")" ]] ||
       die "The role-private Bash startup activation is invalid"
-    check_config "$bash_env" "$(role_startup "$role_bin")"
+    check_config "$bash_env" "$(role_startup "$role_bin" "$relay_pinned")"
     program=$(jq -er '.program | strings | select(test("\\A[A-Za-z0-9_-]+\\z"))' "$binding") ||
       die "Expected a configured role program"
     relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
       die "Expected configured role hooks"
+    if [[ -n $thread ]] && jq -e '.hooks | index("child_dispatch") != null' "$binding" >/dev/null; then
+      [[ $role == code_lead ]] && jq -e '
+        (.hooks | sort) == ["board_stop","child_dispatch","herdr_session","relay"]
+      ' "$binding" >/dev/null || die "Expected the declared code-lead resume grants"
+      protected_resume=true
+    fi
     stop=$(stop_command "$board_pin" "$program" "$lane" "$role")
     jq -e --arg stop "$stop" --argjson relay "$relay_granted" '
       .hooks.Stop | select(length == 1) | .[0].hooks |
@@ -382,6 +487,30 @@ launch() {
       (if $relay then length == 2 and .[0].type == "command" and .[0].timeout == 2
        else length == 1 end)
     ' "$home/hooks.json" >/dev/null || die "The native Stop hook does not match the pinned Board"
+    if [[ $relay_pinned == true ]]; then
+      [[ $relay_granted == true ]] || die "The role-private Relay pin requires the relay grant"
+      relay_settings=$(jq -ces '
+        select(length == 1) | .[0] |
+        select(type == "object" and keys == ["association", "launcher", "relay"] and
+          all(.[]; type == "string" and startswith("/")))
+      ' "$relay_activation") || die "The role-private Relay pin is invalid"
+      relay_pin=$(jq -r '.relay' <<<"$relay_settings")
+      relay_link="$role_bin/agent-msg"
+      [[ $relay_pin == /* && $relay_pin == "$(readlink "$relay_link")" ]] ||
+        die "The role-private Relay pin is invalid"
+      relay_target=$(readlink -e -- "$relay_link") || die "The pinned Relay executable is unavailable"
+      [[ -f $relay_target && -x $relay_target ]] || die "The pinned Relay executable is not executable"
+      relay_command=$(relay_hook_command "$relay_pin")
+      session_start=$(relay_session_start_command "$(jq -r '.launcher' <<<"$relay_settings")" \
+        "$(jq -r '.association' <<<"$relay_settings")" "$relay_pin")
+      jq -e --arg command "$relay_command" --arg session_start "$session_start" '
+        {type:"command",command:$command,timeout:2} as $relay |
+        .hooks.Stop[0].hooks[0] == $relay and
+        .hooks.UserPromptSubmit == [{hooks:[$relay]}] and
+        .hooks.PostToolUse[0] == {hooks:[$relay]} and
+        .hooks.SessionStart == [{hooks:[{type:"command",command:$session_start,timeout:7}]}]
+      ' "$home/hooks.json" >/dev/null || die "The native relay hooks do not match the pinned Relay executable"
+    fi
     board_link="$role_bin/ix-board"
     board_target=$(readlink -e -- "$board_link") || die "The pinned Board executable is unavailable"
     [[ -x $board_target ]] || die "The pinned Board executable is not executable"
@@ -418,8 +547,8 @@ launch() {
         ($board == "" or .agent_status == "idle" or .agent_status == "done")
       ' <<<"$info" >/dev/null && pid=$(native_codex_pid "$pane" "$cwd" "$model" "$thread"); then
       if [[ -n $board_link ]]; then
-        verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target" ||
-          die "Codex started in $pane but its native Board path could not be verified. Inspect that pane before retrying."
+        verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target" "$lane" "$protected_resume" "$relay_link" "$relay_target" ||
+          die "Codex started in $pane but its native executable paths or declared resume proof could not be verified. Inspect that pane before retrying."
       fi
       herdr agent rename "$pane" "$name"
       return
