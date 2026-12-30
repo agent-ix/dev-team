@@ -16,7 +16,7 @@ leaves an event for review.
 
 ## SM-CODE-FACTORY-CHANGE
 
-Owned states: Ready, InReview.
+Owned states: Ready, InReview, Merged.
 Wait states: Blocked, Escalated.
 The prior owned state is recorded in `resumes_to`.
 
@@ -24,4 +24,5 @@ The prior owned state is recorded in `resumes_to`.
 |---|---|---|
 | `assign` | `ix-board plan assign <ticket> --lane <lane>` | Ready case revision and verified lane reservation |
 | `block` | Managed process exception adapter | Closed probe result, named owner and registered resume |
+| `close` | Protected tracker close adapter | Verified merge and close evidence for the current case and assignment |
 | `merge` | Protected merge provider | Current exact head, required reviews and dispositions, passing checks and authority |
