@@ -486,11 +486,12 @@ what the resolution touched (LEAD-R26). Check review coverage of changed code
 under LEAD-R09; fix rounds use the fix diff and its tests, not a second full
 review unless a rule changed.
 
-Merge within one hour of readiness (LEAD-R17), unless a repo, org or user rule
-or an unfinished blocker of its ticket holds it. Readiness requires clean review
-covering the head, passing targeted checks and GitHub showing no conflict. If the
-merge turns main red, the author lane fixes it (LEAD-R30). Full-suite testing of
-main belongs to a separate rolling lane and is not a merge condition.
+Merge within one hour of readiness, or of the last blocker of its ticket becoming
+Done when that is later (LEAD-R17), unless a repo, org or user rule holds it.
+Readiness requires clean review covering the head, passing targeted checks and
+GitHub showing no conflict. If the merge turns main red, the author lane fixes it
+(LEAD-R30). Full-suite testing of main belongs to a separate rolling lane and is
+not a merge condition.
 
 ## Releases
 

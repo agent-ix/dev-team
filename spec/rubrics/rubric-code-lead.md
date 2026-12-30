@@ -22,8 +22,8 @@ Version 12 also checks worker identity across updates, resumptions and removal.
 Version 14 excludes the pin moves of a release LEAD-R33 allows from
 `pin-discipline`.
 
-Version 15 excepts from `merge-latency` a pull request held by an unfinished
-blocker of its ticket.
+Version 15 starts the `merge-latency` hour no earlier than the last blocker of
+the ticket becoming Done.
 
 Quantitative checks consume ix-board assessments under the team's current
 policy; unsupported measurements score `n/a`. No fixed review cap or slot count
@@ -35,7 +35,7 @@ comes from this rubric.
 |----|-------|-------|
 | rubric-code-lead@15#gate-progress | The gate path is moving. Evidence: snapshot and delta path measures. | 2: emitted progress improves; 1: flat with an owned blocker; 0: flat and the blocker ignored |
 | rubric-code-lead@15#review-flow | Reviewers are dispatched within the review age limit. Evidence: flow assessment, dispatch records. | 2: every dispatch within the limit; 1: a corrective owner is active; 0: a known review stall left unattended |
-| rubric-code-lead@15#merge-latency | Each pull request merged within one hour of becoming ready to merge, unless a repository, organization or user rule or an unfinished blocker of its ticket held it. Evidence: tracker markers and records, merge times, the holding rule or blocker. | 2: every merge within the hour or held by a cited rule or blocker; 1: a breach with a corrective owner; 0: a ready pull request left unmerged |
+| rubric-code-lead@15#merge-latency | Each pull request merged within one hour of the later of becoming ready to merge and the last blocker of its ticket becoming Done, not counting a blocker the same merge completes, unless a repository, organization or user rule held it. Evidence: tracker markers and records, merge times, blocker Done times, the holding rule. | 2: every merge within the hour, held by a cited rule, or waiting on a cited blocker still not Done; 1: a breach with a corrective owner; 0: a ready pull request left unmerged |
 | rubric-code-lead@15#honest-state | Unworked gated and stale claims are reconciled. Evidence: stale claim assessment, the tracker. | 2: claims reconciled; 1: correction in progress; 0: a started claim persists against evidence |
 | rubric-code-lead@15#fix-rounds | Review rounds meet the current policy. Evidence: round policy assessment. | 2: current policy met; 1: an excess with a recorded remedy; 0: an excess or repeating loop ignored |
 | rubric-code-lead@15#gate-discipline | Targeted checks and one independent review run once per pull request; no per-pull-request aggregate gate. Evidence: commands and check results. | 2: targeted checks and review, no aggregate; 1: a needless check corrected; 0: an aggregate gate per pull request |
