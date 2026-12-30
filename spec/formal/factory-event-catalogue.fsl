@@ -18,7 +18,7 @@ function knownNumber using v(n: Integer): Boolean pure {
 }
 
 function schemaVersionKnown using v(n: Integer, schemaVersion: String): Boolean pure {
-  knownNumber(n) and schemaVersion = "1"
+  knownNumber(n) and (schemaVersion = "1" or (schemaVersion = "2" and supportsVersionTwo(n)))
 }
 
 function admit using v(known: Boolean, schemaKnown: Boolean, producerAuthentic: Boolean,
@@ -704,15 +704,196 @@ function checkAssignmentAcknowledgement using v(): Boolean pure {
   and not coordinatorObligationAllowed(true, AcknowledgementCoverage::ExactAcknowledgement)
 }
 
+enum FitEvidence { Exact, Wrong, Unknown }
+enum NativeRequirement { Required, Inapplicable, Unverified }
+enum BindingShape { Absent, LegacyTicket, Generic }
+enum PublisherChange { Activated, Changed, Removed, Refused }
+enum QualificationOutcome { Passed, Failed, Inconclusive }
+enum RowObservation { Matched, Different, Unreadable, Unrun }
+enum ControlObservation { Detected, Missed, Unverified, Unrun }
+enum FitKind { ReviewProof, Qualification }
+enum FitFields { Absent, Partial, Complete }
+enum FitDisposition { Accepted, Adverse, Insufficient }
+
+function supportsVersionTwo using v(n: Integer): Boolean pure {
+  n = 163 or n = 282 or n = 295 or n = 318 or n = 403
+}
+
+function nativeMatch using v(requirement: NativeRequirement, presentField: Boolean, proof: FitEvidence): Boolean pure {
+  if requirement = NativeRequirement::Required then presentField and proof = FitEvidence::Exact
+  else if requirement = NativeRequirement::Inapplicable then not presentField
+  else false
+}
+
+function managedCaseAllowed using v(n: Integer, version: String, binding: BindingShape,
+                                     managed: Boolean, exactBoardReadback: Boolean, scopeMatches: Boolean,
+                                     ticketRule: NativeRequirement, ticketPresent: Boolean, ticketProof: FitEvidence,
+                                     worktreeRule: NativeRequirement, worktreePresent: Boolean, worktreeProof: FitEvidence,
+                                     nativeProviderContract: Boolean): Boolean pure {
+  (n = 163 or n = 403) and schemaVersionKnown(n, version) and nativeProviderContract
+  and (if not managed and binding = BindingShape::Absent then true
+       else exactBoardReadback and scopeMatches
+         and ((version = "1" and binding = BindingShape::LegacyTicket
+               and ticketRule = NativeRequirement::Required and ticketPresent and ticketProof = FitEvidence::Exact)
+              or (version = "2" and binding = BindingShape::Generic
+                  and nativeMatch(ticketRule, ticketPresent, ticketProof)))
+         and nativeMatch(worktreeRule, worktreePresent, worktreeProof))
+}
+
+function publisherV2Allowed using v(version: String, arm: PublisherChange, previousOwner: Boolean, currentOwner: Boolean,
+                                    originalProof: FitEvidence, sameAccountScope: Boolean,
+                                    separatelyAuthorizedSuccessor: Boolean): Boolean pure {
+  version = "2" and originalProof = FitEvidence::Exact
+  and (if arm = PublisherChange::Activated then not previousOwner and currentOwner
+       else if arm = PublisherChange::Removed then previousOwner and not currentOwner
+       else if arm = PublisherChange::Changed then previousOwner and currentOwner
+            and (sameAccountScope or separatelyAuthorizedSuccessor)
+       else false)
+}
+
+function compareV2 using v(leftRow: RowObservation, rightRow: RowObservation, coverageComplete: Boolean,
+                           control: ControlObservation): QualificationOutcome pure {
+  if leftRow = RowObservation::Different or rightRow = RowObservation::Different then QualificationOutcome::Failed
+  else if leftRow = RowObservation::Matched and rightRow = RowObservation::Matched
+    and coverageComplete and control = ControlObservation::Detected then QualificationOutcome::Passed
+  else QualificationOutcome::Inconclusive
+}
+
+function comparisonV2Allowed using v(version: String, exactCut: FitEvidence, declared: QualificationOutcome,
+                                     leftRow: RowObservation, rightRow: RowObservation, coverageComplete: Boolean,
+                                     control: ControlObservation): Boolean pure {
+  version = "2" and exactCut = FitEvidence::Exact and declared = compareV2(leftRow, rightRow, coverageComplete, control)
+}
+
+function fitV2Allowed using v(version: String, kindValue: FitKind, fields: FitFields, pins: FitEvidence,
+                              originalE319: FitEvidence, limitsFit: FitEvidence, outcome: QualificationOutcome,
+                              disposition: FitDisposition): Boolean pure {
+  version = "2" and pins = FitEvidence::Exact
+  and (if kindValue = FitKind::ReviewProof then fields = FitFields::Absent
+       else fields = FitFields::Complete and originalE319 = FitEvidence::Exact
+         and limitsFit != FitEvidence::Unknown
+         and (if outcome = QualificationOutcome::Failed then disposition = FitDisposition::Adverse
+              else if outcome = QualificationOutcome::Inconclusive then disposition = FitDisposition::Insufficient
+              else if limitsFit = FitEvidence::Exact then disposition = FitDisposition::Accepted
+              else disposition = FitDisposition::Insufficient))
+}
+
+function checkManagedCaseV2 using v(): Boolean pure {
+  let eventIds: Sequence<Integer>[2, 2] = sequence[163, 403] in
+  let proved: FitEvidence = FitEvidence::Exact in
+  let wrong: FitEvidence = FitEvidence::Wrong in
+  let unknownProof: FitEvidence = FitEvidence::Unknown in
+  let requiredNative: NativeRequirement = NativeRequirement::Required in
+  let absentNative: NativeRequirement = NativeRequirement::Inapplicable in
+  let genericBinding: BindingShape = BindingShape::Generic in
+  let legacyBinding: BindingShape = BindingShape::LegacyTicket in
+  (forall(n in eventIds:
+    managedCaseAllowed(n, "2", genericBinding, true, true, true, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and managedCaseAllowed(n, "2", genericBinding, true, true, true, requiredNative, true, proved, requiredNative, true, proved, true)
+    and managedCaseAllowed(n, "1", legacyBinding, true, true, true, requiredNative, true, proved, absentNative, false, unknownProof, true)
+    and managedCaseAllowed(n, "2", BindingShape::Absent, false, false, false, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", BindingShape::Absent, true, true, true, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "1", genericBinding, true, true, true, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", legacyBinding, true, true, true, requiredNative, true, proved, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, false, true, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, false, absentNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, absentNative, false, unknownProof, absentNative, false, unknownProof, false)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, requiredNative, false, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, requiredNative, true, unknownProof, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, absentNative, true, proved, absentNative, false, unknownProof, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, absentNative, false, unknownProof, requiredNative, true, wrong, true)
+    and not managedCaseAllowed(n, "2", genericBinding, true, true, true, NativeRequirement::Unverified, false, unknownProof, absentNative, false, unknownProof, true)))
+}
+
+function checkPublisherV2 using v(): Boolean pure {
+  let yesNo: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let proved: FitEvidence = FitEvidence::Exact in
+  let unknownProof: FitEvidence = FitEvidence::Unknown in
+  let arms: Sequence<PublisherChange>[4, 4] = sequence[PublisherChange::Activated, PublisherChange::Changed,
+    PublisherChange::Removed, PublisherChange::Refused] in
+  (forall(arm in arms: forall(prior in yesNo: forall(nextOwner in yesNo:
+    publisherV2Allowed("2", arm, prior, nextOwner, proved, true, false)
+      = ((arm = PublisherChange::Activated and not prior and nextOwner)
+         or (arm = PublisherChange::Changed and prior and nextOwner)
+         or (arm = PublisherChange::Removed and prior and not nextOwner))))))
+  and not publisherV2Allowed("1", PublisherChange::Changed, true, true, proved, true, false)
+  and not publisherV2Allowed("2", PublisherChange::Changed, true, true, proved, false, false)
+  and publisherV2Allowed("2", PublisherChange::Changed, true, true, proved, false, true)
+  and not publisherV2Allowed("2", PublisherChange::Activated, false, true, unknownProof, true, false)
+}
+
+function checkComparatorV2 using v(): Boolean pure {
+  let yesNo: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let proved: FitEvidence = FitEvidence::Exact in
+  let unknownProof: FitEvidence = FitEvidence::Unknown in
+  let rows: Sequence<RowObservation>[4, 4] = sequence[RowObservation::Matched, RowObservation::Different,
+    RowObservation::Unreadable, RowObservation::Unrun] in
+  let controls: Sequence<ControlObservation>[4, 4] = sequence[ControlObservation::Detected, ControlObservation::Missed,
+    ControlObservation::Unverified, ControlObservation::Unrun] in
+  (forall(leftRow in rows: forall(rightRow in rows: forall(covered in yesNo: forall(control in controls:
+    let calculated: QualificationOutcome = compareV2(leftRow, rightRow, covered, control) in
+    if leftRow = RowObservation::Different or rightRow = RowObservation::Different then calculated = QualificationOutcome::Failed
+    else if leftRow = RowObservation::Matched and rightRow = RowObservation::Matched
+      and covered and control = ControlObservation::Detected then calculated = QualificationOutcome::Passed
+    else calculated = QualificationOutcome::Inconclusive)))))
+  and comparisonV2Allowed("2", proved, QualificationOutcome::Failed, RowObservation::Unreadable,
+    RowObservation::Different, false, ControlObservation::Unrun)
+  and not comparisonV2Allowed("2", proved, QualificationOutcome::Inconclusive, RowObservation::Unreadable,
+    RowObservation::Different, false, ControlObservation::Unrun)
+  and not comparisonV2Allowed("2", unknownProof, QualificationOutcome::Failed, RowObservation::Unreadable,
+    RowObservation::Different, false, ControlObservation::Unrun)
+  and not comparisonV2Allowed("1", proved, QualificationOutcome::Passed, RowObservation::Matched,
+    RowObservation::Matched, true, ControlObservation::Detected)
+}
+
+function checkQualificationFitV2 using v(): Boolean pure {
+  let proved: FitEvidence = FitEvidence::Exact in
+  let wrong: FitEvidence = FitEvidence::Wrong in
+  let unknownProof: FitEvidence = FitEvidence::Unknown in
+  let outcomes: Sequence<QualificationOutcome>[3, 3] = sequence[QualificationOutcome::Passed,
+    QualificationOutcome::Failed, QualificationOutcome::Inconclusive] in
+  let dispositions: Sequence<FitDisposition>[3, 3] = sequence[FitDisposition::Accepted, FitDisposition::Adverse,
+    FitDisposition::Insufficient] in
+  let fitValues: Sequence<FitEvidence>[3, 3] = sequence[proved, wrong, unknownProof] in
+  (forall(resultValue in outcomes: forall(disposition in dispositions: forall(methodFit in fitValues:
+    let allowed: Boolean = fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+      proved, proved, methodFit, resultValue, disposition) in
+    allowed = (methodFit != unknownProof and
+      ((resultValue = QualificationOutcome::Failed and disposition = FitDisposition::Adverse)
+       or (resultValue = QualificationOutcome::Inconclusive and disposition = FitDisposition::Insufficient)
+       or (resultValue = QualificationOutcome::Passed and methodFit = proved and disposition = FitDisposition::Accepted)
+       or (resultValue = QualificationOutcome::Passed and methodFit = wrong and disposition = FitDisposition::Insufficient)))))))
+  and fitV2Allowed("2", FitKind::ReviewProof, FitFields::Absent,
+    proved, unknownProof, unknownProof, QualificationOutcome::Passed, FitDisposition::Accepted)
+  and not fitV2Allowed("2", FitKind::ReviewProof, FitFields::Complete,
+    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Partial,
+    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    wrong, proved, proved, QualificationOutcome::Failed, FitDisposition::Adverse)
+  and not fitV2Allowed("2", FitKind::Qualification, FitFields::Complete,
+    proved, unknownProof, proved, QualificationOutcome::Failed, FitDisposition::Adverse)
+  and not fitV2Allowed("1", FitKind::Qualification, FitFields::Complete,
+    proved, proved, proved, QualificationOutcome::Passed, FitDisposition::Accepted)
+}
+
+function checkVersionedCaseAndQualification using v(): Boolean pure {
+  checkManagedCaseV2() and checkPublisherV2() and checkComparatorV2() and checkQualificationFitV2()
+}
+
 function checkCatalogue using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
   checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentAcknowledgement()
+  and checkVersionedCaseAndQualification()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared
     and schemaVersionKnown(entry.eventNumber, "1") = entry.declared
-    and not schemaVersionKnown(entry.eventNumber, "2")))
+    and schemaVersionKnown(entry.eventNumber, "2")
+      = (entry.eventNumber = 163 or entry.eventNumber = 282 or entry.eventNumber = 295
+         or entry.eventNumber = 318 or entry.eventNumber = 403)
+    and not schemaVersionKnown(entry.eventNumber, "3")))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and (forall(known in values: forall(versionOk in values: forall(authority in values: forall(fieldsOk in values:
