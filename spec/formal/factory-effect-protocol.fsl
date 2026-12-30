@@ -1,0 +1,303 @@
+// FR-020. One protected effect intent and its exact original reservations.
+// Each advance is evaluated at a serialized authoritative boundary. The
+// model assumes the adapter's identity, receipt and no-late-application
+// evidence are verified before their corresponding inputs can be true.
+language "ix:native" edition "1-draft";
+profile v = "filament.value.complete/v1";
+
+enum Phase {
+  Idle, Selected, Reserved, Authorized, InFlight, Reconciling, Applied,
+  Absent, Committed, Released, Published, ReleasedUnused, PublishedRefusal,
+  HeldBeforeInvoke, RefusedBeforeInvoke
+}
+enum Signal {
+  Select, Reserve, VerifyActor, Invoke, LostResponse, AppliedReadback,
+  FinalAbsence, ConflictingReadback, Commit, Release, Publish, Expire,
+  RefuseBeforeInvoke
+}
+
+record Evidence {
+  exactIntent: Boolean;
+  exactKeysBound: Boolean;
+  currentRevision: Boolean;
+  currentSessionGeneration: Boolean;
+  legalSelection: Boolean;
+  verifiedProviderReadback: Boolean;
+  // Current qualified claimant for Reserve. For later operations, the
+  // authenticated actor entitled to act on this exact attempt reservation.
+  exactReservationOwner: Boolean;
+}
+
+function fencesCurrent using v(evidence: Evidence): Boolean pure {
+  evidence.currentRevision and evidence.currentSessionGeneration
+}
+
+function awaitingReadback using v(phase: Phase): Boolean pure {
+  phase = Phase::InFlight or phase = Phase::Reconciling
+}
+
+function preDispatch using v(phase: Phase): Boolean pure {
+  phase = Phase::Idle or phase = Phase::Selected or phase = Phase::Reserved
+    or phase = Phase::Authorized or phase = Phase::RefusedBeforeInvoke
+}
+
+// This answer, together with the durable InFlight transition, is the only
+// path in the model that authorizes calling the owning adapter.
+function permitsAdapterCall using v(phase: Phase, signal: Signal, evidence: Evidence): Boolean pure {
+  signal = Signal::Invoke and phase = Phase::Authorized and evidence.exactIntent
+    and evidence.exactKeysBound and evidence.exactReservationOwner and fencesCurrent(evidence)
+}
+
+// Both claimants may have observed Selected. Only the authoritative current
+// phase, scope and fence may be used at the compare-and-swap boundary.
+function acceptsReservation using v(phase: Phase, observed: Phase, evidence: Evidence): Boolean pure {
+  phase = Phase::Selected and observed = phase and evidence.exactIntent
+    and evidence.exactKeysBound and evidence.exactReservationOwner and fencesCurrent(evidence)
+}
+
+// This predicate addresses only the ability to report expiry of the exact
+// declared timer. Neither it nor Signal::Expire is an execution permit.
+function emitsExpiry using v(ownerMatches: Boolean, sourceVerified: Boolean,
+                            timerCurrent: Boolean, deadlineElapsed: Boolean): Boolean pure {
+  ownerMatches and sourceVerified and timerCurrent and deadlineElapsed
+}
+
+// This projection describes the phase of the original intent. An unchanged
+// phase can still record an observation, refusal or timer event.
+//
+// FinalAbsence names the qualified outcome that the original cannot apply late.
+// An empty response, timeout, or transient "not found" cannot supply it.
+// InFlight is the durable boundary before the owning adapter may cause an effect.
+// Pre-dispatch conflicts and refusals cannot enter post-dispatch reconciliation.
+// A quarantined pre-dispatch contradiction needs a separately declared owner resolution.
+function advance using v(phase: Phase, signal: Signal, evidence: Evidence): Phase pure {
+  if not evidence.exactIntent then phase
+  else if signal = Signal::Select then
+    if (phase = Phase::Idle or phase = Phase::Absent) and fencesCurrent(evidence) and evidence.legalSelection
+    then Phase::Selected else phase
+  else if signal = Signal::Reserve then
+    if acceptsReservation(phase, Phase::Selected, evidence) then Phase::Reserved else phase
+  else if signal = Signal::VerifyActor then
+    if phase = Phase::Reserved and evidence.exactKeysBound
+      and fencesCurrent(evidence) and evidence.exactReservationOwner
+    then Phase::Authorized else phase
+  else if signal = Signal::Invoke then
+    if permitsAdapterCall(phase, signal, evidence) then Phase::InFlight else phase
+  else if signal = Signal::LostResponse then
+    if phase = Phase::InFlight then Phase::Reconciling else phase
+  else if signal = Signal::AppliedReadback then
+    if awaitingReadback(phase) and evidence.exactKeysBound and evidence.verifiedProviderReadback
+    then Phase::Applied else phase
+  else if signal = Signal::FinalAbsence then
+    if awaitingReadback(phase) and evidence.exactKeysBound and evidence.verifiedProviderReadback
+    then Phase::Absent else phase
+  else if signal = Signal::ConflictingReadback then
+    if preDispatch(phase) then Phase::HeldBeforeInvoke
+    else if phase = Phase::InFlight or phase = Phase::Applied or phase = Phase::Absent
+    then Phase::Reconciling else phase
+  else if signal = Signal::Commit then
+    if phase = Phase::Applied and evidence.exactKeysBound
+      and evidence.verifiedProviderReadback and fencesCurrent(evidence)
+      and evidence.exactReservationOwner then Phase::Committed else phase
+  else if signal = Signal::Release then
+    if evidence.exactReservationOwner and phase = Phase::Committed then Phase::Released
+    else if evidence.exactReservationOwner
+      and (phase = Phase::Absent or phase = Phase::RefusedBeforeInvoke) then Phase::ReleasedUnused
+    else phase
+  else if signal = Signal::Publish then
+    if evidence.exactReservationOwner and phase = Phase::Released then Phase::Published
+    else if evidence.exactReservationOwner and phase = Phase::ReleasedUnused then Phase::PublishedRefusal
+    else phase
+  else if signal = Signal::RefuseBeforeInvoke then
+    if evidence.exactReservationOwner and
+      (phase = Phase::Reserved or phase = Phase::Authorized) then Phase::RefusedBeforeInvoke else phase
+  else phase
+}
+
+function phases using v(): Sequence<Phase>[15, 15] pure {
+  sequence[Phase::Idle, Phase::Selected, Phase::Reserved, Phase::Authorized,
+    Phase::InFlight, Phase::Reconciling, Phase::Applied, Phase::Absent,
+    Phase::Committed, Phase::Released, Phase::Published, Phase::ReleasedUnused,
+    Phase::PublishedRefusal, Phase::HeldBeforeInvoke, Phase::RefusedBeforeInvoke]
+}
+
+function signals using v(): Sequence<Signal>[13, 13] pure {
+  sequence[Signal::Select, Signal::Reserve, Signal::VerifyActor, Signal::Invoke,
+    Signal::LostResponse, Signal::AppliedReadback, Signal::FinalAbsence,
+    Signal::ConflictingReadback, Signal::Commit, Signal::Release,
+    Signal::Publish, Signal::Expire, Signal::RefuseBeforeInvoke]
+}
+
+function phaseSafety using v(phase: Phase, signal: Signal, evidence: Evidence): Boolean pure {
+  let phaseAfter: Phase = advance(phase, signal, evidence) in
+  let invoke: Boolean = permitsAdapterCall(phase, signal, evidence) in
+  (invoke = (phase != Phase::InFlight and phaseAfter = Phase::InFlight))
+  and (if phaseAfter = phase then not invoke
+  else evidence.exactIntent and signal != Signal::Expire
+    and (not (phase = Phase::InFlight or phase = Phase::Reconciling)
+      or (phaseAfter = Phase::Applied and evidence.verifiedProviderReadback and signal = Signal::AppliedReadback)
+      or (phaseAfter = Phase::Absent and evidence.verifiedProviderReadback and signal = Signal::FinalAbsence)
+      or (phaseAfter = Phase::Reconciling and (signal = Signal::LostResponse or signal = Signal::ConflictingReadback)))
+    and (phaseAfter != Phase::Reconciling or
+      (phase = Phase::InFlight and signal = Signal::LostResponse)
+      or ((phase = Phase::InFlight or phase = Phase::Applied or phase = Phase::Absent)
+        and signal = Signal::ConflictingReadback))
+    and (phaseAfter != Phase::Applied or (awaitingReadback(phase) and signal = Signal::AppliedReadback
+      and evidence.exactKeysBound and evidence.verifiedProviderReadback))
+    and (phaseAfter != Phase::Absent or (awaitingReadback(phase) and signal = Signal::FinalAbsence
+      and evidence.exactKeysBound and evidence.verifiedProviderReadback))
+    and (phaseAfter != Phase::InFlight or (phase = Phase::Authorized and signal = Signal::Invoke
+      and evidence.exactKeysBound and evidence.currentRevision
+      and evidence.currentSessionGeneration and evidence.exactReservationOwner))
+    and (phaseAfter != Phase::Reserved or (phase = Phase::Selected and signal = Signal::Reserve
+      and evidence.exactKeysBound and evidence.currentRevision
+      and evidence.currentSessionGeneration and evidence.exactReservationOwner))
+    and (phaseAfter != Phase::Committed or (phase = Phase::Applied and signal = Signal::Commit
+      and evidence.exactKeysBound and evidence.currentRevision and evidence.currentSessionGeneration
+      and evidence.exactReservationOwner and evidence.verifiedProviderReadback))
+    and (phaseAfter != Phase::Released or (phase = Phase::Committed and signal = Signal::Release
+      and evidence.exactReservationOwner))
+    and (phaseAfter != Phase::Published or (phase = Phase::Released and signal = Signal::Publish
+      and evidence.exactReservationOwner))
+    and phase != Phase::Published and phase != Phase::PublishedRefusal
+    and phase != Phase::HeldBeforeInvoke)
+}
+
+function effectCases using v(): Boolean pure {
+  let booleans: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  forall(phase in phases(): forall(signal in signals():
+    forall(exactIntent in booleans:
+      forall(exactKeys in booleans:
+        forall(currentRevision in booleans:
+          forall(currentSession in booleans:
+            forall(selection in booleans:
+              forall(readback in booleans:
+                forall(reservationOwner in booleans:
+                  phaseSafety(phase, signal, Evidence {
+                    exactIntent: exactIntent,
+                    exactKeysBound: exactKeys,
+                    currentRevision: currentRevision,
+                    currentSessionGeneration: currentSession,
+                    legalSelection: selection,
+                    verifiedProviderReadback: readback,
+                    exactReservationOwner: reservationOwner
+                  }))))))))))
+}
+
+function allEvidence using v(): Evidence pure {
+  Evidence {
+    exactIntent: true, exactKeysBound: true, currentRevision: true, currentSessionGeneration: true,
+    legalSelection: true, verifiedProviderReadback: true, exactReservationOwner: true
+  }
+}
+
+function begin using v(phase: Phase, evidence: Evidence): Phase pure {
+  let selected: Phase = advance(phase, Signal::Select, evidence) in
+  let reserved: Phase = advance(selected, Signal::Reserve, evidence) in
+  let authorizedPhase: Phase = advance(reserved, Signal::VerifyActor, evidence) in
+  advance(authorizedPhase, Signal::Invoke, evidence)
+}
+
+function originalIntentTrace using v(): Boolean pure {
+  let evidence: Evidence = allEvidence() in
+  let sent: Phase = begin(Phase::Idle, evidence) in
+  let lost: Phase = advance(sent, Signal::LostResponse, evidence) in
+  let timedOut: Phase = advance(lost, Signal::Expire, evidence) in
+  let verified: Phase = advance(timedOut, Signal::AppliedReadback, evidence) in
+  let committedPhase: Phase = advance(verified, Signal::Commit, evidence) in
+  let releasedPhase: Phase = advance(committedPhase, Signal::Release, evidence) in
+  let publishedPhase: Phase = advance(releasedPhase, Signal::Publish, evidence) in
+  sent = Phase::InFlight and lost = Phase::Reconciling and timedOut = lost
+  and not permitsAdapterCall(timedOut, Signal::Invoke, evidence)
+  and advance(timedOut, Signal::Release, evidence) = timedOut
+  and advance(timedOut, Signal::Commit, evidence) = timedOut
+  and verified = Phase::Applied and committedPhase = Phase::Committed
+  and releasedPhase = Phase::Released and publishedPhase = Phase::Published
+  and not permitsAdapterCall(publishedPhase, Signal::Invoke, evidence)
+}
+
+function absenceTrace using v(): Boolean pure {
+  let evidence: Evidence = allEvidence() in
+  let lost: Phase = advance(begin(Phase::Idle, evidence), Signal::LostResponse, evidence) in
+  let absentPhase: Phase = advance(lost, Signal::FinalAbsence, evidence) in
+  let releasedPhase: Phase = advance(absentPhase, Signal::Release, evidence) in
+  let contradicted: Phase = advance(absentPhase, Signal::ConflictingReadback, evidence) in
+  absentPhase = Phase::Absent
+  and not permitsAdapterCall(absentPhase, Signal::Invoke, evidence)
+  and begin(absentPhase, evidence) = Phase::InFlight
+  and releasedPhase = Phase::ReleasedUnused
+  and advance(releasedPhase, Signal::Publish, evidence) = Phase::PublishedRefusal
+  and contradicted = Phase::Reconciling
+  and begin(contradicted, evidence) = contradicted
+}
+
+function concurrentClaimTrace using v(): Boolean pure {
+  let original: Evidence = allEvidence() in
+  let competing: Evidence = Evidence {
+    exactIntent: true, exactKeysBound: true, currentRevision: true, currentSessionGeneration: true,
+    legalSelection: true, verifiedProviderReadback: true, exactReservationOwner: false
+  } in
+  let observed: Phase = advance(Phase::Idle, Signal::Select, original) in
+  let claimed: Phase = advance(observed, Signal::Reserve, original) in
+  let authorizedPhase: Phase = advance(claimed, Signal::VerifyActor, original) in
+  let inFlightPhase: Phase = advance(authorizedPhase, Signal::Invoke, original) in
+  observed = Phase::Selected and claimed = Phase::Reserved
+  and acceptsReservation(observed, observed, original)
+  and not acceptsReservation(observed, observed, competing)
+  and not acceptsReservation(claimed, observed, original)
+  and not permitsAdapterCall(authorizedPhase, Signal::Invoke, competing)
+  and inFlightPhase = Phase::InFlight
+  and not permitsAdapterCall(inFlightPhase, Signal::Invoke, original)
+}
+
+function holdsBeforeDispatch using v(phase: Phase, evidence: Evidence): Boolean pure {
+  let held: Phase = advance(phase, Signal::ConflictingReadback, evidence) in
+  let appliedReply: Phase = advance(held, Signal::AppliedReadback, evidence) in
+  let absentReply: Phase = advance(held, Signal::FinalAbsence, evidence) in
+  held = Phase::HeldBeforeInvoke and appliedReply = held and absentReply = held
+  and advance(appliedReply, Signal::Commit, evidence) = held
+  and begin(absentReply, evidence) = held
+  and not permitsAdapterCall(held, Signal::Invoke, evidence)
+}
+
+function preDispatchTrace using v(): Boolean pure {
+  let evidence: Evidence = allEvidence() in
+  let selected: Phase = advance(Phase::Idle, Signal::Select, evidence) in
+  let reserved: Phase = advance(selected, Signal::Reserve, evidence) in
+  let authorizedPhase: Phase = advance(reserved, Signal::VerifyActor, evidence) in
+  let refused: Phase = advance(authorizedPhase, Signal::RefuseBeforeInvoke, evidence) in
+  let releasedPhase: Phase = advance(refused, Signal::Release, evidence) in
+  holdsBeforeDispatch(selected, evidence) and holdsBeforeDispatch(reserved, evidence)
+  and holdsBeforeDispatch(authorizedPhase, evidence) and holdsBeforeDispatch(refused, evidence)
+  and refused = Phase::RefusedBeforeInvoke
+  and begin(refused, evidence) = refused
+  and releasedPhase = Phase::ReleasedUnused
+  and advance(releasedPhase, Signal::Publish, evidence) = Phase::PublishedRefusal
+}
+
+function boundKeysTrace using v(): Boolean pure {
+  let missing: Evidence = Evidence {
+    exactIntent: true, exactKeysBound: false, currentRevision: true, currentSessionGeneration: true,
+    legalSelection: true, verifiedProviderReadback: true, exactReservationOwner: true
+  } in
+  not acceptsReservation(Phase::Selected, Phase::Selected, missing)
+  and not permitsAdapterCall(Phase::Authorized, Signal::Invoke, missing)
+  and advance(Phase::Reconciling, Signal::AppliedReadback, missing) = Phase::Reconciling
+  and advance(Phase::Reconciling, Signal::FinalAbsence, missing) = Phase::Reconciling
+  and advance(Phase::Applied, Signal::Commit, missing) = Phase::Applied
+}
+
+function clockCases using v(): Boolean pure {
+  emitsExpiry(true, true, true, true)
+  and not emitsExpiry(false, true, true, true)
+  and not emitsExpiry(true, false, true, true)
+  and not emitsExpiry(true, true, false, true)
+  and not emitsExpiry(true, true, true, false)
+  and not permitsAdapterCall(Phase::Authorized, Signal::Expire, allEvidence())
+  and advance(Phase::Applied, Signal::Expire, allEvidence()) = Phase::Applied
+}
+
+function checkEffectProtocol using v(): Boolean pure {
+  effectCases() and originalIntentTrace() and absenceTrace()
+  and concurrentClaimTrace() and preDispatchTrace() and boundKeysTrace() and clockCases()
+}

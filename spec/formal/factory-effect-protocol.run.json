@@ -1,0 +1,16 @@
+{
+  "format": "native-run/1",
+  "request": {
+    "models": [],
+    "program": {
+      "source": {
+        "file": "factory-effect-protocol.fsl",
+        "authority": "agent-ix/dev-team",
+        "identity": "agent-ix/dev-team/FR-020/effect-protocol",
+        "document": "factory-effect-protocol",
+        "formal_revision": 1
+      }
+    },
+    "call": { "function": "checkEffectProtocol", "arguments": [] }
+  }
+}
