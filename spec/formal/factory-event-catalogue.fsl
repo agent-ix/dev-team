@@ -717,7 +717,7 @@ enum FitDisposition { Accepted, Adverse, Insufficient }
 enum FailedRowScope { InMethod, OutsideMethod, Unverified }
 
 function supportsVersionTwo using v(n: Integer): Boolean pure {
-  n = 163 or n = 282 or n = 295 or n = 318 or n = 403
+  n = 163 or n = 263 or n = 264 or n = 282 or n = 295 or n = 318 or n = 403 or n = 485
 }
 
 function nativeMatch using v(requirement: NativeRequirement, presentField: Boolean, proof: FitEvidence): Boolean pure {
@@ -937,18 +937,162 @@ function checkVersionedCaseAndQualification using v(): Boolean pure {
   and checkFailedRowScope()
 }
 
+enum ViewField { Omitted, Qualified, Unqualified }
+enum ViewChoice { ProgramIdentity, InitiativeIdentity, ProjectIdentity, TicketIdentity, DefaultChoice, UnsupportedChoice }
+enum ViewOutcome { ResolvedScope, UnresolvedScope, UnknownScope, UnsupportedOutcome }
+record ViewResolutionFields {
+  selection: ViewField;
+  precedence: ViewField;
+  reason: ViewField;
+  evidenceOwner: ViewField;
+}
+record ViewCorrelation {
+  requestIssuer: Integer;
+  requestId: Integer;
+  sessionIssuer: Integer;
+  sessionId: Integer;
+  selectionRevision: Integer;
+}
+
+function viewOpenShape using v(version: String, requiredFields: Boolean, launchScope: ViewField): Boolean pure {
+  schemaVersionKnown(263, version) and requiredFields
+    and (launchScope = ViewField::Qualified or (version = "2" and launchScope = ViewField::Omitted))
+}
+
+function explicitViewChoice using v(requestKind: ViewChoice): Boolean pure {
+  requestKind = ViewChoice::ProgramIdentity or requestKind = ViewChoice::InitiativeIdentity
+    or requestKind = ViewChoice::ProjectIdentity or requestKind = ViewChoice::TicketIdentity
+}
+
+function viewRequestShape using v(version: String, requestKind: ViewChoice, identityValue: ViewField): Boolean pure {
+  schemaVersionKnown(485, version)
+    and ((explicitViewChoice(requestKind) and identityValue = ViewField::Qualified)
+      or (version = "2" and requestKind = ViewChoice::DefaultChoice and identityValue = ViewField::Omitted))
+}
+
+function viewResultShape using v(outcome: ViewOutcome, fields: ViewResolutionFields): Boolean pure {
+  if outcome = ViewOutcome::ResolvedScope then fields.selection = ViewField::Qualified
+    and fields.precedence = ViewField::Qualified and fields.reason = ViewField::Omitted and fields.evidenceOwner = ViewField::Omitted
+  else if outcome = ViewOutcome::UnresolvedScope then fields.reason = ViewField::Qualified
+    and fields.selection = ViewField::Omitted and fields.precedence = ViewField::Omitted and fields.evidenceOwner = ViewField::Omitted
+  else if outcome = ViewOutcome::UnknownScope then fields.reason = ViewField::Qualified and fields.evidenceOwner = ViewField::Qualified
+    and fields.selection = ViewField::Omitted and fields.precedence = ViewField::Omitted
+  else false
+}
+
+function sameViewCorrelation using v(active: ViewCorrelation, observedKey: ViewCorrelation): Boolean pure {
+  active.requestIssuer = observedKey.requestIssuer and active.requestId = observedKey.requestId
+    and active.sessionIssuer = observedKey.sessionIssuer and active.sessionId = observedKey.sessionId
+    and active.selectionRevision = observedKey.selectionRevision
+}
+
+// The replay class comes from the original immutable record, including its version.
+// Every new result, including an unknown resolution, needs the currently active selection join.
+function admitViewResult using v(version: String, outcome: ViewOutcome, fields: ViewResolutionFields,
+                                 activeRequestVersion: String, active: ViewCorrelation, observed: ViewCorrelation,
+                                 originalIssuerAuthenticated: Boolean, currentClientAuthorized: Boolean,
+                                 occurrence: OccurrenceMatch): Admission pure {
+  let eligible: Boolean = activeRequestVersion = "2" and sameViewCorrelation(active, observed) and currentClientAuthorized in
+  admit(knownNumber(264), version = "2" and schemaVersionKnown(264, version), originalIssuerAuthenticated,
+        viewResultShape(outcome, fields) and (occurrence != OccurrenceMatch::New or eligible), occurrence)
+}
+
+function historicalViewReadback using v(eventNumber: Integer, version: String, originalCodecValid: Boolean,
+                                       issuerAuthenticated: Boolean, occurrence: OccurrenceMatch): Admission pure {
+  let viewKind: Boolean = eventNumber = 263 or eventNumber = 264 or eventNumber = 485 in
+  admit(viewKind, version = "1" and schemaVersionKnown(eventNumber, version), issuerAuthenticated,
+        originalCodecValid and occurrence != OccurrenceMatch::New, occurrence)
+}
+
+function viewCorrelation using v(requestIssuer: Integer, requestId: Integer, sessionIssuer: Integer,
+                                sessionId: Integer, selectionRevision: Integer): ViewCorrelation pure {
+  ViewCorrelation {
+    requestIssuer: requestIssuer, requestId: requestId, sessionIssuer: sessionIssuer,
+    sessionId: sessionId, selectionRevision: selectionRevision
+  }
+}
+
+function checkViewIntake using v(): Boolean pure {
+  let explicit: Sequence<ViewChoice>[4, 4] = sequence[
+    ViewChoice::ProgramIdentity, ViewChoice::InitiativeIdentity, ViewChoice::ProjectIdentity, ViewChoice::TicketIdentity
+  ] in
+  viewOpenShape("1", true, ViewField::Qualified) and not viewOpenShape("1", true, ViewField::Omitted)
+  and viewOpenShape("2", true, ViewField::Qualified) and viewOpenShape("2", true, ViewField::Omitted)
+  and not viewOpenShape("2", true, ViewField::Unqualified) and not viewOpenShape("2", false, ViewField::Omitted)
+  and not viewOpenShape("3", true, ViewField::Qualified)
+  and (forall(requestKind in explicit:
+    viewRequestShape("1", requestKind, ViewField::Qualified) and viewRequestShape("2", requestKind, ViewField::Qualified)
+    and not viewRequestShape("2", requestKind, ViewField::Omitted) and not viewRequestShape("2", requestKind, ViewField::Unqualified)))
+  and viewRequestShape("2", ViewChoice::DefaultChoice, ViewField::Omitted)
+  and not viewRequestShape("2", ViewChoice::DefaultChoice, ViewField::Qualified)
+  and not viewRequestShape("2", ViewChoice::DefaultChoice, ViewField::Unqualified)
+  and not viewRequestShape("1", ViewChoice::DefaultChoice, ViewField::Omitted)
+  and not viewRequestShape("3", ViewChoice::DefaultChoice, ViewField::Omitted)
+  and not viewRequestShape("2", ViewChoice::UnsupportedChoice, ViewField::Qualified)
+}
+
+function checkViewResolution using v(): Boolean pure {
+  let omittedField: ViewField = ViewField::Omitted in
+  let proof: ViewField = ViewField::Qualified in
+  let resolved: ViewResolutionFields = ViewResolutionFields {selection: proof, precedence: proof, reason: omittedField, evidenceOwner: omittedField} in
+  let unresolved: ViewResolutionFields = ViewResolutionFields {selection: omittedField, precedence: omittedField, reason: proof, evidenceOwner: omittedField} in
+  let unknownFields: ViewResolutionFields = ViewResolutionFields {selection: omittedField, precedence: omittedField, reason: proof, evidenceOwner: proof} in
+  let fakeOwner: ViewResolutionFields = ViewResolutionFields {
+    selection: omittedField, precedence: omittedField, reason: proof, evidenceOwner: ViewField::Unqualified
+  } in
+  let scopeAndReason: ViewResolutionFields = ViewResolutionFields {selection: proof, precedence: proof, reason: proof, evidenceOwner: omittedField} in
+  let missingWinner: ViewResolutionFields = ViewResolutionFields {selection: proof, precedence: omittedField, reason: omittedField, evidenceOwner: omittedField} in
+  let active: ViewCorrelation = viewCorrelation(11, 45, 31, 5, 7) in
+  let mismatches: Sequence<ViewCorrelation>[5, 5] = sequence[
+    viewCorrelation(12, 45, 31, 5, 7), viewCorrelation(11, 44, 31, 5, 7), viewCorrelation(11, 45, 32, 5, 7),
+    viewCorrelation(11, 45, 31, 6, 7), viewCorrelation(11, 45, 31, 5, 6)
+  ] in
+  admitViewResult("2", ViewOutcome::ResolvedScope, resolved, "2", active, active, true, true, OccurrenceMatch::New) = Admission::Record
+  and admitViewResult("2", ViewOutcome::UnresolvedScope, unresolved, "2", active, active, true, true, OccurrenceMatch::New) = Admission::Record
+  and admitViewResult("2", ViewOutcome::UnknownScope, unknownFields, "2", active, active, true, true, OccurrenceMatch::New) = Admission::Record
+  and not viewResultShape(ViewOutcome::ResolvedScope, scopeAndReason)
+  and not viewResultShape(ViewOutcome::ResolvedScope, missingWinner)
+  and not viewResultShape(ViewOutcome::UnresolvedScope, scopeAndReason)
+  and not viewResultShape(ViewOutcome::UnresolvedScope, unknownFields)
+  and not viewResultShape(ViewOutcome::UnknownScope, unresolved)
+  and not viewResultShape(ViewOutcome::UnknownScope, fakeOwner)
+  and not viewResultShape(ViewOutcome::UnsupportedOutcome, resolved)
+  and (forall(wrong in mismatches:
+    admitViewResult("2", ViewOutcome::ResolvedScope, resolved, "2", active, wrong, true, true, OccurrenceMatch::New) = Admission::Refuse
+    and admitViewResult("2", ViewOutcome::UnknownScope, unknownFields, "2", active, wrong, true, true, OccurrenceMatch::New) = Admission::Refuse))
+  and admitViewResult("2", ViewOutcome::UnknownScope, unknownFields, "1", active, active, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and admitViewResult("1", ViewOutcome::ResolvedScope, resolved, "2", active, active, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and admitViewResult("2", ViewOutcome::UnknownScope, unknownFields, "2", active, active, true, false, OccurrenceMatch::New) = Admission::Refuse
+  and admitViewResult("2", ViewOutcome::ResolvedScope, resolved, "2", active, active, false, true, OccurrenceMatch::New) = Admission::Refuse
+  and admitViewResult("2", ViewOutcome::ResolvedScope, resolved, "2", active, viewCorrelation(11, 44, 31, 5, 6),
+                      true, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
+  and admitViewResult("2", ViewOutcome::ResolvedScope, resolved, "2", active, active, true, true,
+                      OccurrenceMatch::ChangedReplay) = Admission::Conflict
+}
+
+function checkHistoricalViewReadback using v(): Boolean pure {
+  let kinds: Sequence<Integer>[3, 3] = sequence[263, 264, 485] in
+  (forall(n in kinds:
+    historicalViewReadback(n, "1", true, true, OccurrenceMatch::ExactReplay) = Admission::Reuse
+    and historicalViewReadback(n, "1", true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
+    and historicalViewReadback(n, "1", true, true, OccurrenceMatch::New) = Admission::Refuse
+    and historicalViewReadback(n, "1", false, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+    and historicalViewReadback(n, "1", true, false, OccurrenceMatch::ExactReplay) = Admission::Refuse
+    and historicalViewReadback(n, "2", true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse))
+}
+
 function checkCatalogue using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
   checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentAcknowledgement()
-  and checkVersionedCaseAndQualification()
+  and checkVersionedCaseAndQualification() and checkViewIntake() and checkViewResolution() and checkHistoricalViewReadback()
   and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared
     and schemaVersionKnown(entry.eventNumber, "1") = entry.declared
     and schemaVersionKnown(entry.eventNumber, "2")
-      = (entry.eventNumber = 163 or entry.eventNumber = 282 or entry.eventNumber = 295
-         or entry.eventNumber = 318 or entry.eventNumber = 403)
+      = (entry.eventNumber = 163 or entry.eventNumber = 263 or entry.eventNumber = 264 or entry.eventNumber = 282
+         or entry.eventNumber = 295 or entry.eventNumber = 318 or entry.eventNumber = 403 or entry.eventNumber = 485)
     and not schemaVersionKnown(entry.eventNumber, "3")))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
