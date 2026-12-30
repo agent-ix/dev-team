@@ -12,7 +12,7 @@ record NumberCase { eventNumber: Integer; declared: Boolean; }
 function knownNumber using v(n: Integer): Boolean pure {
   (n >= 1 and n <= 331)
     or (n >= 340 and n <= 344) or (n >= 360 and n <= 414)
-    or (n >= 420 and n <= 429) or (n >= 440 and n <= 447)
+    or (n = 420 or (n >= 422 and n <= 429)) or (n >= 440 and n <= 447)
     or (n >= 460 and n <= 474) or (n >= 480 and n <= 495)
     or (n >= 500 and n <= 512)
 }
@@ -32,7 +32,7 @@ function reviewOutcomeAllowed using v(actor: ReviewActor, outcome: ReviewOutcome
     or (outcome != ReviewOutcome::NotRequired and actor = ReviewActor::Reviewer))
 }
 
-// Materialized from the 453 event rows plus the reserved slots in the catalogue.
+// Materialized from 452 active kinds, one retired proposal and 59 unused slots.
 function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
   sequence[
     NumberCase {eventNumber: 1, declared: true},
@@ -455,7 +455,7 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 418, declared: false},
     NumberCase {eventNumber: 419, declared: false},
     NumberCase {eventNumber: 420, declared: true},
-    NumberCase {eventNumber: 421, declared: true},
+    NumberCase {eventNumber: 421, declared: false},
     NumberCase {eventNumber: 422, declared: true},
     NumberCase {eventNumber: 423, declared: true},
     NumberCase {eventNumber: 424, declared: true},
@@ -556,6 +556,7 @@ function checkCatalogue using v(): Boolean pure {
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
   (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
   and not knownNumber(0) and not knownNumber(513)
+  and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and (forall(known in values: forall(versionOk in values: forall(authority in values: forall(fieldsOk in values:
     forall(occurrence in occurrences:
       let decision: Admission = admit(known, versionOk, authority, fieldsOk, occurrence) in
