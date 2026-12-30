@@ -851,7 +851,7 @@ self.condition_independent_claim_not_proved = true
 
 ### independent_review_accepted_exact_draft
 
-Verified condition for M67-T09. G67-7 and review policy requires independent review.
+Verified condition for M67-T09. G67-7 and the exact approved E490 codec for a review-required draft. The input uses approved wire v1 `accepted` without an exemption and joins the original E272 draft and sealed E489 cut. Older or unknown input fails closed on this revision.
 
 ```filament
 self.condition_independent_review_accepted_exact_draft = true
@@ -859,7 +859,7 @@ self.condition_independent_review_accepted_exact_draft = true
 
 ### independent_review_requests_changes
 
-Verified condition for M67-T10. G67-7.
+Verified condition for M67-T10. G67-7 and the exact approved E490 codec. The input uses approved wire v1 `changes_requested` without an exemption and joins the original E272 draft and sealed E489 cut. Older or unknown input fails closed on this revision.
 
 ```filament
 self.condition_independent_review_requests_changes = true
@@ -959,13 +959,13 @@ Pre: finding_evidence_or_uncertainty_missing
 
 ### m67_t09_drafted_1_1
 
-M67-T09. Read E490 `assessment.reviewed`, accepted. Record exact review against the pinned draft and evidence snapshot
+M67-T09. Record approved wire-v1 E490 `accepted` from the verified independent reviewer without an exemption, for the exact E272 draft and sealed E489 cut.
 
 Pre: independent_review_accepted_exact_draft
 
 ### m67_t10_drafted_1_1
 
-M67-T10. Read E490, changes requested. Record the requested changes
+M67-T10. Record approved wire-v1 E490 `changes_requested` from the verified independent reviewer without an exemption, for the exact E272 draft and sealed E489 cut.
 
 Pre: independent_review_requests_changes
 
@@ -1384,7 +1384,7 @@ Pre: every_finding_accounted_with_exact_new_improvement
 ## Admission and replay
 
 - A valid original E244 starts Due. T11 refuses unsupported schema, wrong issuer, incorrect kind policy or wrong exact draft/cut during ingress before reduction. T21 reads prior receipt; T22 records permitted historical information after terminal state.
-- E490 denotes the same catalogue kind across versions. Only the published approved version with the controller issuer and exact authorized kind-policy scope selects T25. The previous codec can admit qualified independent review but cannot accept an exemption.
+- E490 v1 is the approved codec for T09, T10 and T25. T09/T10 require the independent reviewer, exact draft lineage and no exemption. T25 requires the controller and exact declared exemption. No legacy codec is currently approved. Older or unknown versions refuse before any of these rows. Future legacy review requires a separately declared and verified exact codec and issuer with named supported results; it cannot authorize an exemption.
 
 - **M67-T01** (none). E244 `schedule.due` for an assessment job. Scheduler. G67-1. Due. Create the assessment for the period
 - **M67-T11** Drafted. E490 with invalid version, issuer, assessment kind, draft, cut or exemption authorization. Board validation of authenticated ingress. G67-7 or G67-11 false or unknown as applicable. Drafted. refuse with exact compatibility/authority finding; preserve draft and outstanding review
@@ -1425,7 +1425,7 @@ An approved assessment-kind declaration supplies the eligible assessment profile
 
 ## Protected operating records
 
-Read E491 finding actions in original array order, attributing each item to its finding and disposition owner. Do not infer coverage, duplicate dispositions or scope from a sorted or re-encoded view. The catalogue owners retain responsibility for the ordered Quire projection.
+Read E491 finding actions in original array order under the ordered projection published in dev-team #150 at `8d1e7717`. Attribute each item to its finding and disposition owner. A sorted or re-encoded view cannot establish coverage, repetition or scope.
 
 `Assessment` carries the stable job/period key and Board assessment revision. The evidence cut includes precise UTC instant boundaries with fixed offset, governing source revisions and record IDs, coverage numerator/denominator with per-source units, and the reason for each excluded or uncertain source. Draft findings bind finding ID, exact draft and cut, supporting EvidenceRefs and uncertainty. Each `FindingAction` is `action(action_ref, accountable_principal)` or `no_action(reason)`. The versioned `ReviewExemption` binds the approved kind and kind-policy revision, exact draft and evidence cut, and exemption reason. Old wire shapes and unapproved issuer/kind combinations cannot satisfy it.
 
@@ -1452,7 +1452,8 @@ Read E491 finding actions in original array order, attributing each item to its 
 - **Compatible E490 draft schema and matching exemption, catalogue approval absent**. Stay Drafted; report unapproved catalogue scope.
 - **Approved new schema, matching independently authorised controller, exact approved exempt kind policy, draft and sealed cut**. T25 records explicit exemption and enters Reviewed.
 - **Approved schema with reviewer asserting exemption, controller asserting acceptance, or another kind/draft/cut**. Stay Drafted; report issuer or scope mismatch.
-- **Old compatible E490 independent reviewer accepts exact review-required draft**. T09 records review; no dependence on exemption support.
+- **Old or unknown E490 with otherwise exact independent review**. Refuse before T09/T10; retain Drafted. T25 also refuses these versions.
+- **Approved wire-v1 E490 by the exact independent reviewer, original draft and sealed cut**. T09 records acceptance or T10 records changes requested, with no exemption in either result.
 - **Self-review, stale reviewed head or absent disposition**. Do not advance to Reviewed. An owner may bind independent session evidence.
 
 ## Verification

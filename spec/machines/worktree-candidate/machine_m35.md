@@ -80,6 +80,8 @@ operating_contract:
   initial_state: Requested
   terminal_states: ["Released","Preserved"]
   actors:
+    - id: qualified_cleanup_request_issuer
+      authority: ix://agent-ix/dev-team/E206
     - id: authorized_case_owner
       authority: ix://agent-ix/dev-team/FR-1596
     - id: authorized_design_owner
@@ -392,7 +394,7 @@ operating_contract:
     - id: m35_t23_delivered_1_1
       operation: m35_t23_delivered_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -434,21 +436,21 @@ operating_contract:
     - id: m35_t37_deliverydisputed_1_1
       operation: m35_t37_deliverydisputed_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_deliverydisputed_1_1
       operation: m35_t38_deliverydisputed_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t38_mergeobserved_1_1
       operation: m35_t38_mergeobserved_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -476,56 +478,56 @@ operating_contract:
     - id: m35_t24_reserved_1_1
       operation: m35_t24_reserved_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_created_1_1
       operation: m35_t24_created_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_bound_1_1
       operation: m35_t24_bound_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_editing_1_1
       operation: m35_t24_editing_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_verifying_1_1
       operation: m35_t24_verifying_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_published_1_1
       operation: m35_t24_published_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_frozen_1_1
       operation: m35_t24_frozen_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
     - id: m35_t24_revising_1_1
       operation: m35_t24_revising_1_1
       event: ix://agent-ix/dev-team/E206
-      actor: case_authorized_worktree_manager
+      actor: qualified_cleanup_request_issuer
       guard_mode: clause
       permitted_effects: ["ix://agent-ix/dev-team/FR-1596-AC-4"]
       emitted_events: []
@@ -2286,9 +2288,9 @@ Board admits worktree operations using the exact assignment ID and epoch, role d
 
 For a replacement editing child, T29's original Board compare independently commits the changed binding generation and its new stable E184. A later E184 is readback of the existing commit. Wrong child, stale epoch or precommit receipt cannot move custody.
 
-E206 is the original cleanup request, not a disposition. Join its exact authorized issuer, case revision, worktree, original request and ordered resources and exclusions. The current shared issuer arm must resolve to the declared authorized principal or its exact delegated issuance. Owner-initiated release through an additional issuer arm remains unavailable until the catalogue and Board owners approve the arm. E048, E049 and E020 are causal authorization readbacks only; they do not substitute for qualified E206. An ordinary cleanup request cannot discharge disputed custody without G35-17.
+E206 wire v1, published in dev-team #150 at `8d1e7717`, records the original cleanup request. Match the published issuer arm, exact case revision, original operation, worktree and ordered resources and exclusions. The issuer is either the declared case role with cleanup-request authority or the Board release authority with the original protected causal record of the exact M06/M49 release. Other publishers cannot substitute for either authorization. The ordered resources and exclusions retain their original identities and constraints. E048, E049 and E020 are causal authorization readbacks only; they do not substitute for qualified E206. An ordinary cleanup request cannot discharge disputed custody without G35-17.
 
-E207 is resource-owner evidence in original order and with each item attributed. Empty, partial, mixed without fully accounted ownership, excluded, foreign or unreadable dispositions cannot settle the exact M14 CompleteCleanup condition. M14 reads a complete terminal disposition only when it covers the original obligation, worktree generation, all required resources, preserved owners and exclusions. The owner settles or transfers the persisted deadline explicitly. This does not supply M12 fencing/custody or M13 capacity-headroom proof.
+E207 is resource-owner evidence under the ordered projection published in dev-team #150 at `8d1e7717`, with each item attributed to its original owner and position. Empty, partial, mixed without fully accounted ownership, excluded, foreign or unreadable dispositions cannot settle the exact M14 CompleteCleanup condition. M14 reads a complete terminal disposition only when it covers the original obligation, worktree generation, all required resources, preserved owners and exclusions. The owner settles or transfers the persisted deadline explicitly. This does not supply M12 fencing/custody or M13 capacity-headroom proof.
 
 An authenticated E201 for the bound candidate can lead M14 to arm the original pending-merge condition. A raw E161 never cancels that clock. M14 accepts only the original G35-11-qualified protected merge disposition or separately authorized successor with verified original settlement. At expiry T22 preserves evidence and cleanup hold.
 

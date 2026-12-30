@@ -5,6 +5,8 @@ type: state_machine
 object: state_machine
 relationships:
   - type: consumes
+    target: ix://agent-ix/ix-runtime/runtime_idle_native_binding
+  - type: consumes
     target: ix://agent-ix/ix-runtime/runtime_idle_admission
   - type: references
     target: ix://agent-ix/dev-team/subject_m25
@@ -97,6 +99,20 @@ operating_contract:
     - id: runtime_owner_read
       authority: ix://agent-ix/ix-runtime/M26
   transitions:
+    - id: m25_t34_detected_1_1
+      operation: m25_t34_detected_1_1
+      event: ix://agent-ix/ix-runtime/runtime_idle_native_binding
+      actor: runtime_m26
+      guard_mode: clause
+      permitted_effects: []
+      emitted_events: []
+    - id: m25_t35_verified_1_1
+      operation: m25_t35_verified_1_1
+      event: ix://agent-ix/ix-runtime/E145
+      actor: runtime_m26
+      guard_mode: clause
+      permitted_effects: []
+      emitted_events: []
     - id: m25_t32_prepared_1_1
       operation: m25_t32_prepared_1_1
       event: ix://agent-ix/ix-runtime/runtime_idle_admission
@@ -448,6 +464,22 @@ operating_contract:
       permitted_effects: ["ix://agent-ix/dev-team/FR-1577-AC-4"]
       emitted_events: []
   guards:
+    - clause: exact_idle_native_binding
+      evidence:
+        - fact: ix://agent-ix/ix-runtime/runtime_idle_admission
+          authority: ix://agent-ix/ix-runtime/M26
+        - fact: ix://agent-ix/ix-runtime/runtime_idle_native_binding
+          authority: ix://agent-ix/ix-runtime/M26
+      on_unknown: wait-for-evidence
+    - clause: exact_idle_activation_and_spent_start
+      evidence:
+        - fact: ix://agent-ix/ix-runtime/runtime_idle_native_binding
+          authority: ix://agent-ix/ix-runtime/M26
+        - fact: ix://agent-ix/ix-runtime/E145
+          authority: ix://agent-ix/ix-runtime/M26
+        - fact: ix://agent-ix/ix-runtime/E152
+          authority: ix://agent-ix/ix-runtime/M27
+      on_unknown: wait-for-evidence
     - clause: verified_idle_scope_and_exact_infrastructure_authority
       evidence:
         - fact: ix://agent-ix/ix-runtime/runtime_idle_admission
@@ -678,6 +710,12 @@ operating_contract:
       expires_as: ix://agent-ix/dev-team/E381
       duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
       cancel_on: []
+    - id: idle_verification
+      authority: ix://agent-ix/dev-team/FR-1577
+      starts_on: ix://agent-ix/ix-runtime/runtime_idle_native_binding
+      expires_as: ix://agent-ix/dev-team/E381
+      duration_rule: ix://agent-ix/dev-team/FR-1577-AC-5
+      cancel_on: ["ix://agent-ix/ix-relay/E113"]
 ---
 # [M25] M25 Role lane and launch
 
@@ -691,6 +729,8 @@ Each guard field projects the named condition from authenticated, versioned evid
 
 | Field | Type | Multiplicity | Constraints |
 |---|---|---|---|
+| condition_exact_idle_native_binding | Boolean | 0..1 | |
+| condition_exact_idle_activation_and_spent_start | Boolean | 0..1 | |
 | condition_verified_idle_scope_and_exact_infrastructure_authority | Boolean | 0..1 | |
 | condition_idle_scope_and_single_matching_start_claim | Boolean | 0..1 | |
 | condition_activation_grant_refusal_matches | Boolean | 0..1 | |
@@ -727,6 +767,22 @@ Each guard field projects the named condition from authenticated, versioned evid
 
 ## Invariants
 
+### exact_idle_native_binding
+
+The original M26 lane-only binding follows the authenticated startup of this exact idle admission and M33 claim. Its lane, program, role declaration, session and provider generations, native identity and placement match the original detected process and current absence evidence. Assigned E144, a foreign generation or an unreadable binding cannot satisfy this guard.
+
+```filament
+self.condition_exact_idle_native_binding = true
+```
+
+### exact_idle_activation_and_spent_start
+
+The original E145 identifies this verified native generation, exact protected idle binding, original M33 start claim, and M27's matching one-use infrastructure grant recorded as spent. M27's resource grant remains outside general Active execution. Current Board readback still verifies case and assignment absence.
+
+```filament
+self.condition_exact_idle_activation_and_spent_start = true
+```
+
 ### verified_idle_scope_and_exact_infrastructure_authority
 
 G25-14. M26 authenticates the explicit idle admission for this exact program, lane, selected role declaration and revision, target native generation and provider placement. Current Board readback verifies absence of assignment and case. The existing M27 one-use infrastructure grant is for this exact start and confers no case authority.
@@ -753,7 +809,7 @@ self.condition_activation_grant_refusal_matches = true
 
 ### active_grant_and_program_match
 
-Verified condition for M25-T15. G25-8 and a newly started provider.
+Verified condition for assigned M25-T15. G25-8, exact assigned scope and a newly started provider.
 
 ```filament
 self.condition_active_grant_and_program_match = true
@@ -987,13 +1043,25 @@ self.condition_verification_failure_matches = true
 
 ### verified_session_generation_and_seat
 
-Verified condition for M25-T11. G25-6 and a newly started provider.
+Verified condition for assigned M25-T11. G25-6, exact assigned E144 and a newly started provider.
 
 ```filament
 self.condition_verified_session_generation_and_seat = true
 ```
 
 ## Operations
+
+### m25_t34_detected_1_1
+
+M25-T34. Read the original committed M26 lane-only binding and retain its receipt once. This projects the detected idle session into Bound without E144 or a synthetic assignment. Duplicates report the original receipt and cannot bind the session again.
+
+Pre: exact_idle_native_binding
+
+### m25_t35_verified_1_1
+
+M25-T35. After T13 verifies the original E113, launcher pins and native identity, project the original matching E145 into launcher Active for the idle session. M27's startup claim is spent. This phase conveys no case or assignment authority and no second start. An early E145 can be read back once verification is current; it cannot skip verification.
+
+Pre: exact_idle_activation_and_spent_start
 
 ### m25_t03_declared_1_1
 
@@ -1315,6 +1383,8 @@ Pre: failure_matches_phase_attempt_and_deadline
 
 | From | To | Trigger | Guard | Emits |
 |---|---|---|---|---|
+| Detected | Bound | m25_t34_detected_1_1 | exact_idle_native_binding | |
+| Verified | Active | m25_t35_verified_1_1 | exact_idle_activation_and_spent_start | |
 | Declared | Prepared | m25_t03_declared_1_1 | generated_home_verified_without_native_session | |
 | Declared | Failed | m25_t04_declared_1_1 | preparation_failure_matches | |
 | Prepared | Validating | m25_t05_prepared_1_1 | prepared_hooks_pins_and_program_match | |
@@ -1392,12 +1462,12 @@ The lane-only Runtime event `runtime_idle_admission` is owned by M26. It supplie
 - **G25-4**. Join exact E143 native preparation and current operation-scoped M27 E152 to this RoleLaunch and its protected scope. E152 is original grant provenance read through the exact M33 claim; M25 does not subscribe to raw E152 or invoke on its receipt. The assigned route requires the exact E141/E142 and assignment tuple. The idle route requires the current M26 idle admission and its exact lane/resource ownership, with no case authority. M26 T09 compares placement, grant, native and provider generations and fence. Local and hosted launches use the same one-use M33 T04/T07 token. The declared adapter's placement readback decides which provider can start. Keep Validating when authority is unknown. Exact replay reads back the original attempt and grants no further invocation.
 - **G25-5**. Genuine SessionStart came from the exact pane, process and provider generation started by this launch. native event and Herdr pane/process readback. stay Starting until K25-1
 - **G25-6**. M26 verifies the exact native session and generation, lane and current M27 resource ownership without competing identity. This is the original assigned seat or idle infrastructure grant as applicable. Stay Detected when any required binding is unreadable.
-- **G25-7**. Native shell probe in that pane read back both executable paths; foreground process and native thread unchanged; registration verified with resolved home. probe readback; Relay registration (M16 Verified). stay Bound until K25-2
-- **G25-8**. M26/M27 readback verifies Active authority for the exact generation, declared role and current protected launch scope. Assigned activation checks the exact role/task-kind/case tuple. Idle activation requires current verified assignment and case absence, and preserves infrastructure scope. Stay Verified for missing authority.
+- **G25-7**. The native probe verifies both executable pins, unchanged foreground process/thread and the original M16 E113 registration with resolved home. For idle startup T13 compares and cancels the exact owning launcher clock for this native binding, generation and verification instance in the same move to Verified. Unrelated E113 cannot cancel it. A late E381 after Verified is retained as original clock readback and cannot qualify that verification expiry.
+- **G25-8**. Assigned activation verifies M26 Running, the current M27 Active grant for the exact native generation and the declared role/task-kind/case tuple. The separate idle T35 verifies M26 Running under the retained lane-only binding and the original spent M27 startup claim. Stay Verified on missing or stale evidence.
 - **G25-9**. The residue list in E381 names what this launch created. For an existing-process attach it can name only resources proven created by that attachment, with no ownership of the original session, seat or registration.. E381 payload. cleanup limited to what is proven its own; the rest becomes an obligation
 - **G25-10**. Every original residue item has exact owner readback: M26 stop/fence/close, M27 sole E387 release of the original grant/seat revision, M16 E119 retirement of the original recipient binding, or protected receipt of named custody transfer covering the same item.. Runtime, Relay and Board custody records. stay Cleaning; alternate generation/seat proof cannot settle the original
 - **G25-11**. Assigned E142 is authenticated as M26's projection from M27's owned reservation. Compare original E380/E141, exact role/lane, launch, case revision, placement scope and reserved seat revision. E141 alone cannot prove allocation or capacity. E143 requires the exact Runtime-allocated native identity/generation, generated home, pins, pane and provider preparation. Join assigned seat custody or the idle lane/resource receipt as applicable. Stay Validating and record a named mismatch.
-- **G25-12**. Exact current original M26 Running/Attached owner and M27 Active grant match caller, declared role and profile, lane, original thread/native generation and pane/process. Verify the exact current assigned role/task-kind/case tuple or authenticated idle absence. Verify an exclusive steering channel where applicable. Unknown evidence emits `existing_attach_authority_unverified` and authorizes no allocation, start or custody transfer.
+- **G25-12**. T28–T31 verify the exact current assigned role/task-kind/case tuple and original M26 Running/Attached owner and M27 Active grant. Match caller, declared role and profile, lane, original thread/native generation and pane/process. Verify an exclusive steering channel where applicable. Idle attachment is unavailable until a separately qualified receipt preserves lane-only authority. Unknown evidence emits `existing_attach_authority_unverified` and authorizes no allocation, start or custody transfer.
 - **G25-13**. The authorized readback comes from the same stock native session, original thread, pane/process and generations under the current M26/M27 ownership read, with no intervening replacement, fencing, expiry or incompatible mutation. T13 subsequently joins the exact E113 and fresh pin proof.. native adapter proof, current M26/M27 read and watcher verification. stay in the attachment phase and retain named finding; no synthetic E112/E144/E145
 
 ## Operating clocks
@@ -1414,7 +1484,7 @@ The lane-only Runtime event `runtime_idle_admission` is owned by M26. It supplie
 
 ## Protected operating records
 
-An existing-process resume uses T28/T29/T30/T13/T31. Its admission and reads identify the already Running/Attached M26 owner at the original generation, existing M27 Active authority, current registered pane/process and exact original thread. If this is an agent steering attach, it also needs the M26 T20 exclusive channel receipt for the authorized principal. A Held, Suspended or fenced generation cannot use this path; M26's separate verified resume/recovery authority must proceed first. A launcher request to start a new provider for a previous thread follows T05/T06/T09/T11/T13/T15 with exact E152/start semantics and explicitly authorized target generation. A denied or unreadable existing attach never falls back to a start. An attachment created no original process, seat or registration, so its failure cannot release those resources.
+An existing-process resume uses the assigned T28/T29/T30/T13/T31 path. Its admission and reads identify the already Running/Attached M26 owner at the original generation, existing M27 Active authority, exact assigned case, task kind and role, registered pane/process and original thread. If this is an agent steering attach, it also needs the M26 T20 exclusive channel receipt for the authorized principal. A Held, Suspended or fenced generation cannot use this path until M26's separate verified resume/recovery completes. A launcher request to start a new provider for a previous thread follows T05/T06/T09/T11/T13/T15 with exact E152/start semantics and explicitly authorized target generation. A denied or unreadable existing attach never falls back to a start. An attachment creates no original process, seat or registration, so its failure cannot release those resources.
 
 The Board obligation evaluator alone publishes E084 for an unresolved launch. T21/T25 supply E381 and exact original RoleLaunch, case and revision where bound, assignment epoch, original native/provider generations, residue identity and the named owner. An exact Board-protected obligation receipt is the join M30 uses for Stop. Before that receipt is readable in the current case/Stop evidence cut, pending residue remains a hold. A receipt from a successor seat, generation or another obligation cannot transfer original custody.
 
@@ -1458,4 +1528,4 @@ The time source is monotonic per launcher attempt. Only the exact T09 startup or
 
 ## Verification
 
-Run FSL 0.4.0 using the [structural prove inputs](formal/prove.json) and the [authority and adverse boundary inputs](formal/launch-boundary/prove.json). They check finite reachability, possible terminal paths and the named safety conditions. The [declared-scope proof](formal/declared-scope/prove.json) checks new role/task-kind values, idle startup without case authority, wrong scope and case-kind refusal, and downstream scoped capabilities. Provider and native qualification require independent evidence.
+Run FSL 0.4.0 using the [structural prove inputs](formal/prove.json) and the [authority and adverse boundary inputs](formal/launch-boundary/prove.json). They check finite reachability, possible terminal paths and the named safety conditions. The [declared-scope proof](formal/declared-scope/prove.json) checks new declarations, missing or mismatched scope and downstream capabilities. The [idle binding proof](formal/idle-binding/prove.json) checks M26/M25 startup through active, missing and stale receipts, and cancellation of the exact verification clock. Provider and native qualification require independent evidence.

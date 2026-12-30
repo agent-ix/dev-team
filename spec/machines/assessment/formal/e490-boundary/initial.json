@@ -38,6 +38,9 @@
             },
             "recordedRefusal": {
               "boolean": false
+            },
+            "wantsChanges": {
+              "boolean": false
             }
           }
         }

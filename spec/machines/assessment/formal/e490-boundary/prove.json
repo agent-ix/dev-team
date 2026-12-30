@@ -44,7 +44,19 @@
         "claim": "PublishedExactExemptionAccepted"
       },
       {
-        "claim": "OldIndependentReviewAccepted"
+        "claim": "OldIndependentReviewRefused"
+      },
+      {
+        "claim": "UnknownIndependentReviewRefused"
+      },
+      {
+        "claim": "ApprovedIndependentReviewAccepted"
+      },
+      {
+        "claim": "ApprovedIndependentReviewRequestsChanges"
+      },
+      {
+        "claim": "NoUnsupportedReviewOutcome"
       },
       {
         "claim": "NoUnsupportedExemption"

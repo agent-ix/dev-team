@@ -1,0 +1,38 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/i53-m25-m26-idle-binding";
+
+// Phase 0 = prepared, 1 = idle admitted, 2 = detected, 3 = bound,
+// 4 = verified, 5 = launcher active, 6 = failed. Receipt fields denote
+// authenticated exact owner cuts; missing and stale inputs cannot create them.
+object Boundary identity (id) {
+  id: Int[1, 1];
+  phase: Int[0, 6];
+  laneVerifiedEmpty: Boolean;
+  startInvocations: Int[0, 2];
+  bindingCommitted: Boolean;
+  wrongBinding: Boolean;
+  missingBinding: Boolean;
+  m27Spent: Boolean;
+  activationCommitted: Boolean;
+  wrongActivation: Boolean;
+  verificationClock: Boolean;
+  e113Verified: Boolean;
+  lateTimeout: Boolean;
+  assignmentAuthority: Boolean;
+  operation T32AdmitIdle() modifies self.phase, self.laneVerifiedEmpty;
+  operation M33ClaimAndSpendInfrastructureGrant() modifies self.m27Spent;
+  operation T33StartAndDetect() modifies self.phase, self.startInvocations;
+  operation RejectForeignOrStaleBinding() modifies self.wrongBinding;
+  operation RetainWithoutBinding() modifies self.missingBinding;
+  operation M26T12CommitOriginalBinding() modifies self.bindingCommitted;
+  operation M26T13CommitOriginalIdleActivation() modifies self.activationCommitted;
+  operation BoardScopeChangesBeforeProjection() modifies self.laneVerifiedEmpty;
+  operation M25T34ProjectBinding() modifies self.phase, self.verificationClock;
+  operation RejectWrongE113() modifies self.wrongBinding;
+  operation T13VerifySameE113AndCancel() modifies self.phase, self.verificationClock, self.e113Verified;
+  operation FailDueUnverifiedClock() modifies self.phase, self.verificationClock;
+  operation LateVerificationTimeoutIsReadback() modifies self.lateTimeout;
+  operation RejectForeignOrUnprovedActivation() modifies self.wrongActivation;
+  operation M25T35ProjectOriginalActivation() modifies self.phase;
+}
+population boundaries: Boundary;
