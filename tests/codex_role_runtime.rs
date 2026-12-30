@@ -1,0 +1,246 @@
+//! Confined stock-Codex regression for FR-019-AC-7 and FR-019-AC-9.
+//! Compile through ix-build with rustc, then pass the launcher and an empty private fixture directory.
+
+use std::env;
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
+const THREAD: &str = "00000000-0000-0000-0000-000000000001";
+const MODEL: &str = "gpt-5.1";
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
+        "herdr" => herdr(&args[1..]),
+        "codex" => fs::write(env::var("ROLE_TEST_ARGS").unwrap(), args[1..].join("\n")).unwrap(),
+        _ => verify(Path::new(&args[1]), Path::new(&args[2])),
+    }
+}
+
+fn herdr(args: &[String]) {
+    let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        ["status", "server", "--json"] => {
+            println!(r#"{{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"}}"#)
+        }
+        ["api", "snapshot"] => println!(
+            r#"{{"result":{{"snapshot":{{"panes":[{{"pane_id":"w1:p1","workspace_id":"w1","tab_id":"t1"}}],"workspaces":[{{"workspace_id":"w1","label":"test"}}],"tabs":[{{"tab_id":"t1","workspace_id":"w1","label":"worker"}}]}}}}}}"#
+        ),
+        ["agent", "list"] => println!(r#"{{"result":{{"agents":[]}}}}"#),
+        ["agent", "get", "w1:p1"] => {
+            println!(r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex"}}}}}}"#)
+        }
+        ["agent", "rename", "w1:p1", "worker"] => assert!(capture.is_file()),
+        ["pane", "process-info", "--pane", "w1:p1"] if !capture.exists() => {
+            println!(
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","shell_pid":1,"foreground_processes":[{{"pid":1}}]}}}}}}"#
+            );
+        }
+        ["pane", "process-info", "--pane", "w1:p1"] => {
+            let cwd = env::var("ROLE_TEST_CWD").unwrap();
+            println!(
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
+            );
+        }
+        ["pane", "run", "w1:p1", command] => {
+            assert!(Command::new("bash")
+                .args(["-c", command])
+                .status()
+                .unwrap()
+                .success());
+        }
+        _ => panic!("unexpected Herdr invocation {args:?}"),
+    }
+}
+
+fn verify(launcher: &Path, root: &Path) {
+    let bin = root.join("bin");
+    let host = root.join("host");
+    let project = root.join("project");
+    fs::create_dir(&bin).unwrap();
+    fs::create_dir(&host).unwrap();
+    fs::create_dir_all(project.join(".codex")).unwrap();
+    fs::write(host.join("auth.json"), "{}\n").unwrap();
+    fs::write(host.join("auth.lock"), "").unwrap();
+    fs::write(
+        project.join(".codex/config.toml"),
+        "[tools.experimental_request_user_input]\nenabled = true\n",
+    )
+    .unwrap();
+    let fixture = env::current_exe().unwrap();
+    symlink(&fixture, bin.join("herdr")).unwrap();
+    symlink(&fixture, bin.join("codex")).unwrap();
+    let path = env::join_paths(
+        [bin]
+            .into_iter()
+            .chain(env::split_paths(&env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+
+    for (role, hooks, extra_args) in [
+        (
+            "code_lead",
+            r#"["board_stop","herdr_session","relay","child_dispatch"]"#,
+            ["/usr/bin/true", "/usr/bin/true"],
+        ),
+        ("coder", r#"["board_stop"]"#, ["-", "-"]),
+        ("reviewer", r#"["board_stop"]"#, ["-", "-"]),
+    ] {
+        let home = root.join(role);
+        let definition = root.join(format!("{role}.json"));
+        fs::write(&definition, format!(r#"{{"role":"{role}","program":"AIDLC","lane":"titan:test:worker","hooks":{hooks}}}"#)).unwrap();
+        let launcher_command = || {
+            let mut command = Command::new(launcher);
+            command
+                .env("PATH", &path)
+                .env("ROLE_TEST_ARGS", root.join("setup.args"))
+                .env_remove("BASH_ENV")
+                .env_remove("CODEX_ROLE_INHERITED_BASH_ENV");
+            command
+        };
+        assert!(launcher_command()
+            .arg("setup")
+            .arg(&home)
+            .arg(&definition)
+            .arg("/usr/bin/true")
+            .args(extra_args)
+            .arg(&host)
+            .status()
+            .unwrap()
+            .success());
+        let config = home.join("config.toml");
+        let generated = fs::read_to_string(&config).unwrap();
+        let is_lead = role == "code_lead";
+        assert_eq!(
+            generated.contains("[tools.experimental_request_user_input]"),
+            is_lead
+        );
+
+        // FR-019-AC-7. Decode the exact child-granted generated home first.
+        let (prompt, _) = codex_config(&home, root, None);
+        assert_eq!(prompt, expected_prompt(launcher, role));
+        fs::write(
+            &config,
+            format!("{generated}\n[projects.{project:?}]\ntrust_level = \"trusted\"\n"),
+        )
+        .unwrap();
+        let (_, enabled) = codex_config(&home, &project, None);
+        assert_eq!(
+            enabled.as_deref(),
+            Some("true"),
+            "trusted project override must take effect in the control case"
+        );
+
+        // FR-019-AC-9. Test the argument vectors actually emitted for start and resume.
+        for (mode, thread) in [("start", None), ("resume", Some(THREAD))] {
+            let capture = root.join(format!("{role}-{mode}.args"));
+            let mut command = launcher_command();
+            command
+                .env("ROLE_TEST_ARGS", &capture)
+                .env("ROLE_TEST_CWD", &project);
+            command
+                .arg("launch")
+                .arg(&home)
+                .args(["w1:p1", "worker"])
+                .arg(&project)
+                .args([MODEL, "medium"]);
+            command.args(thread);
+            assert!(command.status().unwrap().success());
+            let captured = fs::read_to_string(&capture).unwrap();
+            let argv: Vec<_> = captured.lines().collect();
+            assert_eq!(argv.first().copied() == Some("resume"), thread.is_some());
+            let override_arg = argv
+                .windows(2)
+                .find_map(|pair| (pair == ["-c", OVERRIDE]).then_some(pair[1]));
+            assert_eq!(override_arg.is_some(), is_lead);
+            let (_, effective) = codex_config(&home, &project, override_arg);
+            assert_eq!(
+                effective.as_deref(),
+                Some(if is_lead { "false" } else { "true" })
+            );
+        }
+    }
+    println!("Codex generated prompt and effective role launch configuration: PASS");
+}
+
+fn expected_prompt(launcher: &Path, role: &str) -> String {
+    let repo = launcher.parent().unwrap().parent().unwrap().display();
+    let skill = if role == "code_lead" {
+        "code-lead"
+    } else {
+        role
+    };
+    let mut prompt = format!("You are the {role} for program AIDLC in lane titan:test:worker. Read {repo}/skills/{skill}/SKILL.md and the FR-019 role-turn contract at {repo}/spec/functional/FR-019-role-turn-state-machine.md. Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn.");
+    if role == "code_lead" {
+        prompt.push_str(" For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program AIDLC --lane titan:test:worker --child-id UUID with the same JSON object on stdin.");
+    }
+    prompt
+}
+
+fn codex_config(home: &Path, project: &Path, setting: Option<&str>) -> (String, Option<String>) {
+    let mut command = Command::new("codex");
+    command.args([
+        "app-server",
+        "--strict-config",
+        "-c",
+        "chatgpt_base_url=\"http://127.0.0.1:1\"",
+    ]);
+    if let Some(setting) = setting {
+        command.args(["-c", setting]);
+    }
+    let mut server = command
+        .env("CODEX_HOME", home)
+        .env("HTTPS_PROXY", "http://127.0.0.1:1")
+        .env("https_proxy", "http://127.0.0.1:1")
+        .env("NO_PROXY", "")
+        .current_dir(project)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let stdin = server.stdin.as_mut().unwrap();
+    stdin.write_all(concat!(
+        "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"role-fixture\",\"version\":\"1\"}}}\n",
+        "{\"method\":\"initialized\"}\n",
+    ).as_bytes()).unwrap();
+    writeln!(
+        stdin,
+        r#"{{"id":2,"method":"config/read","params":{{"cwd":{project:?},"includeLayers":true}}}}"#
+    )
+    .unwrap();
+    // ConfigRead exposes the question setting in its raw layers and identifies
+    // the winning layer through the setting's origin.
+    let response = Command::new("jq")
+        .args([
+            "-ncer",
+            r#"
+        first(inputs | select(.id == 2)) | .result as $result |
+        $result.origins["tools.experimental_request_user_input.enabled"] as $origin |
+        [$result.config.developer_instructions,
+         ([$result.layers[]? | select(.name == $origin.name and .version == $origin.version) |
+           .config.tools.experimental_request_user_input.enabled] | first | tostring)] | .[]
+    "#,
+        ])
+        .stdin(server.stdout.take().unwrap())
+        .output()
+        .unwrap();
+    let _ = server.kill();
+    server.wait().unwrap();
+    assert!(
+        response.status.success(),
+        "config/read could not decode the generated configuration"
+    );
+    let values = String::from_utf8(response.stdout).unwrap();
+    let mut values = values.lines();
+    let prompt = values.next().unwrap().to_owned();
+    let setting = values
+        .next()
+        .filter(|value| *value != "null")
+        .map(str::to_owned);
+    (prompt, setting)
+}

@@ -109,13 +109,14 @@ setup() {
   repo=$(cd "$(dirname "$script")/.." && pwd -P)
   role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
     --arg contract "$repo/spec/functional/FR-019-role-turn-state-machine.md" \
-    --arg role "$role" --arg lane "$lane" --arg program "$program" '
+    --arg role "$role" --arg lane "$lane" --arg program "$program" \
+    --argjson child_dispatch "$child_dispatch" '
       "You are the " + $role + " for program " + $program + " in lane " + $lane +
       ". Read " + $skill + " and the FR-019 role-turn contract at " + $contract +
-      ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn."')
-  if [[ $child_dispatch == true ]]; then
-    role_instructions+=" For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program $program --lane $lane --child-id UUID with the same JSON object on stdin."
-  fi
+      ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn." +
+      (if $child_dispatch then
+        " For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program " + $program + " --lane " + $lane + " --child-id UUID with the same JSON object on stdin."
+      else "" end)')
   [[ $board == /* && -f $board && -x $board ]] || die "Supply an absolute path to the board binary"
   if jq -e '.hooks | index("herdr_session") != null' <<<"$definition" >/dev/null; then
     [[ $association == /* && -f $association && -r $association ]] ||
@@ -241,7 +242,7 @@ session_start() {
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
-  local codex command caller info started argument binding socket lane snapshot inherited_bash_env activation bash_env
+  local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -267,8 +268,10 @@ launch() {
   cwd=$(cd "$cwd" && pwd -P)
 
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
-  jq -e --arg socket "$socket" '.socket == $socket' "$binding" >/dev/null ||
-    die "This role home belongs to a different Herdr socket"
+  role=$(jq -er --arg socket "$socket" '
+    select(.socket == $socket) | .role |
+    select(. == "code_lead" or . == "coder" or . == "reviewer")
+  ' "$binding") || die "This role home has an invalid role or belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
   local -x HERDR_SOCKET_PATH="$socket"
   inherited_bash_env=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}
@@ -307,6 +310,9 @@ launch() {
   args+=("$codex")
   if [[ -n $thread ]]; then args+=(resume); fi
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
+  if [[ $role == code_lead ]]; then
+    args+=(-c tools.experimental_request_user_input.enabled=false)
+  fi
   if [[ -n $thread ]]; then args+=("$thread"); fi
   command="cd $(shell_word "$cwd") && "
   for argument in "${args[@]}"; do
