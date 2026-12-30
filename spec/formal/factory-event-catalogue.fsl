@@ -549,12 +549,26 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 512, declared: true}
   ]
 }
+function frozenBatchReviewAllowed using v(subjectResolved: Boolean, completeMemberHeads: Boolean,
+                                          originalAnchorMatches: Boolean, unchangedFrozenSet: Boolean): Boolean pure {
+  subjectResolved and completeMemberHeads and originalAnchorMatches and unchangedFrozenSet
+}
+
+function checkFrozenBatchReview using v(): Boolean pure {
+  frozenBatchReviewAllowed(true, true, true, true)
+    and not frozenBatchReviewAllowed(false, true, true, true)
+    and not frozenBatchReviewAllowed(true, false, true, true)
+    and not frozenBatchReviewAllowed(true, true, false, true)
+    and not frozenBatchReviewAllowed(true, true, true, false)
+}
+
 function checkCatalogue using v(): Boolean pure {
   let values: Sequence<Boolean>[2, 2] = sequence[true, false] in
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
-  (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
+  checkFrozenBatchReview()
+  and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and (forall(known in values: forall(versionOk in values: forall(authority in values: forall(fieldsOk in values:
