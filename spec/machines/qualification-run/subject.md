@@ -23,6 +23,7 @@ The exact suite definition includes the scope of allowed infrastructure and cont
 | governed_subject | JsonObject | 1..1 | |
 | governed_subject_revision | JsonObject | 1..1 | |
 | required_method | JsonObject | 1..1 | |
+| comparison_wire_profile | String | 1..1 | |
 | model_revision | JsonObject | 1..1 | |
 | implementation_revision | JsonObject | 1..1 | |
 | generator_revision | JsonObject | 1..1 | |

@@ -280,13 +280,13 @@ operating_contract:
       starts_on: ix://agent-ix/quoin/E281
       expires_as: ix://agent-ix/dev-team/E512
       duration_rule: ix://agent-ix/dev-team/FR-1630
-      cancel_on: [ix://agent-ix/dev-team/E318, ix://agent-ix/quoin/E283, ix://agent-ix/dev-team/E512]
+      cancel_on: [ix://agent-ix/dev-team/E318, ix://agent-ix/quoin/E283, ix://agent-ix/dev-team/E001, ix://agent-ix/dev-team/E512]
     - id: supervisor_heartbeat
       authority: ix://agent-ix/dev-team/FR-1630
       starts_on: ix://agent-ix/dev-team/E511
       expires_as: ix://agent-ix/dev-team/E512
       duration_rule: ix://agent-ix/dev-team/FR-1630
-      cancel_on: [ix://agent-ix/dev-team/E317, ix://agent-ix/quoin/E283, ix://agent-ix/dev-team/E512]
+      cancel_on: [ix://agent-ix/dev-team/E317, ix://agent-ix/quoin/E283, ix://agent-ix/dev-team/E001, ix://agent-ix/dev-team/E512]
   guards:
     - clause: PreparationMatchesRun
       evidence:
@@ -390,7 +390,7 @@ operating_contract:
 
 [FR-1630](FR-1630-qualification-run.md) defines E281 admission, refusal, observation and result qualification. An applicable immutable evidence fact materializes each guard field. An unresolved fact remains unknown. For a sealed comparison, false records a verified lack of the corresponding coverage, attribution or control result. It never represents an unreadable original comparison. An attributable mismatch takes precedence independently of the other flags.
 
-A new event cannot change a Recorded result. Exact replay reads the original recorded result without another E319 or method credit. Apply clock cancellation only after the qualified transition records its result. A verified source-pin invalidation also ends authority under the original run and retains the clock disposition for replay.
+A new event cannot change a Recorded result. Exact replay reads the original recorded result without another E319 or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
 
 ## Properties
 
@@ -401,6 +401,8 @@ A new event cannot change a Recorded result. Exact replay reads the original rec
 | declared_case_coverage | Boolean | 0..1 | |
 | controlled_isolation | Boolean | 0..1 | |
 | original_clock_binding | Boolean | 0..1 | |
+| unelapsed_original_deadline | Boolean | 0..1 | |
+| current_run_revision_verified | Boolean | 0..1 | |
 | original_case_attribution | Boolean | 0..1 | |
 | case_dispositions_complete | Boolean | 0..1 | |
 | original_comparison_verified | Boolean | 0..1 | |
@@ -433,6 +435,7 @@ self.exact_run_input = true
   and self.exact_pins = true
   and self.controlled_isolation = true
   and self.original_clock_binding = true
+  and self.unelapsed_original_deadline = true
 ```
 
 ### OriginalObservationFitsCase
@@ -503,6 +506,7 @@ self.exact_run_input = true
 
 ```filament
 self.exact_run_input = true
+  and self.current_run_revision_verified = true
   and self.original_frozen_verdict_verified = true
   and self.stated_limits_verified = true
   and self.fixture_custody_settled = true
@@ -518,7 +522,7 @@ Pre: PreparationMatchesRun
 
 ### bind_execution_start
 
-Source M76-T06. Verify the prepared run and current isolated fixture authority. Record the exact start and immutable deadline references.
+Source M76-T06. Verify the prepared run and current isolated fixture authority. Compare the original run deadline with proved current supervisor time before granting execution. A delayed expiry event cannot authorize a late start. Record the exact start and immutable deadline references.
 
 Pre: NativeStartFitsFixture
 
