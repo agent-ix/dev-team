@@ -201,7 +201,9 @@ launch() {
     all(.result.agents[]; .name != $name and .pane_id != $pane)' <<<"$caller" >/dev/null ||
     die "The target pane or agent name is already in use"
 
-  args=(/usr/bin/env "CODEX_HOME=$home")
+  # ix-build uses explicit --owner when present; otherwise this lane-bound
+  # environment wins over the host/cwd-derived fallback for Codex child tools.
+  args=(/usr/bin/env "CODEX_HOME=$home" "IX_BUILD_OWNER=$lane")
   if [[ -n $board_cache ]]; then args+=("IX_BOARD_CACHE_PATH=$board_cache"); fi
   args+=("$codex")
   if [[ -n $thread ]]; then args+=(resume); fi
