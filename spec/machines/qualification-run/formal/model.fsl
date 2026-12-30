@@ -1,0 +1,426 @@
+// A bounded M76 transition and comparison model. The two required case slots
+// stand for generated rows under one declared generator and exact plan cut.
+// Source flags represent verified owning receipts, not access to live providers.
+// Each transition consumes the authoritative snapshot and assumes serialized commit.
+language "ix:native" edition "1-draft";
+profile v = "filament.value.complete/v1";
+
+enum Phase { Unopened, Defined, Prepared, Executing, Comparing, Passed, Failed, Inconclusive, Recorded }
+enum Outcome { Undecided, Passed, Failed, Inconclusive }
+enum Evidence { Verified, Wrong, Unknown }
+enum Actor { M70Reviewer, Harness, Observer, Comparator, AssuranceOwner, Supervisor, Quoin, Other }
+enum StopCause { Superseded, PinsMoved, Abandoned }
+enum ComparisonStatus { Ran, Unrun, Unknown }
+enum NegativeControl { ExpectedRefusal, UnexpectedSuccess, Unrun, Unknown }
+enum RecordAction { Fresh, ExactReplay, ContentConflict }
+enum Decision { Commit, Replay, Refuse, Hold }
+enum AssessmentUse { Accepted, Adverse, Insufficient, Refused, Unavailable }
+enum ObservationMode { Exact, ForeignCut, ForeignRow, Unrun, Unknown, UnverifiedObserver }
+enum Difference { None, State, Effects, Events }
+
+record Binding {
+  runId: Integer;
+  assessmentPlan: Integer;
+  planRevision: Integer;
+  machineSet: Integer;
+  subject: Integer;
+  subjectRevision: Integer;
+  modelRevision: Integer;
+  implementationRevision: Integer;
+  fixtures: Integer;
+  generatorRevision: Integer;
+}
+
+record Run {
+  phase: Phase;
+  outcome: Outcome;
+  binding: Binding;
+  executionStarted: Boolean;
+  observationGap: Boolean;
+  originalRecord: Integer;
+}
+
+record RowValues {
+  stateCode: Integer;
+  effectsCode: Integer;
+  eventsCode: Integer;
+}
+
+record Observation {
+  row: Integer;
+  binding: Binding;
+  status: ComparisonStatus;
+  observer: Evidence;
+  actual: RowValues;
+}
+
+record Comparison {
+  slotA: Observation;
+  slotB: Observation;
+  declaredCoverage: Evidence;
+  otherAttribution: Evidence;
+  firstControl: NegativeControl;
+  secondControl: NegativeControl;
+}
+
+record RecordInput {
+  action: RecordAction;
+  binding: Binding;
+  issuer: Actor;
+  proof: Evidence;
+  limits: Evidence;
+  reportedOutcome: Outcome;
+  occurrence: Integer;
+}
+
+record RecordDecision {
+  decision: Decision;
+  projection: Run;
+  wroteEvidence: Boolean;
+  returnedOriginal: Integer;
+}
+
+function sameBinding using v(expected: Binding, actual: Binding): Boolean pure {
+  expected.runId = actual.runId and expected.assessmentPlan = actual.assessmentPlan
+    and expected.planRevision = actual.planRevision and expected.machineSet = actual.machineSet
+    and expected.subject = actual.subject
+    and expected.subjectRevision = actual.subjectRevision and expected.modelRevision = actual.modelRevision
+    and expected.implementationRevision = actual.implementationRevision and expected.fixtures = actual.fixtures
+    and expected.generatorRevision = actual.generatorRevision
+}
+
+function move using v(qualification: Run, phase: Phase, outcome: Outcome): Run pure {
+  Run {phase: phase, outcome: outcome, binding: qualification.binding, executionStarted: qualification.executionStarted,
+    observationGap: qualification.observationGap, originalRecord: qualification.originalRecord}
+}
+
+// T01. E280 depth choice does not create a run. Qualified E281 comes from M70.
+function define using v(qualification: Run, input: Binding, issuer: Actor,
+                        agreedPlan: Evidence, requiredConformance: Boolean): Run pure {
+  if qualification.phase = Phase::Unopened and issuer = Actor::M70Reviewer
+    and agreedPlan = Evidence::Verified and requiredConformance and sameBinding(qualification.binding, input)
+  then move(qualification, Phase::Defined, Outcome::Undecided) else qualification
+}
+
+// T03–T06. A verified fixture proof covers every controlled transport and
+// command authority class. Pins and isolation are rechecked at start.
+function prepare using v(qualification: Run, input: Binding, issuer: Actor, livePins: Evidence,
+                         generated: Evidence, isolated: Evidence): Run pure {
+  if qualification.phase = Phase::Defined and issuer = Actor::Harness and sameBinding(qualification.binding, input)
+    and livePins = Evidence::Verified and generated = Evidence::Verified and isolated = Evidence::Verified
+  then move(qualification, Phase::Prepared, Outcome::Undecided) else qualification
+}
+
+function start using v(qualification: Run, input: Binding, issuer: Actor, livePins: Evidence, isolated: Evidence): Run pure {
+  if qualification.phase = Phase::Prepared and issuer = Actor::Harness and sameBinding(qualification.binding, input)
+    and livePins = Evidence::Verified and isolated = Evidence::Verified
+  then Run {phase: Phase::Executing, outcome: Outcome::Undecided, binding: qualification.binding,
+    executionStarted: true, observationGap: false, originalRecord: qualification.originalRecord}
+  else qualification
+}
+
+// T07–T08. A fault or un-attributable observation can reduce coverage without
+// changing another required row's independent mismatch evidence.
+function observe using v(qualification: Run, input: Binding, issuer: Actor, rowProof: Evidence, isFault: Boolean): Run pure {
+  if qualification.phase = Phase::Executing and issuer = Actor::Observer and sameBinding(qualification.binding, input)
+  then Run {phase: qualification.phase, outcome: qualification.outcome, binding: qualification.binding, executionStarted: qualification.executionStarted,
+    observationGap: qualification.observationGap or isFault or rowProof != Evidence::Verified,
+    originalRecord: qualification.originalRecord}
+  else qualification
+}
+
+// T09. Each case is ended or named not run in the sealed record. This does not prove coverage.
+function seal using v(qualification: Run, input: Binding, issuer: Actor, caseSetSettled: Evidence): Run pure {
+  if qualification.phase = Phase::Executing and issuer = Actor::Harness
+    and sameBinding(qualification.binding, input) and caseSetSettled = Evidence::Verified
+  then move(qualification, Phase::Comparing, Outcome::Undecided) else qualification
+}
+
+function attributable using v(plan: Binding, expectedRow: Integer, observation: Observation): Boolean pure {
+  observation.row = expectedRow and observation.status = ComparisonStatus::Ran
+    and observation.observer = Evidence::Verified and sameBinding(plan, observation.binding)
+}
+
+// The harness reads these expectations from the exact table revision, rather
+// than taking caller-supplied expected values. Slot 17 includes the D-123 fixture.
+function expectedValues using v(row: Integer): RowValues pure {
+  RowValues {stateCode: if row = 17 then 6 else 2, effectsCode: 0, eventsCode: 0}
+}
+
+function mismatch using v(expected: RowValues, actual: RowValues): Boolean pure {
+  expected.stateCode != actual.stateCode or expected.effectsCode != actual.effectsCode
+    or expected.eventsCode != actual.eventsCode
+}
+
+function verdict using v(plan: Binding, comparison: Comparison, observationGap: Boolean): Outcome pure {
+  let firstBound: Boolean = attributable(plan, 17, comparison.slotA) in
+  let secondBound: Boolean = attributable(plan, 18, comparison.slotB) in
+  if (firstBound and mismatch(expectedValues(17), comparison.slotA.actual))
+    or (secondBound and mismatch(expectedValues(18), comparison.slotB.actual)) then Outcome::Failed
+  else if firstBound and secondBound and not observationGap
+    and comparison.declaredCoverage = Evidence::Verified and comparison.otherAttribution = Evidence::Verified
+    and comparison.firstControl = NegativeControl::ExpectedRefusal
+    and comparison.secondControl = NegativeControl::ExpectedRefusal then Outcome::Passed
+  else Outcome::Inconclusive
+}
+
+// T10–T12. Approval of an outcome applies only to this sealed run and comparator.
+function compareRun using v(qualification: Run, input: Binding, issuer: Actor, sealedComparison: Evidence,
+                            comparison: Comparison): Run pure {
+  if qualification.phase = Phase::Comparing and issuer = Actor::Comparator
+    and sameBinding(qualification.binding, input) and sealedComparison = Evidence::Verified
+  then
+    let outcome: Outcome = verdict(qualification.binding, comparison, qualification.observationGap) in
+    let phase: Phase = if outcome = Outcome::Failed then Phase::Failed
+      else if outcome = Outcome::Passed then Phase::Passed else Phase::Inconclusive in
+    move(qualification, phase, outcome)
+  else qualification
+}
+
+// T13–T15. A qualified interruption is attributable to this run. Comparing
+// permits the supervisor abandonment arm, without rewriting any committed outcome.
+// A verified abandonment proof denotes the exact supervisor clock/custody readback.
+function interrupt using v(qualification: Run, input: Binding, issuer: Actor, cause: StopCause, proof: Evidence): Run pure {
+  let running: Boolean = qualification.phase = Phase::Prepared or qualification.phase = Phase::Executing in
+  let beforeCompare: Boolean = qualification.phase = Phase::Defined or running in
+  let qualified: Boolean =
+    (cause = StopCause::Superseded and issuer = Actor::M70Reviewer and beforeCompare)
+    or (cause = StopCause::PinsMoved and issuer = Actor::Harness and running)
+    or (cause = StopCause::Abandoned and issuer = Actor::Supervisor and (beforeCompare or qualification.phase = Phase::Comparing)) in
+  if qualified and sameBinding(qualification.binding, input) and proof = Evidence::Verified
+  then move(qualification, Phase::Inconclusive, Outcome::Inconclusive) else qualification
+}
+
+function noRecord using v(qualification: Run, decision: Decision, returnedOriginal: Integer): RecordDecision pure {
+  RecordDecision {decision: decision, projection: qualification, wroteEvidence: false, returnedOriginal: returnedOriginal}
+}
+
+// T16–T19. Commit the original E319 once, including exact scope and limitations.
+// A replay is readback of the original stored occurrence, never a second write.
+function recordRun using v(qualification: Run, input: RecordInput): RecordDecision pure {
+  if (qualification.phase = Phase::Recorded and input.action != RecordAction::ExactReplay)
+    or input.issuer != Actor::AssuranceOwner or not sameBinding(qualification.binding, input.binding)
+    or input.proof = Evidence::Wrong or input.action = RecordAction::ContentConflict
+  then noRecord(qualification, Decision::Refuse, 0)
+  else if input.proof = Evidence::Unknown then noRecord(qualification, Decision::Hold, 0)
+  else if input.action = RecordAction::ExactReplay then
+    if qualification.phase = Phase::Recorded and input.occurrence = qualification.originalRecord and input.reportedOutcome = qualification.outcome
+    then noRecord(qualification, Decision::Replay, qualification.originalRecord) else noRecord(qualification, Decision::Refuse, 0)
+  else if qualification.phase != Phase::Passed and qualification.phase != Phase::Failed and qualification.phase != Phase::Inconclusive
+  then noRecord(qualification, Decision::Refuse, 0)
+  else if input.limits = Evidence::Unknown then noRecord(qualification, Decision::Hold, 0)
+  else if input.limits != Evidence::Verified or input.reportedOutcome != qualification.outcome or input.occurrence <= 0
+  then noRecord(qualification, Decision::Refuse, 0)
+  else RecordDecision {decision: Decision::Commit, wroteEvidence: true, returnedOriginal: input.occurrence,
+    projection: Run {phase: Phase::Recorded, outcome: qualification.outcome, binding: qualification.binding,
+      executionStarted: qualification.executionStarted, observationGap: qualification.observationGap, originalRecord: input.occurrence}}
+}
+
+// Readback of a separately issued E282. This function has no M76 write or event
+// authority. An exact E319 alone cannot satisfy M70 or route adverse evidence.
+function assessmentUse using v(qualification: Run, input: Binding, issuer: Actor,
+                               originalE319: Integer, methodProof: Evidence,
+                               quoinReceipt: Evidence, declaredOutcome: Outcome): AssessmentUse pure {
+  if issuer != Actor::Quoin or not sameBinding(qualification.binding, input)
+    or methodProof = Evidence::Wrong or quoinReceipt = Evidence::Wrong
+  then AssessmentUse::Refused
+  else if quoinReceipt = Evidence::Unknown or methodProof = Evidence::Unknown or qualification.phase != Phase::Recorded
+  then AssessmentUse::Unavailable
+  else if originalE319 <= 0 or originalE319 != qualification.originalRecord or declaredOutcome != qualification.outcome
+  then AssessmentUse::Refused
+  else if qualification.outcome = Outcome::Failed then AssessmentUse::Adverse
+  else if qualification.outcome = Outcome::Passed then AssessmentUse::Accepted
+  else AssessmentUse::Insufficient
+}
+
+// The test fixture replaces one immutable coordinate at a time. Zero denotes the exact cut.
+function boundFixture using v(alteredCoordinate: Integer): Binding pure {
+  Binding {
+    runId: if alteredCoordinate = 1 then 2 else 1,
+    assessmentPlan: if alteredCoordinate = 2 then 2 else 1,
+    planRevision: if alteredCoordinate = 3 then 2 else 1,
+    machineSet: if alteredCoordinate = 4 then 2 else 1,
+    subject: if alteredCoordinate = 5 then 2 else 1,
+    subjectRevision: if alteredCoordinate = 6 then 2 else 1,
+    modelRevision: if alteredCoordinate = 7 then 2 else 1,
+    implementationRevision: if alteredCoordinate = 8 then 2 else 1,
+    fixtures: if alteredCoordinate = 9 then 2 else 1,
+    generatorRevision: if alteredCoordinate = 10 then 2 else 1
+  }
+}
+
+function coordinates using v(): Sequence<Integer>[10, 10] pure {
+  sequence[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+}
+
+function initialRun using v(): Run pure {
+  Run {phase: Phase::Unopened, outcome: Outcome::Undecided, binding: boundFixture(0),
+    executionStarted: false, observationGap: false, originalRecord: 0}
+}
+
+function fromObservation using v(row: Integer, observationMode: ObservationMode, different: Difference): Observation pure {
+  let expected: RowValues = expectedValues(row) in
+  Observation {
+    row: if observationMode = ObservationMode::ForeignRow then 19 else row,
+    binding: boundFixture(if observationMode = ObservationMode::ForeignCut then 3 else 0),
+    status: if observationMode = ObservationMode::Unknown then ComparisonStatus::Unknown
+      else if observationMode = ObservationMode::Unrun then ComparisonStatus::Unrun else ComparisonStatus::Ran,
+    observer: if observationMode = ObservationMode::UnverifiedObserver then Evidence::Unknown else Evidence::Verified,
+    actual: RowValues {
+      stateCode: if different = Difference::State then expected.stateCode + 1 else expected.stateCode,
+      effectsCode: if different = Difference::Effects then 1 else expected.effectsCode,
+      eventsCode: if different = Difference::Events then 1 else expected.eventsCode
+    }
+  }
+}
+
+function inputComparison using v(slotA: Observation, slotB: Observation, coverage: Evidence, other: Evidence,
+                                firstControl: NegativeControl, secondControl: NegativeControl): Comparison pure {
+  Comparison {slotA: slotA, slotB: slotB, declaredCoverage: coverage, otherAttribution: other,
+    firstControl: firstControl, secondControl: secondControl}
+}
+
+function passingComparison using v(): Comparison pure {
+  inputComparison(fromObservation(17, ObservationMode::Exact, Difference::None),
+    fromObservation(18, ObservationMode::Exact, Difference::None), Evidence::Verified, Evidence::Verified,
+    NegativeControl::ExpectedRefusal, NegativeControl::ExpectedRefusal)
+}
+
+function checkComparison using v(): Boolean pure {
+  let differences: Sequence<Difference>[4, 4] = sequence[Difference::None, Difference::State, Difference::Effects, Difference::Events] in
+  let observations: Sequence<ObservationMode>[6, 6] = sequence[ObservationMode::Exact, ObservationMode::ForeignCut,
+    ObservationMode::ForeignRow, ObservationMode::Unrun, ObservationMode::Unknown, ObservationMode::UnverifiedObserver] in
+  let sources: Sequence<Evidence>[3, 3] = sequence[Evidence::Verified, Evidence::Wrong, Evidence::Unknown] in
+  let controls: Sequence<NegativeControl>[4, 4] = sequence[NegativeControl::ExpectedRefusal,
+    NegativeControl::UnexpectedSuccess, NegativeControl::Unrun, NegativeControl::Unknown] in
+  let gaps: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let good: Evidence = Evidence::Verified in
+  let plan: Binding = boundFixture(0) in
+  let matching: Comparison = passingComparison() in
+  (forall(firstMode in observations: forall(secondMode in observations:
+    forall(firstDifference in differences: forall(secondDifference in differences:
+      let slotA: Observation = fromObservation(17, firstMode, firstDifference) in
+      let slotB: Observation = fromObservation(18, secondMode, secondDifference) in
+      let eligibleMismatch: Boolean = (firstMode = ObservationMode::Exact and firstDifference != Difference::None)
+        or (secondMode = ObservationMode::Exact and secondDifference != Difference::None) in
+      let expected: Outcome = if eligibleMismatch then Outcome::Failed
+        else if firstMode = ObservationMode::Exact and secondMode = ObservationMode::Exact
+        then Outcome::Passed else Outcome::Inconclusive in
+      verdict(plan, inputComparison(slotA, slotB, good, good, NegativeControl::ExpectedRefusal,
+        NegativeControl::ExpectedRefusal), false) = expected
+      and verdict(plan, inputComparison(slotA, slotB, Evidence::Unknown, Evidence::Wrong,
+        NegativeControl::UnexpectedSuccess, NegativeControl::Unrun), true)
+        = (if eligibleMismatch then Outcome::Failed else Outcome::Inconclusive))))))
+  and (forall(coverage in sources: forall(attribution in sources: forall(firstControl in controls:
+    forall(secondControl in controls: forall(gap in gaps:
+      let complete: Boolean = coverage = good and attribution = good and not gap
+        and firstControl = NegativeControl::ExpectedRefusal and secondControl = NegativeControl::ExpectedRefusal in
+      verdict(plan, inputComparison(matching.slotA, matching.slotB, coverage, attribution,
+        firstControl, secondControl), gap) = (if complete then Outcome::Passed else Outcome::Inconclusive)))))))
+}
+
+function recordInput using v(action: RecordAction, plan: Binding, outcome: Outcome, occurrence: Integer,
+                             proof: Evidence, limits: Evidence): RecordInput pure {
+  RecordInput {action: action, binding: plan, reportedOutcome: outcome, occurrence: occurrence,
+    issuer: Actor::AssuranceOwner, proof: proof, limits: limits}
+}
+
+function checkRecorded using v(prior: Run, comparison: Comparison): Boolean pure {
+  let plan: Binding = prior.binding in
+  let good: Evidence = Evidence::Verified in
+  let missing: Evidence = Evidence::Unknown in
+  let committed: RecordDecision = recordRun(prior, recordInput(RecordAction::Fresh, plan, prior.outcome, 42, good, good)) in
+  let recorded: Run = committed.projection in
+  let replayed: RecordDecision = recordRun(recorded, recordInput(RecordAction::ExactReplay, plan, prior.outcome, 42, good, missing)) in
+  let distinct: RecordDecision = recordRun(recorded, recordInput(RecordAction::Fresh, plan, prior.outcome, 43, missing, missing)) in
+  let collision: RecordDecision = recordRun(recorded, recordInput(RecordAction::ContentConflict, plan, prior.outcome, 42, good, good)) in
+  let wrongOriginal: RecordDecision = recordRun(recorded, recordInput(RecordAction::ExactReplay, plan, prior.outcome, 43, good, good)) in
+  let expectedUse: AssessmentUse = if prior.outcome = Outcome::Failed then AssessmentUse::Adverse
+    else if prior.outcome = Outcome::Passed then AssessmentUse::Accepted else AssessmentUse::Insufficient in
+  let incorrectOutcome: Outcome = if prior.outcome = Outcome::Failed then Outcome::Passed else Outcome::Failed in
+  committed.decision = Decision::Commit and committed.wroteEvidence and recorded.phase = Phase::Recorded
+  and recorded.originalRecord = 42 and recorded.outcome = prior.outcome
+  and (recordRun(prior, recordInput(RecordAction::Fresh, plan, prior.outcome, 42, good, missing))).decision = Decision::Hold
+  and (recordRun(prior, recordInput(RecordAction::Fresh, plan, incorrectOutcome, 42, good, good))).decision = Decision::Refuse
+  and replayed.decision = Decision::Replay and not replayed.wroteEvidence and replayed.returnedOriginal = 42
+  and replayed.projection.phase = Phase::Recorded and replayed.projection.originalRecord = 42
+  and distinct.decision = Decision::Refuse and not distinct.wroteEvidence and distinct.projection.originalRecord = 42
+  and collision.decision = Decision::Refuse and not collision.wroteEvidence
+  and wrongOriginal.decision = Decision::Refuse and not wrongOriginal.wroteEvidence
+  and (define(recorded, plan, Actor::M70Reviewer, good, true)).phase = Phase::Recorded
+  and (prepare(recorded, plan, Actor::Harness, good, good, good)).phase = Phase::Recorded
+  and (start(recorded, plan, Actor::Harness, good, good)).phase = Phase::Recorded
+  and (observe(recorded, plan, Actor::Observer, good, true)).observationGap = recorded.observationGap
+  and (seal(recorded, plan, Actor::Harness, good)).phase = Phase::Recorded
+  and (compareRun(recorded, plan, Actor::Comparator, good, comparison)).phase = Phase::Recorded
+  and (interrupt(recorded, plan, Actor::Supervisor, StopCause::Abandoned, good)).phase = Phase::Recorded
+  and assessmentUse(prior, plan, Actor::Quoin, 42, good, good, prior.outcome) = AssessmentUse::Unavailable
+  and assessmentUse(recorded, plan, Actor::Quoin, 42, good, good, prior.outcome) = expectedUse
+  and assessmentUse(recorded, plan, Actor::AssuranceOwner, 42, good, good, prior.outcome) = AssessmentUse::Refused
+  and assessmentUse(recorded, plan, Actor::Quoin, 42, good, missing, prior.outcome) = AssessmentUse::Unavailable
+  and assessmentUse(recorded, plan, Actor::Quoin, 43, good, good, prior.outcome) = AssessmentUse::Refused
+  and assessmentUse(recorded, plan, Actor::Quoin, 42, good, good, incorrectOutcome) = AssessmentUse::Refused
+  and (forall(coordinate in coordinates():
+    let wrongCut: Binding = boundFixture(coordinate) in
+    not (recordRun(prior, recordInput(RecordAction::Fresh, wrongCut, prior.outcome, 42, good, good))).wroteEvidence
+    and assessmentUse(recorded, wrongCut, Actor::Quoin, 42, good, good, prior.outcome) = AssessmentUse::Refused))
+}
+
+function checkM76 using v(): Boolean pure {
+  let good: Evidence = Evidence::Verified in
+  let missing: Evidence = Evidence::Unknown in
+  let wrong: Evidence = Evidence::Wrong in
+  let unopened: Run = initialRun() in
+  let plan: Binding = unopened.binding in
+  let defined: Run = define(unopened, plan, Actor::M70Reviewer, good, true) in
+  let prepared: Run = prepare(defined, plan, Actor::Harness, good, good, good) in
+  let executing: Run = start(prepared, plan, Actor::Harness, good, good) in
+  let comparing: Run = seal(executing, plan, Actor::Harness, good) in
+  let observedFault: Run = observe(executing, plan, Actor::Observer, good, true) in
+  let incomplete: Run = seal(observedFault, plan, Actor::Harness, good) in
+  let matching: Comparison = passingComparison() in
+  // D-123 records the pinned baseline M75-T17 post-Complete observation. The
+  // model table expects phase 6; the observed baseline returned phase 7.
+  let baseline: Observation = fromObservation(17, ObservationMode::Exact, Difference::State) in
+  let mixed: Comparison = inputComparison(baseline, fromObservation(18, ObservationMode::Unrun, Difference::None),
+    missing, wrong, NegativeControl::UnexpectedSuccess, NegativeControl::Unrun) in
+  let passed: Run = compareRun(comparing, plan, Actor::Comparator, good, matching) in
+  let failed: Run = compareRun(incomplete, plan, Actor::Comparator, good, mixed) in
+  let inconclusive: Run = compareRun(incomplete, plan, Actor::Comparator, good, matching) in
+  let beforeComparison: Sequence<Run>[3, 3] = sequence[defined, prepared, executing] in
+  let afterPreparation: Sequence<Run>[2, 2] = sequence[prepared, executing] in
+  let ongoing: Sequence<Run>[4, 4] = sequence[defined, prepared, executing, comparing] in
+  checkComparison()
+  and defined.phase = Phase::Defined and prepared.phase = Phase::Prepared
+  and executing.phase = Phase::Executing and executing.executionStarted and comparing.phase = Phase::Comparing
+  and passed.phase = Phase::Passed and passed.outcome = Outcome::Passed
+  and baseline.row = 17 and expectedValues(17).stateCode = 6 and baseline.actual.stateCode = 7
+  and failed.phase = Phase::Failed and failed.outcome = Outcome::Failed
+  and inconclusive.phase = Phase::Inconclusive and inconclusive.outcome = Outcome::Inconclusive
+  and checkRecorded(passed, matching) and checkRecorded(failed, mixed) and checkRecorded(inconclusive, matching)
+  and (define(unopened, plan, Actor::M70Reviewer, good, false)).phase = Phase::Unopened
+  and (define(unopened, plan, Actor::M70Reviewer, missing, true)).phase = Phase::Unopened
+  and (define(unopened, plan, Actor::Other, good, true)).phase = Phase::Unopened
+  and (prepare(defined, plan, Actor::Harness, good, good, wrong)).phase = Phase::Defined
+  and (prepare(defined, plan, Actor::Harness, good, missing, good)).phase = Phase::Defined
+  and (prepare(defined, plan, Actor::Harness, wrong, good, good)).phase = Phase::Defined
+  and not (start(prepared, plan, Actor::Harness, good, wrong)).executionStarted
+  and not (start(prepared, plan, Actor::Harness, missing, good)).executionStarted
+  and (seal(executing, plan, Actor::Harness, missing)).phase = Phase::Executing
+  and (compareRun(comparing, plan, Actor::Other, good, matching)).phase = Phase::Comparing
+  and (compareRun(comparing, plan, Actor::Comparator, missing, matching)).phase = Phase::Comparing
+  and (forall(coordinate in coordinates():
+    let different: Binding = boundFixture(coordinate) in
+    (define(unopened, different, Actor::M70Reviewer, good, true)).phase = Phase::Unopened
+    and (prepare(defined, different, Actor::Harness, good, good, good)).phase = Phase::Defined
+    and not (start(prepared, different, Actor::Harness, good, good)).executionStarted
+    and (compareRun(comparing, different, Actor::Comparator, good, matching)).phase = Phase::Comparing))
+  and (forall(qualification in beforeComparison:
+    (interrupt(qualification, plan, Actor::M70Reviewer, StopCause::Superseded, good)).phase = Phase::Inconclusive))
+  and (forall(qualification in afterPreparation:
+    (interrupt(qualification, plan, Actor::Harness, StopCause::PinsMoved, good)).phase = Phase::Inconclusive))
+  and (forall(qualification in ongoing:
+    (interrupt(qualification, plan, Actor::Supervisor, StopCause::Abandoned, good)).phase = Phase::Inconclusive
+    and (interrupt(qualification, plan, Actor::Supervisor, StopCause::Abandoned, missing)).phase = qualification.phase))
+  and (interrupt(failed, plan, Actor::Supervisor, StopCause::Abandoned, good)).phase = Phase::Failed
+}

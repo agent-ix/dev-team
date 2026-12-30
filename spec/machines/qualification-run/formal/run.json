@@ -1,0 +1,19 @@
+{
+  "format": "native-run/1",
+  "request": {
+    "models": [],
+    "program": {
+      "source": {
+        "file": "model.fsl",
+        "authority": "agent-ix/dev-team",
+        "identity": "agent-ix/dev-team/M76/bounded-qualification",
+        "document": "M76",
+        "formal_revision": 1
+      }
+    },
+    "call": {
+      "function": "checkM76",
+      "arguments": []
+    }
+  }
+}

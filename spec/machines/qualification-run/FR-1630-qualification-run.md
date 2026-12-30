@@ -1,0 +1,109 @@
+---
+id: FR-1630
+title: Qualification and conformance run
+type: FR
+relationships:
+  - type: references
+    target: ix://agent-ix/dev-team/M76
+  - type: references
+    target: ix://agent-ix/dev-team/qualification_run_subject
+---
+
+# FR-1630: Qualification and conformance run
+
+## Description
+
+M76 governs one conformance run by a declared repository assurance suite. Dev-team owns the common machine and the shared generator contract. The participating suite owns its run, fixture evidence and original result. The run binds one exact assessment plan and revision, the governed subject and revision, and an immutable machine bundle, implementation commit, fixture set and shared generator revision. Add a participating suite by publishing its definition and compatible pinned adapter. The same machine applies to every eligible suite.
+
+The [typed machine](machine.md) binds FR-020 at `aba3ce767b18eb268c1bbbb18876d9297d0da7a9`. This specification uses the Quire types at `e8dc67c2fc852e5a40e6972e90e30474cb48d043` and the SWM-1546 catalogue at `2eecbff6db976150f3b9d2fe41516497de99a4c3`. Quoin's published E280–E283 are at `fa595338e719f35f3466c38bc396540b53190ac9`. M75's typed monitor and D-123 disposition are at Runtime `cf4a3ec1b6244c8d1566f34bebe943d60d36c7f5`.
+
+## Authority and evidence
+
+The repository suite admits the exact M70 agreement. E280 describes a proposed scope. Only a qualified E281 identifies the agreed plan revision and required conformance method for this candidate. Allocate a durable run ID once for the authorized attempt. An existing attempt is resolved by its original ID. A new run has a fresh identity and explicit pins.
+
+| Guard | Required authoritative readback | Unverified result |
+|---|---|---|
+| G1 | Quoin E281 and the original M70 plan agree on plan ID and revision, subject and revision, required conformance, participants and machine scope. | No new run. Name the missing plan field or owner. |
+| G2 | The original exact model, implementation, generator, fixture and suite revisions resolve to the admitted immutable sources and still apply to this run. | Hold on unreadable pins. A verified move follows the pin-change row and preserves the original revision. |
+| G3 | A complete manifest relates each in-scope row, guard, actor, clock and required named trace to its generated cases. File, model and stable row identities are pinned. | Keep Defined. Record missing, duplicate or unbound generation evidence. |
+| G4 | The suite proves the exact fixture and adapter allowlist, controlled resources and isolated provider boundary independently of the candidate. Each command is in the declared qualification or analysis authority class. | Do not start. A verified isolation breach is recorded and reported to the appropriate Board or Runtime divergence owner. |
+| G5 | M75 observation or fault names the exact original run, case, fixture execution and source sequence and joins a matching case manifest. | Retain the attributable diagnostic and keep any uncovered case as missing evidence. It contributes no positive coverage. |
+| G6 | Every generated case has a recorded terminal observation or explicit not-run reason. Seal all original observations and provenance under the original run revision. | Preserve execution custody until the observation set can be sealed or a qualified interruption applies. |
+| G7 | All generated cases ran and were compared, including required negative and unknown paths. | Coverage remains incomplete. |
+| G8 | Every required comparison binds the original model row and expected and actual state, effects and events, with complete evidence attribution. | The missing attribution remains visible. An independent attributable mismatch on another row remains decisive. |
+| G9 | Every required guard/control case has the expected declared result, including each negative control's expected rejection or counterexample. | Qualification cannot pass. |
+| G10 | The current supervisor proves an exact authenticated interruption or exact elapsed original clock for this run under the pinned policy. | Hold the original run and its fixture custody. |
+| G11 | The assurance owner records the immutable exact verdict, scope, pins, limitations and outcome evidence. Cleanup or authorized transfer of isolated fixture custody is verified. | Keep the frozen verdict and original recovery lookup. No E319 result may establish method coverage yet. |
+| G12 | The original comparison record contains at least one attributable mismatch of state, effects or events against its exact pinned row or trace. | Inspect only an available sealed comparison. An unreadable original cannot establish absence of mismatch. |
+
+## Transitions
+
+The [typed machine](machine.md) is the binding for departures and guards. Defined is entered by the authenticated E281 admission in T01. E280 has no run-creation effect (T02). A verified unpinned preparation or isolation failure keeps Defined (T04/T05). M76 records isolation incidents and supplies them to the existing E211 owner. The harness never fabricates that owner's event.
+
+| Row | Transition and trigger | Recorded effect |
+|---|---|---|
+| T03 | Defined → Prepared, E316, G2–G4 | Verify the generated exact case and fixture manifests. Bind preparation once. |
+| T06 | Prepared → Executing, E511, G2 and G4 | Bind the original start and exact fixture allowlist. Run only the declared qualification-scoped operations. |
+| T07/T08 | Executing → Executing, exact E305–E315, G5 | Record original observations and faults. Faults can leave an explicit incomplete case. Duplicate readback adds no coverage. |
+| T09 | Executing → Comparing, E317, G6 | Seal the attributable observation, fault, and not-run manifest. |
+| T10 | Comparing → Passed, E318, G7–G9 and verified absence of G12 | Commit the verdict to the exact original comparison. |
+| T11 | Comparing → Failed, E318, G12 | Commit every attributable mismatch. A verified mismatch is decisive when an unrelated row or negative control is incomplete. |
+| T12 | Comparing → Inconclusive, E318, no attributable mismatch in the available sealed comparison and an unmet G7, G8 or G9 | Commit the missing coverage, attribution or negative-control evidence. A wholly unreadable comparison holds Comparing. |
+| T13 | Defined, Prepared or Executing → Inconclusive, E283 supersedes the same plan revision | Preserve the original pinned run, attributable partial evidence and cleanup custody. A sealed comparison can retain its original historical scope, and M70 checks current applicability separately. |
+| T14 | Prepared or Executing → Inconclusive, E001 verifies an applicable pin has moved | Bind the original observed old and new revisions. Retain the original run and disclose the interruption. A comparison reads only the previously sealed original inputs. |
+| T15 | Defined, Prepared, Executing or Comparing → Inconclusive, E512, G10 | Fence further qualification effects under the exact original authority. Reconcile the original fixture cleanup or transfer and retain observations. |
+| T16 | Passed, Failed or Inconclusive → Recorded, E319, G11 | Record the original outcome and its evidence and limits exactly once. Quoin resolves the immutable E319 evidence through its own E282 adapter. |
+| T17 | Passed, Failed or Inconclusive, E319 with unverified G11 | Hold the frozen result and name the missing evidence. No method credit. |
+| T18/T19 | An exact replay, stale input or new event after Recorded | Exact replay returns the original disposition. Changed content, stale revision, or a new post-terminal event refuses without result or authority changes. A rerun requires a new identity. |
+
+## Wire and evidence bindings
+
+Keep the published wire versions and schemas. The [comparison record](comparison-record.md) supplies the extra draft fields by exact typed readback, selected by the common envelope's evidence references and the original run subject and revision.
+
+| Event | Published logical payload | Required source join |
+|---|---|---|
+| E316 | `model:ModelRevision`, `source_revision:SourceRevision`, `fixtures:FixtureSetRef` | Original prepared run, sealed manifest and isolation. |
+| E317 | `run:QualificationRun`, `cases:QualificationCaseRef[]`, `recorded_observations:EvidenceRef[]` | Original sealed case outcomes, order and reasons for any unrun case. |
+| E318 | `expected_moves:TransitionId[]`, `actual_moves:TransitionId[]`, `coverage:Coverage` | Original immutable comparison record with exact rows, outcomes, pins, scope and negative controls. Array summaries preserve their original order and cannot establish a verdict by themselves. |
+| E319 | `outcome:Outcome`, `limits:QualificationLimit[]`, `evidence_references:EvidenceRef[]` | Exact recorded result, plan and subject reference, pins, original comparison or interruption, and cleanup or transfer receipt. |
+| E511 | `run:QualificationRun`, `case_count:Count` | Verified exact prepared fixture set and generated case count. |
+| E512 | `run:QualificationRun`, `cause:Reason`, `deadline:DeadlineRef` | Original interruption or monotonic expiry, with exact generation and deadline identity. |
+| Quoin E282 v1 | `required_method:ReviewMethod`, `evidence:EvidenceRef[]` | Quoin's M70 joins the original E319 to the exact plan ID/revision, subject ID and revision, required method, model and implementation pins and outcome before qualifying assessment evidence. |
+
+An attributable Failed for a required method supplies adverse evidence under D-125. Inconclusive supplies insufficient evidence. Only a current Passed for the exact plan, subject and pins supplies positive coverage. A stale result remains attributable history. M70 owns the assessment decision, M02 the design approval, and Board M47 the protected merge decision. An unrelated successful run cannot satisfy a failed or unqualified required method.
+
+## Clocks and custody
+
+The participating suite pins a versioned policy with finite positive `heartbeat_interval_ms`, `heartbeat_timeout_ms`, and `run_deadline_ms`. Require `heartbeat_interval_ms < heartbeat_timeout_ms` and a timeout inside the declared run bound. The suite owner declares the policy values per capability and fixture class. Missing, unrepresentable or unapproved values hold preparation. No machine-wide duration is inferred from a previous run.
+
+The harness supervisor owns both clocks in its declared monotonic domain. The run deadline starts at original admission. Heartbeat starts at the verified execution start and renews only on original verified progress from the same supervisor and run generation. Recovery uses the original deadline identity and never rearms an elapsed run. An unknown time relation holds. An exact authenticated interruption or elapsed bound records E512; expiry cannot prove cleanup, historical nonexecution or qualification. The assurance owner records final cleanup or an independently authorized transfer before issuing the durable result.
+
+## Generator and qualification boundary
+
+D-124 places one shared versioned Rust generator contract beside Quire/Quoin. Each suite pins its release, module definitions and exact machine corpus. Generation uses the immutable row and guard identifiers. Positive cases exercise an applicable row. False and unknown cases exercise each declared guard disposition. Replay, stale revision, unauthorized actor, missing row, terminal, exact clock and invariant cases exercise their named contracts. Pin exact end-to-end trace definitions as ordered row sequences. Coverage counts a row only when all required cases are recorded or its absence has an explicit disposition. The latter cannot contribute to a Passing result.
+
+Distinguish a controlled synthetic rehearsal from a replay of attributable historical evidence. An historical gap remains missing. A synthetic fixture must identify what it replaces and which source claims it cannot establish. A required live claim cannot be satisfied by a synthetic pass. Fixtures and probes may inspect their own controlled source and must never acquire operational factory move authority. E2 in the old checklist is a trace property measured from a genuine recorded execution. Record its source coverage and elapsed intervals rather than treating it as a simulated transition.
+
+The draft checklist A1–A3 binds M25/M26/M27 startup, hooks and resume with M24/M16 custody. B1–B4 binds M30 refusal, M29 continuation and M11/M48 multiple-candidate outcomes. C1–C6 binds M24/M36 waits and wakes, M26/M29 turn continuity and M50 source reads. D1–D2 binds M30 guarded Stop over M11/M06 work. E1 binds M49 settlement and M11/M29 next work. The suite translates the named assertions to exact row and trace identities at the pinned corpus revision. The checklist supplies trace coverage and cannot itself authorize a work or release decision.
+
+## D-123 and the pinned baseline
+
+The documented row mismatch belongs to M75-T17. The Runtime baseline at `a4644e99579eac0e77d2ea2356d76338a174e18a` sends observations after Complete to Held and gives no named refusal while Held. The M75 contract refuses fresh terminal observations and retains the sealed phase. A comparison against that actual baseline records an attributable Failed under M76-T11. The normative M76 Recorded transition separately rejects fresh post-terminal inputs. Qualification preserves the observed difference and requires a separately pinned conformance rerun after an implementation change.
+
+## Acceptance criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| FR-1630-AC-1 | Each of the eight declared states has a reachable witness. Each nonterminal state has an authorized progress or interruption path, and Recorded is immutable. | Quire extraction and bounded FSL |
+| FR-1630-AC-2 | A frozen run binds exact repositories, candidates, source revisions, declared generated coverage and isolated fixtures. No hypothesis or missing observation enables an operational effect or Passing verdict. | Typed guards, FSL and scope review |
+| FR-1630-AC-3 | Attributable mismatch overrides unrelated incomplete evidence. Without mismatch, incomplete coverage or a negative-control miss yields Inconclusive. A complete matching required set yields Passed. | Bounded FSL and negative controls |
+| FR-1630-AC-4 | E319 and the independent Quoin E282 readback preserve exact provenance, outcome and plan coverage. A Failed required run rejects only the exact affected assessment scope. | Dependency and evidence review |
+| FR-1630-AC-5 | The recorded result preserves exact original effects, declared clocks, cleanup ownership and synthetic or historical limits. A stale result or replay cannot produce a new durable outcome. | Typed record and FSL |
+
+## Existing behavior and implementation mapping
+
+Keep the Board lead evaluator and Runtime qualification, replay and performance harnesses as attributable controlled inputs. Retain the current dev-team conformance behavior as platform evidence with declared ownership. Use the shared generator to replace duplicated handwritten case selection where its formal coverage qualifies. Keep the customer-rescue replay in its own analysis scope. The catalogue wire schemas, protected authorities and team workflow remain independent of test outcomes. T3 §9 maps the existing checks to bounded qualification, source readback, assessment and replay. This change specifies those boundaries and the later generator contract.
+
+## Dependencies
+
+M76 depends on the [common operating contract](ix://agent-ix/dev-team/FR-020) and the [event catalogue](ix://agent-ix/dev-team/FR-1546) at the revisions named above. [M75](ix://agent-ix/ix-runtime/M75) owns the original sandbox facts. Quoin owns [E281](ix://agent-ix/quoin/E281), [E282](ix://agent-ix/quoin/E282) and [E283](ix://agent-ix/quoin/E283) and the assessment scope that selects their use. M02 design approval and M70–M72 assessment, audit and baseline sources can consume scoped results through their own requirements. Each participating repository supplies its declared pinned suite, original verifier and controlled evidence store.
