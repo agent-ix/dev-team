@@ -83,7 +83,7 @@ role_definition() {
 setup() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
-  local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup
+  local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup sessions_dir
   local activation board_link binding_config config_content
   local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
@@ -135,8 +135,11 @@ setup() {
   chmod 700 "$home"
 
   role_bin="$home/.role-bin"
+  sessions_dir="$home/sessions"
   [[ ! -L $role_bin && ( ! -e $role_bin || -d $role_bin ) ]] ||
     die "Expected a role-private directory at $role_bin"
+  [[ ! -L $sessions_dir && ( ! -e $sessions_dir || ( -d $sessions_dir && -O $sessions_dir ) ) ]] ||
+    die "Expected an owned role-private sessions directory at $sessions_dir"
   board_link="$role_bin/ix-board"
   bash_env="$role_bin/codex-bash-env"
   activation="$role_bin/codex-bash-env.board"
@@ -183,9 +186,13 @@ developer_instructions = $role_instructions"
   write_config "$home/hooks.json" "$hooks"
   link_file "$host_home/auth.json" "$home/auth.json"
   link_file "$host_home/auth.lock" "$home/auth.lock"
+  mkdir -p "$sessions_dir"
+  [[ -d $sessions_dir && ! -L $sessions_dir && -O $sessions_dir ]] ||
+    die "Expected an owned role-private sessions directory at $sessions_dir"
+  chmod 700 "$sessions_dir"
   if [[ -n $rollout ]]; then
-    mkdir -p "$home/sessions/${relative%/*}"
-    link_file "$rollout" "$home/sessions/$relative"
+    mkdir -p "$sessions_dir/${relative%/*}"
+    link_file "$rollout" "$sessions_dir/$relative"
   fi
 
   mkdir -p "$role_bin"

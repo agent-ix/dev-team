@@ -104,6 +104,7 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
                 self.define(role, grants)
                 setup = self.generate(relay, herdr_hook, home)
                 self.assertEqual(setup.returncode, 0, setup.stderr)
+                self.assertEqual((home / "sessions").stat().st_mode & 0o777, 0o700)
                 self.assertEqual((home / "auth.json").readlink(), self.host / "auth.json")
                 config = tomllib.loads((home / "config.toml").read_text())
                 guidance = config["developer_instructions"]
@@ -164,6 +165,20 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         setup = self.generate()
         self.assertNotEqual(setup.returncode, 0)
         self.assertIn("role-private directory", setup.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    @pytest.mark.trace("FR-019-AC-7")
+    def test_setup_refuses_a_sessions_symlink_before_chmod(self):
+        outside = self.root / "outside-sessions"
+        outside.mkdir()
+        outside.chmod(0o775)
+        self.home.mkdir()
+        (self.home / "sessions").symlink_to(outside, target_is_directory=True)
+        self.define("reviewer", ["board_stop"])
+        setup = self.generate()
+        self.assertNotEqual(setup.returncode, 0)
+        self.assertIn("sessions directory", setup.stderr)
+        self.assertEqual(outside.stat().st_mode & 0o777, 0o775)
         self.assertEqual(list(outside.iterdir()), [])
 
     @pytest.mark.trace("FR-019-AC-7")
