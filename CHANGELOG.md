@@ -5,7 +5,9 @@
 - The coordinator skill assigns a layered plan in layer order: a ticket waits
   until its blockers are Done, spare lanes staff the current layer, and each
   wake records the lowest unfinished layer. Role spec: orchestrator version 22
-  adds ORCH-R35 (SWM-1540).
+  adds ORCH-R35. The code lead does not merge over an unfinished blocker: role
+  spec code-lead version 16 (LEAD-R17) and `rubric-code-lead` version 15
+  (SWM-1540).
 
 ## 0.16.1
 

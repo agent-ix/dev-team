@@ -55,18 +55,19 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 
 A plan with waves, layers or blocked-by relations is a stack, not a set of slices to hand to whoever is free. These rules hold in every assignment mode (ORCH-R35).
 
-1. Assign the plan in its layer order, because work built before the layer it stands on is built against a guess. Before every assignment read the ticket's blockers (`ix-board chain <ticket> --json`, or the tracker's relations) and assign it only when every blocker is Done. The one blocker that may still be open is an earlier ticket of the same layer in the same order to the same lane, because that lane builds it first. There is no exception for an idle lane.
+A ticket's layer is the wave, layer or milestone the plan names for it. Where the plan names none, the Block or chunk that holds the ticket is its layer. Two tickets the plan puts in different waves are never the same layer.
+
+1. Assign the plan in its layer order, because work built before the layer it stands on is built against a guess. Before every assignment read the ticket's blockers (`ix-board chain <ticket> --json`) and assign it only when every blocker is Done. The one blocker that may still be open is an earlier ticket of the same layer in the same order to the same lane, because that lane builds it first. There is no exception for an idle lane.
 2. More lanes than open work in the current layer is a plan gap, not a reason to start the next layer, because extra lanes above an unfinished layer do not finish it. Close the gap in this order:
-   1. Split the current layer's ticket into sub-tickets under its owner and assign those, so the layer itself goes faster: the owner keeps the layer's types and decisions, and helpers build named parts, tests or review. In `blocks` mode the planner records the helpers in the plan first, because the plan names who builds each step (ORCH-R33).
-   2. Give lanes work that depends on no unfinished layer.
-   3. Tell the planner.
+   1. Send the planner the gap in this wake (S4) and ask for the current layer's ticket to be split into sub-tickets under its owner; assign them once they are Ready. The owner keeps the layer's types and decisions, and helpers build named parts, tests or review. Where the program setup binds the planner role to your own address, make the split yourself in this wake.
+   2. Give lanes work outside the layered plan, or a ticket whose blockers are all Done. A ticket the plan puts in a later layer with no recorded blocker in an earlier one is a plan defect: send it to the planner and do not assign it (ORCH-R14).
 
    Never hand out a later wave "to prepare", because prepared work gets merged.
-3. Nothing merges on a ticket whose blocker is not Done, unless the same merge completes the blocker, because code merged over a missing layer is rewritten when the layer lands. A lane that reaches that point goes back to help the blocker. Drafts ahead of the layer are not progress and are not requested.
+3. Nothing merges on a ticket until every blocker is Done, except a blocker the same merge completes, because code merged over a missing layer is rewritten when the layer lands. A lane that reaches that point goes back to help the blocker. Drafts ahead of the layer are not progress and are not requested.
 4. Judge progress by layer on every wake, because every lane can be busy while the layer they all wait on stands still. Name the lowest unfinished layer, who is on it, and whether it moved since the last wake. Lanes working and PRs merged are not the measure. A foundation layer that has run several hours with one lane is the emergency of that wake: staff it.
-5. A ticket is Done when its layer is complete on the main branch, because the next layer is assigned on that state. Reopen a ticket that a PR's "Closes" closed while other PRs or parts of it are open.
-6. Send a correction to one lane as one exact order: what to build, in what order, what to stop, what is held. Use `fleet assign`, or one S4 line when the lane's scope is already right. Never broadcast principles to all lanes, because each agent interprets them its own way. At the next wake check that the lane is on the order, and correct that lane again if not.
-7. "No idle lane" (ORCH-R09) is satisfied by staffing the current layer. It never authorizes starting a later one.
+5. A ticket is Done when all of its own work is on the main branch, and a layer is finished when every ticket in it is Done, because the next layer is assigned on that state. Reopen a ticket that a PR's "Closes" closed while other PRs or parts of it are open.
+6. Send a correction to one lane as one exact order: what to build, in what order, what to stop, what is held. Send it with `fleet assign`, with the build order, stops and holds in `--description`, even when the ticket list does not change. Never broadcast principles to all lanes, because each agent interprets them its own way; the same text sent to each lane in turn is a broadcast. At the next wake check that the lane is on the order, and correct that lane again if not.
+7. "No idle lane" (ORCH-R09) is satisfied by staffing the current layer. It never authorizes starting a later layer whose blockers are not all Done.
 
 ## Assigning work
 
@@ -231,7 +232,7 @@ Progress is tickets Done, not pull requests merged. When a lane hands off or
 merges and its ticket is still open with work an agent can do, send that work
 back to the lane in the same wake with `fleet assign`, and report tickets closed.
 
-The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect. For a layered plan, the lowest unfinished layer is named and staffed, and no lane was given a later layer whose blockers are unfinished (ORCH-R35).
+The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect. For a layered plan, the lowest unfinished layer is named and staffed, and no lane was given a later layer whose blockers are not all Done (ORCH-R35).
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 

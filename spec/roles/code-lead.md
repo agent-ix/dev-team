@@ -1,7 +1,7 @@
 ---
 id: LEAD
 role: code-lead
-version: 15
+version: 16
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/ix-board/FR-057
@@ -117,7 +117,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | github.merges_beyond_reviewed_change | GitHub merged head and commits; review markers; `rebase` and `final-fix` records | Pull requests merged in the window whose merged head is not review-covered | none |
 | github.merges_without_covering_gate | GitHub files and merged head; gate, `rebase` and `final-fix` records | Historical: pull requests merged under the former policy that changed a non-Markdown file and whose merged head was not gate-covered, excluding historical LEAD-R11 waivers | none |
 | github.prs_ready_to_merge | GitHub pull requests and base branches; markers and records | Pull requests that were ready to merge at some time in the window and are not closed unmerged | none |
-| github.ready_prs_unmerged_over_hour | the same; merge time | Pull requests of `github.prs_ready_to_merge` merged, or still open at evaluation, more than 3600 seconds after becoming ready, leaving out pull requests waived for LEAD-R17 | none |
+| github.ready_prs_unmerged_over_hour | the same; merge time | Pull requests of `github.prs_ready_to_merge` merged, or still open at evaluation, more than 3600 seconds after becoming ready, leaving out pull requests waived for LEAD-R17 or held by an unfinished blocker of their ticket | none |
 | github.tags_cut | GitHub tags | Tags created in the window | none |
 | linear.unfinished_project_tags_without_reason | the same; tracker projects and tickets | Tags of `github.tags_cut` whose release names neither a project with every ticket done or canceled nor a ticket that gives one of the four reasons of LEAD-R33 | none |
 | hooks.role_turns | hook prompt events | Turns of the evaluated session in the window | none |
@@ -164,7 +164,7 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | LEAD-R14 | The code lead SHALL assign each available worker the next eligible item from its authorized lane scope in plan order within capacity. The orchestrator assigns lanes. | LEAD-O01 | idle-with-ready | Rubric row Agent recovery |
 | LEAD-R15 | The code lead SHALL report work as delivered only on confirmation by pull request or commit SHA. | LEAD-O01 | queued-as-delivered | Rubric row Delivery; strategy "Verify delivery" |
 | LEAD-R16 | The code lead SHALL NOT author code, spec or review changes itself. | LEAD-O01 | lead-does-the-work | Never code the change yourself, code-lead never list |
-| LEAD-R17 | Unless a repository, organization or user rule holds it, the code lead SHALL merge a pull request within one hour of its becoming ready to merge. | LEAD-O02 | reviewed-unmerged | Strategy "Merge-out first": reviewed work waiting to land |
+| LEAD-R17 | Unless a repository, organization or user rule or an unfinished blocker of its ticket holds it, the code lead SHALL merge a pull request within one hour of its becoming ready to merge. | LEAD-O02 | reviewed-unmerged | Strategy "Merge-out first": reviewed work waiting to land |
 | LEAD-R18 | The code lead SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour, and SHALL decide anything within its own work and record it on the ticket instead of asking. | LEAD-O01 | comms-noise | Status polls and progress messages between lanes, code-lead skill Communication |
 | LEAD-R19 | The code lead SHALL NOT require a gate record or waiver for omitting the per-pull-request aggregate gate. | LEAD-O04 | gate-ceremony | Merge without chasing main, owner 2026-11-29 |
 | LEAD-R20 | The code lead SHALL NOT use `merge-gate-recipe --preflight` or `--run`; its plain form MAY select targeted tests. | LEAD-O02 | aggregate-recipe | Merge without chasing main, owner 2026-11-29 |
@@ -187,53 +187,53 @@ evaluator query is open; `none` means no ix-board requirement defines it.
 | ID | Rule | Evidence source | Trigger | Method | Query or rubric | Reviewer | Comparator | Value | Unit | Cadence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LEAD-R01-E1 | LEAD-R01 | dev-team:ix-board-metric | linear.path_tickets_unblocked_at_window_start | deterministic | retro.path_closed | evaluator | >= | 1 | issues | daily |
-| LEAD-R01-E2 | LEAD-R01 | dev-team:linear | retro.path_remaining | judgement | rubric-code-lead@14#gate-progress | team-retro | >= | 2 | score | daily |
+| LEAD-R01-E2 | LEAD-R01 | dev-team:linear | retro.path_remaining | judgement | rubric-code-lead@15#gate-progress | team-retro | >= | 2 | score | daily |
 | LEAD-R02-E1 | LEAD-R02 | dev-team:github | github.review_ready_prs | deterministic | github.review_ready_prs_undispatched | evaluator | = | 0 | pull_requests | PT3H |
-| LEAD-R02-E2 | LEAD-R02 | dev-team:ix-board-metric | retro.prs_open | judgement | rubric-code-lead@14#review-flow | team-retro | >= | 2 | score | daily |
+| LEAD-R02-E2 | LEAD-R02 | dev-team:ix-board-metric | retro.prs_open | judgement | rubric-code-lead@15#review-flow | team-retro | >= | 2 | score | daily |
 | LEAD-R03-E1 | LEAD-R03 | dev-team:ix-board-metric | retro.wip_active | deterministic | retro.claims_without_movement | evaluator | = | 0 | issues | PT3H |
-| LEAD-R03-E2 | LEAD-R03 | dev-team:linear | retro.wip_active | judgement | rubric-code-lead@14#honest-state | team-retro | >= | 2 | score | daily |
+| LEAD-R03-E2 | LEAD-R03 | dev-team:linear | retro.wip_active | judgement | rubric-code-lead@15#honest-state | team-retro | >= | 2 | score | daily |
 | LEAD-R04-E1 | LEAD-R04 | dev-team:ix-board-metric | github.merged_prs | deterministic | retro.merged_open | evaluator | = | 0 | issues | PT3H |
 | LEAD-R05-E1 | LEAD-R05 | dev-team:ix-board-metric | retro.prs_open | deterministic | retro.review_round_policy_excess | evaluator | = | 0 | pull_requests | PT3H |
-| LEAD-R05-E2 | LEAD-R05 | dev-team:linear | retro.prs_open | judgement | rubric-code-lead@14#fix-rounds | team-retro | >= | 2 | score | daily |
-| LEAD-R06-E1 | LEAD-R06 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@14#gate-discipline | team-retro | >= | 2 | score | daily |
-| LEAD-R06-E2 | LEAD-R06 | dev-team:linear | linear.gate_records | judgement | rubric-code-lead@14#gate-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R05-E2 | LEAD-R05 | dev-team:linear | retro.prs_open | judgement | rubric-code-lead@15#fix-rounds | team-retro | >= | 2 | score | daily |
+| LEAD-R06-E1 | LEAD-R06 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@15#gate-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R06-E2 | LEAD-R06 | dev-team:linear | linear.gate_records | judgement | rubric-code-lead@15#gate-discipline | team-retro | >= | 2 | score | daily |
 | LEAD-R07-E1 | LEAD-R07 | dev-team:ix-board-metric | retro.prs_open | deterministic | retro.repin_only_prs | evaluator | = | 0 | pull_requests | daily |
-| LEAD-R07-E2 | LEAD-R07 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#pin-discipline | team-retro | >= | 2 | score | daily |
+| LEAD-R07-E2 | LEAD-R07 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#pin-discipline | team-retro | >= | 2 | score | daily |
 | LEAD-R08-E1 | LEAD-R08 | dev-team:linear | github.merged_prs | deterministic | linear.findings_open_at_merge | evaluator | = | 0 | findings | PT3H |
-| LEAD-R08-E2 | LEAD-R08 | dev-team:linear | github.merged_prs | judgement | rubric-code-lead@14#open-findings | team-retro | >= | 2 | score | daily |
+| LEAD-R08-E2 | LEAD-R08 | dev-team:linear | github.merged_prs | judgement | rubric-code-lead@15#open-findings | team-retro | >= | 2 | score | daily |
 | LEAD-R09-E1 | LEAD-R09 | dev-team:github | github.merged_prs | deterministic | github.merges_beyond_reviewed_change | evaluator | = | 0 | pull_requests | PT3H |
-| LEAD-R09-E2 | LEAD-R09 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@14#merge-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R09-E2 | LEAD-R09 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@15#merge-safety | team-retro | >= | 2 | score | daily |
 | LEAD-R10-E1 | LEAD-R10 | dev-team:linear | github.merged_prs | deterministic | linear.merged_prs_without_review_record | evaluator | = | 0 | pull_requests | PT3H |
-| LEAD-R11-E1 | LEAD-R11 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@14#gate-safety | team-retro | >= | 2 | score | daily |
-| LEAD-R11-E2 | LEAD-R11 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@14#gate-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R11-E1 | LEAD-R11 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@15#gate-safety | team-retro | >= | 2 | score | daily |
+| LEAD-R11-E2 | LEAD-R11 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@15#gate-safety | team-retro | >= | 2 | score | daily |
 | LEAD-R12-E1 | LEAD-R12 | dev-team:transcript | hooks.role_turns | deterministic | transcript.lead_extra_trees | evaluator | = | 0 | trees | dev-team:session-end |
-| LEAD-R12-E2 | LEAD-R12 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#one-directory | team-retro | >= | 2 | score | daily |
+| LEAD-R12-E2 | LEAD-R12 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#one-directory | team-retro | >= | 2 | score | daily |
 | LEAD-R13-E1 | LEAD-R13 | dev-team:ix-board-metric | hooks.role_turns | deterministic | retro.host_overcommit_units_max | evaluator | = | 0 | units | PT3H |
-| LEAD-R13-E2 | LEAD-R13 | dev-team:ix-board-metric | hooks.role_turns | judgement | rubric-code-lead@14#resources | team-retro | >= | 2 | score | daily |
+| LEAD-R13-E2 | LEAD-R13 | dev-team:ix-board-metric | hooks.role_turns | judgement | rubric-code-lead@15#resources | team-retro | >= | 2 | score | daily |
 | LEAD-R14-E1 | LEAD-R14 | dev-team:ix-board-metric | prom.ix_team_ready_issues | deterministic | retro.idle_with_ready | evaluator | = | 0 | lanes | PT3H |
-| LEAD-R14-E2 | LEAD-R14 | dev-team:ix-board-metric | prom.ix_team_ready_issues | judgement | rubric-code-lead@14#agent-recovery | team-retro | >= | 2 | score | daily |
-| LEAD-R15-E1 | LEAD-R15 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-code-lead@14#delivery | team-retro | >= | 2 | score | daily |
+| LEAD-R14-E2 | LEAD-R14 | dev-team:ix-board-metric | prom.ix_team_ready_issues | judgement | rubric-code-lead@15#agent-recovery | team-retro | >= | 2 | score | daily |
+| LEAD-R15-E1 | LEAD-R15 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-code-lead@15#delivery | team-retro | >= | 2 | score | daily |
 | LEAD-R16-E1 | LEAD-R16 | dev-team:transcript | hooks.role_turns | deterministic | transcript.lead_authored_edits | evaluator | = | 0 | edits | dev-team:session-end |
 | LEAD-R17-E1 | LEAD-R17 | dev-team:github | github.prs_ready_to_merge | deterministic | github.ready_prs_unmerged_over_hour | evaluator | = | 0 | pull_requests | PT3H |
-| LEAD-R17-E2 | LEAD-R17 | dev-team:github | github.prs_ready_to_merge | judgement | rubric-code-lead@14#merge-latency | team-retro | >= | 2 | score | daily |
-| LEAD-R18-E1 | LEAD-R18 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-code-lead@14#comms | team-retro | >= | 2 | score | daily |
-| LEAD-R19-E1 | LEAD-R19 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@14#gate-records | team-retro | >= | 2 | score | daily |
-| LEAD-R20-E1 | LEAD-R20 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@14#gate-recipe | team-retro | >= | 2 | score | daily |
-| LEAD-R21-E1 | LEAD-R21 | dev-team:linear | linear.waiver_records | judgement | rubric-code-lead@14#waivers | team-retro | >= | 2 | score | daily |
-| LEAD-R22-E1 | LEAD-R22 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#work-class | team-retro | >= | 2 | score | daily |
-| LEAD-R23-E1 | LEAD-R23 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#fold-open-pr | team-retro | >= | 2 | score | daily |
-| LEAD-R24-E1 | LEAD-R24 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#tripwires | team-retro | >= | 2 | score | daily |
-| LEAD-R25-E1 | LEAD-R25 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#named-wait | team-retro | >= | 2 | score | daily |
-| LEAD-R26-E1 | LEAD-R26 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@14#merge-check | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E1 | LEAD-R27 | dev-team:linear | linear.plan_items | judgement | rubric-code-lead@14#block-design-note | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E2 | LEAD-R27 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#block-tests | team-retro | >= | 2 | score | daily |
-| LEAD-R27-E3 | LEAD-R27 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@14#block-closure | team-retro | >= | 2 | score | daily |
-| LEAD-R28-E1 | LEAD-R28 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#no-needless-baseline | team-retro | >= | 2 | score | daily |
-| LEAD-R30-E1 | LEAD-R30 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@14#main-regression | team-retro | >= | 2 | score | daily |
-| LEAD-R31-E1 | LEAD-R31 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#continuation | team-retro | >= | 2 | score | daily |
-| LEAD-R32-E1 | LEAD-R32 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#worker-identity | team-retro | >= | 2 | score | daily |
-| LEAD-R29-E1 | LEAD-R29 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@14#triage | team-retro | >= | 2 | score | daily |
-| LEAD-R28-E2 | LEAD-R28 | dev-team:linear | linear.plan_items | judgement | rubric-code-lead@14#baseline-in-brief | team-retro | >= | 2 | score | daily |
+| LEAD-R17-E2 | LEAD-R17 | dev-team:github | github.prs_ready_to_merge | judgement | rubric-code-lead@15#merge-latency | team-retro | >= | 2 | score | daily |
+| LEAD-R18-E1 | LEAD-R18 | dev-team:transcript | transcript.outbound_messages | judgement | rubric-code-lead@15#comms | team-retro | >= | 2 | score | daily |
+| LEAD-R19-E1 | LEAD-R19 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@15#gate-records | team-retro | >= | 2 | score | daily |
+| LEAD-R20-E1 | LEAD-R20 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@15#gate-recipe | team-retro | >= | 2 | score | daily |
+| LEAD-R21-E1 | LEAD-R21 | dev-team:linear | linear.waiver_records | judgement | rubric-code-lead@15#waivers | team-retro | >= | 2 | score | daily |
+| LEAD-R22-E1 | LEAD-R22 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#work-class | team-retro | >= | 2 | score | daily |
+| LEAD-R23-E1 | LEAD-R23 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#fold-open-pr | team-retro | >= | 2 | score | daily |
+| LEAD-R24-E1 | LEAD-R24 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#tripwires | team-retro | >= | 2 | score | daily |
+| LEAD-R25-E1 | LEAD-R25 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#named-wait | team-retro | >= | 2 | score | daily |
+| LEAD-R26-E1 | LEAD-R26 | dev-team:github | github.merged_prs | judgement | rubric-code-lead@15#merge-check | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E1 | LEAD-R27 | dev-team:linear | linear.plan_items | judgement | rubric-code-lead@15#block-design-note | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E2 | LEAD-R27 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#block-tests | team-retro | >= | 2 | score | daily |
+| LEAD-R27-E3 | LEAD-R27 | dev-team:github | retro.prs_open | judgement | rubric-code-lead@15#block-closure | team-retro | >= | 2 | score | daily |
+| LEAD-R28-E1 | LEAD-R28 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#no-needless-baseline | team-retro | >= | 2 | score | daily |
+| LEAD-R30-E1 | LEAD-R30 | dev-team:transcript | github.merged_prs | judgement | rubric-code-lead@15#main-regression | team-retro | >= | 2 | score | daily |
+| LEAD-R31-E1 | LEAD-R31 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#continuation | team-retro | >= | 2 | score | daily |
+| LEAD-R32-E1 | LEAD-R32 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#worker-identity | team-retro | >= | 2 | score | daily |
+| LEAD-R29-E1 | LEAD-R29 | dev-team:transcript | hooks.role_turns | judgement | rubric-code-lead@15#triage | team-retro | >= | 2 | score | daily |
+| LEAD-R28-E2 | LEAD-R28 | dev-team:linear | linear.plan_items | judgement | rubric-code-lead@15#baseline-in-brief | team-retro | >= | 2 | score | daily |
 | LEAD-R33-E1 | LEAD-R33 | dev-team:linear | github.tags_cut | deterministic | linear.unfinished_project_tags_without_reason | evaluator | = | 0 | tags | daily |
 
 ## Rubric mapping
