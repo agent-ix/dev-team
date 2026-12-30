@@ -27,6 +27,12 @@ role_startup() {
     'export PATH BASH_ENV="${BASH_SOURCE[0]}"'
 }
 
+stop_command() {
+  local board=$1 program=$2 lane=$3 role=$4
+  printf '%s lead stop --program %s --lane %s --enforce --require-halt --role-state %s\n' \
+    "$(shell_word "$board")" "$program" "$(shell_word "$lane")" "$role"
+}
+
 link_file() {
   local source=$1 destination=$2
   if [[ -L $destination && $(readlink "$destination") == "$source" ]]; then
@@ -177,7 +183,7 @@ setup() {
   check_link "$board" "$board_link"
   shell_startup=$(role_startup "$role_bin")
   binding_config=$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")
-  stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
+  stop=$(stop_command "$board" "$program" "$lane" "$role")
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" --arg child "$child_hook_command" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
     def event($handlers): [{hooks:$handlers}];
@@ -297,7 +303,7 @@ launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
   local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
-  local role_bin board_link= board_target board_path pid
+  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -357,10 +363,25 @@ launch() {
   activation="$role_bin/codex-bash-env.board"
   bash_env="$role_bin/codex-bash-env"
   if [[ -e $activation || -L $activation ]]; then
-    [[ -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
-       -L $role_bin/ix-board && $(cat "$activation") == "$(readlink "$role_bin/ix-board")" ]] ||
+    [[ -d $role_bin && ! -L $role_bin && -O $role_bin &&
+       -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
+       -L $role_bin/ix-board ]] ||
+      die "The role-private Bash startup activation is invalid"
+    board_pin=$(cat "$activation")
+    [[ $board_pin == /* && $board_pin == "$(readlink "$role_bin/ix-board")" ]] ||
       die "The role-private Bash startup activation is invalid"
     check_config "$bash_env" "$(role_startup "$role_bin")"
+    program=$(jq -er '.program | strings | select(test("\\A[A-Za-z0-9_-]+\\z"))' "$binding") ||
+      die "Expected a configured role program"
+    relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
+      die "Expected configured role hooks"
+    stop=$(stop_command "$board_pin" "$program" "$lane" "$role")
+    jq -e --arg stop "$stop" --argjson relay "$relay_granted" '
+      .hooks.Stop | select(length == 1) | .[0].hooks |
+      .[-1] == {type:"command",command:$stop,timeout:8} and
+      (if $relay then length == 2 and .[0].type == "command" and .[0].timeout == 2
+       else length == 1 end)
+    ' "$home/hooks.json" >/dev/null || die "The native Stop hook does not match the pinned Board"
     board_link="$role_bin/ix-board"
     board_target=$(readlink -e -- "$board_link") || die "The pinned Board executable is unavailable"
     [[ -x $board_target ]] || die "The pinned Board executable is not executable"
