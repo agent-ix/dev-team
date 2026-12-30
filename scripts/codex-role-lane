@@ -305,6 +305,11 @@ verify_native_board() (
   herdr pane send-keys "$pane" '!' >/dev/null || exit 1
   herdr pane wait-output "$pane" --source visible --match 'Shell mode' --timeout 5000 >/dev/null || exit 1
   [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  if [[ $protected_resume == true ]]; then
+    info=$(herdr agent get "$pane") || exit 1
+    final_attachment=$(stock_resume_attachment "$pane" "$thread" <<<"$info") || exit 1
+    [[ $final_attachment == stock || $attachment == absent ]] || exit 1
+  fi
   herdr pane run "$pane" "$probe" >/dev/null || exit 1
 
   local started=$SECONDS
