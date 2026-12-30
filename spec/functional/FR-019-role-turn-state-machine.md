@@ -178,10 +178,22 @@ or resumed role before launch, so the native collector can verify its history.
 Setup SHALL validate existing role configuration before installing a generated
 role-private Bash startup file and its explicit activation marker. The startup
 file sources the inherited startup file, clears only an inherited `ix-board`
-function or alias, then prepends the role-private `ix-board` directory, whose
-executable link targets the same configured Board binary used by the Stop hook.
+function or alias, re-exports its private `BASH_ENV`, and prepends the
+role-private `ix-board` directory. Its executable link targets the same
+configured Board binary used by the Stop hook.
 Legacy homes SHALL retain their inherited startup until setup enables the
 generated startup file.
+
+When starting or resuming a role with the private startup activated, the
+launcher SHALL pin the role PATH and Bash startup in Codex's effective shell
+environment policy. The default model command shell SHALL resolve `ix-board`
+through the role link even when login or snapshot state would put the host
+Board first. Before reporting a successful launch, the launcher SHALL verify
+the resolved executable through a native shell action in the started Codex
+pane. The launcher SHALL require a fresh private readback attributable to that
+pane's unchanged foreground process and native thread. When a requested or
+observed native thread is available, the readback SHALL match it. If the
+readback is missing or mismatched, the launcher SHALL report a failure.
 
 The optional `child_dispatch` grant SHALL be accepted only for `code_lead`
 with `board_stop`, `herdr_session` and `relay`; it SHALL install native
@@ -209,6 +221,7 @@ coordinator decision through the configured relay and continue eligible work.
 | FR-019-AC-7 | A declared Herdr Codex worker role generates current role guidance and a native Stop guard bound to the exact role, lane and program. The optional `child_dispatch` grant is code-lead-only and installs paired native `spawn_agent` hooks on the pinned Board while preserving relay PostToolUse. Unlisted hooks are absent and an invalid definition produces no home. | Generator checks and focused native hook checks |
 | FR-019-AC-8 | A build wait yields only after native Stop verifies the live build and wake for the exact assignment and session, with no other assigned move pending. The role re-reads the build and case after the wake. A queued build, an unregistered wake or a pending move cannot justify yielding in `waiting`. | e2e-testing |
 | FR-019-AC-9 | A generated `code_lead` Codex home disables both `request_user_input` and `request_user_input_async`, independent of the `child_dispatch` grant. A configured lead's start and resume keep the tools disabled when trusted project configuration enables them. Generated coder and reviewer homes and launches omit this role setting. | e2e-testing |
+| FR-019-AC-10 | With private startup activated, a stock Codex tool and nested Bash resolve the exact role-private link to the Stop executable on start and resume even when inherited Bash startup puts a different Board first. Launch succeeds only after its native pane and thread return a fresh matching executable readback. | e2e-testing |
 
 For FR-019-AC-8, drive an admitted build through the native Stop and wake
 path. Retain the running attempt, active registration, accepted Stop, and

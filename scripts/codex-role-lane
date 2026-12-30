@@ -12,6 +12,27 @@ shell_word() {
   printf "'%s'" "${word//\'/\'\\\'\'}"
 }
 
+role_startup() {
+  local role_bin=$1
+  printf '%s\n' \
+    'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
+    '  _role_inherited=$(readlink -f -- "$CODEX_ROLE_INHERITED_BASH_ENV" 2>/dev/null || :)' \
+    '  _role_current=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || :)' \
+    '  if [[ -n $_role_inherited && $_role_inherited != "$_role_current" ]]; then source "$CODEX_ROLE_INHERITED_BASH_ENV"; fi' \
+    '  unset _role_inherited _role_current' \
+    'fi' \
+    'builtin unset -f ix-board 2>/dev/null || :' \
+    'builtin unalias ix-board 2>/dev/null || :' \
+    "PATH=$(shell_word "$role_bin")\${PATH:+:\$PATH}" \
+    'export PATH BASH_ENV="${BASH_SOURCE[0]}"'
+}
+
+stop_command() {
+  local board=$1 program=$2 lane=$3 role=$4
+  printf '%s lead stop --program %s --lane %s --enforce --require-halt --role-state %s\n' \
+    "$(shell_word "$board")" "$program" "$(shell_word "$lane")" "$role"
+}
+
 link_file() {
   local source=$1 destination=$2
   if [[ -L $destination && $(readlink "$destination") == "$source" ]]; then
@@ -160,19 +181,9 @@ setup() {
   bash_env="$role_bin/codex-bash-env"
   activation="$role_bin/codex-bash-env.board"
   check_link "$board" "$board_link"
-  shell_startup=$(printf '%s\n' \
-    'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
-    '  _role_inherited=$(readlink -f -- "$CODEX_ROLE_INHERITED_BASH_ENV" 2>/dev/null || :)' \
-    '  _role_current=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || :)' \
-    '  if [[ -n $_role_inherited && $_role_inherited != "$_role_current" ]]; then source "$CODEX_ROLE_INHERITED_BASH_ENV"; fi' \
-    '  unset _role_inherited _role_current' \
-    'fi' \
-    'builtin unset -f ix-board 2>/dev/null || :' \
-    'builtin unalias ix-board 2>/dev/null || :' \
-    "PATH=$(shell_word "$role_bin")\${PATH:+:\$PATH}" \
-    'export PATH')
+  shell_startup=$(role_startup "$role_bin")
   binding_config=$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")
-  stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
+  stop=$(stop_command "$board" "$program" "$lane" "$role")
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" --arg child "$child_hook_command" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
     def event($handlers): [{hooks:$handlers}];
@@ -239,10 +250,60 @@ session_start() {
   printf '%s' "$event" | "$relay" hook codex
 }
 
+native_codex_pid() {
+  local pane=$1 cwd=$2 model=$3 thread=$4
+  herdr pane process-info --pane "$pane" |
+    jq -er --arg pane "$pane" --arg cwd "$cwd" --arg model "$model" --arg thread "$thread" '
+      .result.process_info | select(.pane_id == $pane) |
+      [.foreground_processes[] | select(.name == "codex" and .cwd == $cwd and
+        (.argv | index("--no-daemon") != null and index($model) != null and
+          ($thread == "" or index($thread) != null)))] |
+      select(length == 1) | .[0].pid | select(type == "number" and . > 0)
+    '
+}
+
+verify_native_board() (
+  local pane=$1 cwd=$2 model=$3 thread=$4 pid=$5 board_link=$6 board_target=$7
+  local receipt_dir probe info observed_thread readback_thread resolved target
+  local agent_filter='.result.agent | select(.pane_id == $pane and .agent == "codex")'
+  receipt_dir=$(mktemp -d "${board_link%/*}/launch-proof.XXXXXXXX") || exit 1
+  trap 'rm -f -- "$receipt_dir/readback" "$receipt_dir/pending"; rmdir -- "$receipt_dir"' EXIT
+  probe='umask 077; resolved=$(command -v ix-board) && target=$(/usr/bin/readlink -e -- "$resolved") && '
+  probe+='printf "%s\\n" "$CODEX_THREAD_ID" "$resolved" "$target" > '
+  probe+="$(shell_word "$receipt_dir/pending") && /usr/bin/mv -- $(shell_word "$receipt_dir/pending") $(shell_word "$receipt_dir/readback")"
+
+  info=$(herdr agent get "$pane") || exit 1
+  observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | select(.agent_status == \"idle\" or .agent_status == \"done\") | .agent_session.value // \"\"" <<<"$info") || exit 1
+  [[ -z $thread || -z $observed_thread || $thread == "$observed_thread" ]] || exit 1
+  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  herdr pane send-keys "$pane" '!' >/dev/null || exit 1
+  herdr pane wait-output "$pane" --source visible --match 'Shell mode' --timeout 5000 >/dev/null || exit 1
+  [[ $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]] || exit 1
+  herdr pane run "$pane" "$probe" >/dev/null || exit 1
+
+  local started=$SECONDS
+  while [[ ! -e $receipt_dir/readback ]] && (( SECONDS - started < 12 )); do
+    sleep 0.2
+  done
+  [[ -f $receipt_dir/readback && ! -L $receipt_dir/readback && -O $receipt_dir/readback ]] || exit 1
+  {
+    IFS= read -r readback_thread && IFS= read -r resolved && IFS= read -r target
+  } < "$receipt_dir/readback" || exit 1
+  [[ $readback_thread =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ &&
+     ( -z $thread || $readback_thread == "$thread" ) &&
+     ( -z $observed_thread || $readback_thread == "$observed_thread" ) &&
+     $resolved == "$board_link" && $target == "$board_target" ]] || exit 1
+  info=$(herdr agent get "$pane") || exit 1
+  observed_thread=$(jq -er --arg pane "$pane" "$agent_filter | .agent_session.value // \"\"" <<<"$info") || exit 1
+  [[ ( -z $observed_thread || $readback_thread == "$observed_thread" ) &&
+     $(native_codex_pid "$pane" "$cwd" "$model" "$thread") == "$pid" ]]
+)
+
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
   local codex command caller info started argument binding socket lane role snapshot inherited_bash_env activation bash_env
+  local role_bin board_link= board_target board_path board_pin program stop relay_granted pid
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -266,6 +327,7 @@ launch() {
   codex=$(command -v codex)
   [[ $codex == /* && -x $codex ]] || die "Codex is unavailable"
   cwd=$(cd "$cwd" && pwd -P)
+  home=$(cd "$home" && pwd -P)
 
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   role=$(jq -er --arg socket "$socket" '
@@ -297,14 +359,34 @@ launch() {
   # ix-build uses explicit --owner when present; otherwise this lane-bound
   # environment wins over the host/cwd-derived fallback for Codex child tools.
   args=(/usr/bin/env "CODEX_HOME=$home" "IX_BUILD_OWNER=$lane")
-  activation="$home/.role-bin/codex-bash-env.board"
-  bash_env="$home/.role-bin/codex-bash-env"
+  role_bin="$home/.role-bin"
+  activation="$role_bin/codex-bash-env.board"
+  bash_env="$role_bin/codex-bash-env"
   if [[ -e $activation || -L $activation ]]; then
-    [[ -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
-       -L $home/.role-bin/ix-board && $(cat "$activation") == "$(readlink "$home/.role-bin/ix-board")" ]] ||
+    [[ -d $role_bin && ! -L $role_bin && -O $role_bin &&
+       -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
+       -L $role_bin/ix-board ]] ||
       die "The role-private Bash startup activation is invalid"
-    args+=("BASH_ENV=$bash_env"
-      "CODEX_ROLE_INHERITED_BASH_ENV=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}")
+    board_pin=$(cat "$activation")
+    [[ $board_pin == /* && $board_pin == "$(readlink "$role_bin/ix-board")" ]] ||
+      die "The role-private Bash startup activation is invalid"
+    check_config "$bash_env" "$(role_startup "$role_bin")"
+    program=$(jq -er '.program | strings | select(test("\\A[A-Za-z0-9_-]+\\z"))' "$binding") ||
+      die "Expected a configured role program"
+    relay_granted=$(jq -er '(.hooks | index("relay") != null) | tostring' "$binding") ||
+      die "Expected configured role hooks"
+    stop=$(stop_command "$board_pin" "$program" "$lane" "$role")
+    jq -e --arg stop "$stop" --argjson relay "$relay_granted" '
+      .hooks.Stop | select(length == 1) | .[0].hooks |
+      .[-1] == {type:"command",command:$stop,timeout:8} and
+      (if $relay then length == 2 and .[0].type == "command" and .[0].timeout == 2
+       else length == 1 end)
+    ' "$home/hooks.json" >/dev/null || die "The native Stop hook does not match the pinned Board"
+    board_link="$role_bin/ix-board"
+    board_target=$(readlink -e -- "$board_link") || die "The pinned Board executable is unavailable"
+    [[ -x $board_target ]] || die "The pinned Board executable is not executable"
+    board_path="$role_bin${PATH:+:$PATH}"
+    args+=("PATH=$board_path" "BASH_ENV=$bash_env" "CODEX_ROLE_INHERITED_BASH_ENV=$inherited_bash_env")
   fi
   if [[ -n $board_cache ]]; then args+=("IX_BOARD_CACHE_PATH=$board_cache"); fi
   args+=("$codex")
@@ -312,6 +394,14 @@ launch() {
   args+=(--no-daemon -C "$cwd" -m "$model" -c "model_reasoning_effort=$effort" -s "$sandbox" -a "$approval")
   if [[ $role == code_lead ]]; then
     args+=(-c tools.experimental_request_user_input.enabled=false)
+  fi
+  if [[ -n $board_link ]]; then
+    # A stock shell snapshot can restore Bash startup and PATH from the login
+    # shell. These explicit overrides also apply when the snapshot is replayed.
+    args+=(-c allow_login_shell=false -c features.shell_snapshot=true
+      -c "shell_environment_policy.set.PATH=$(jq -n --arg value "$board_path" '$value')"
+      -c "shell_environment_policy.set.BASH_ENV=$(jq -n --arg value "$bash_env" '$value')"
+      -c "shell_environment_policy.set.CODEX_ROLE_INHERITED_BASH_ENV=$(jq -n --arg value "$inherited_bash_env" '$value')")
   fi
   if [[ -n $thread ]]; then args+=("$thread"); fi
   command="cd $(shell_word "$cwd") && "
@@ -323,14 +413,14 @@ launch() {
   started=$SECONDS
   while (( SECONDS - started < 30 )); do
     if info=$(herdr agent get "$pane" 2>/dev/null) &&
-      jq -e --arg pane "$pane" '.result.agent | .pane_id == $pane and .agent == "codex"' <<<"$info" >/dev/null &&
-      info=$(herdr pane process-info --pane "$pane") &&
-      jq -e --arg pane "$pane" --arg cwd "$cwd" --arg model "$model" --arg thread "$thread" '
-        .result.process_info | .pane_id == $pane and
-        any(.foreground_processes[];
-          .name == "codex" and .cwd == $cwd and
-          (.argv | index("--no-daemon") != null and index($model) != null and
-            ($thread == "" or index($thread) != null)))' <<<"$info" >/dev/null; then
+      jq -e --arg pane "$pane" --arg board "$board_link" '
+        .result.agent | .pane_id == $pane and .agent == "codex" and
+        ($board == "" or .agent_status == "idle" or .agent_status == "done")
+      ' <<<"$info" >/dev/null && pid=$(native_codex_pid "$pane" "$cwd" "$model" "$thread"); then
+      if [[ -n $board_link ]]; then
+        verify_native_board "$pane" "$cwd" "$model" "$thread" "$pid" "$board_link" "$board_target" ||
+          die "Codex started in $pane but its native Board path could not be verified. Inspect that pane before retrying."
+      fi
       herdr agent rename "$pane" "$name"
       return
     fi

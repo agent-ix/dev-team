@@ -1,4 +1,4 @@
-//! Confined stock-Codex regression for FR-019-AC-7 and FR-019-AC-9.
+//! Confined stock-Codex regression for FR-019-AC-7, FR-019-AC-9 and FR-019-AC-10.
 //! Compile through ix-build with rustc, then pass the launcher and an empty private fixture directory.
 
 use std::env;
@@ -10,13 +10,24 @@ use std::process::{Command, Stdio};
 
 const OVERRIDE: &str = "tools.experimental_request_user_input.enabled=false";
 const THREAD: &str = "00000000-0000-0000-0000-000000000001";
-const MODEL: &str = "gpt-5.1";
+const MODEL: &str = "model with spaces";
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
-        "codex" => fs::write(env::var("ROLE_TEST_ARGS").unwrap(), args[1..].join("\n")).unwrap(),
+        "codex" => {
+            let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
+            fs::write(&capture, args[1..].join("\n")).unwrap();
+            let environment = [
+                "IX_BUILD_OWNER",
+                "CODEX_HOME",
+                "BASH_ENV",
+                "CODEX_ROLE_INHERITED_BASH_ENV",
+            ]
+            .map(|key| env::var(key).unwrap_or_default());
+            fs::write(capture.with_extension("env"), environment.join("\n")).unwrap();
+        }
         _ => verify(Path::new(&args[1]), Path::new(&args[2])),
     }
 }
@@ -33,9 +44,31 @@ fn herdr(args: &[String]) {
         ),
         ["agent", "list"] => println!(r#"{{"result":{{"agents":[]}}}}"#),
         ["agent", "get", "w1:p1"] => {
-            println!(r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex"}}}}}}"#)
+            println!(
+                r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex","agent_status":"idle","agent_session":{{"value":"{THREAD}"}}}}}}}}"#
+            )
         }
-        ["agent", "rename", "w1:p1", "worker"] => assert!(capture.is_file()),
+        ["agent", "rename", "w1:p1", "worker"] => {
+            if env::var_os("ROLE_TEST_LEGACY").is_none() {
+                assert_eq!(
+                    fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                    "proof"
+                );
+            } else {
+                assert!(!capture.with_extension("mode").exists());
+            }
+            fs::write(capture.with_extension("named"), "worker").unwrap();
+        }
+        ["pane", "send-keys", "w1:p1", "!"] => {
+            fs::write(capture.with_extension("mode"), "shell").unwrap();
+        }
+        ["pane", "wait-output", "w1:p1", "--source", "visible", "--match", "Shell mode", "--timeout", "5000"] =>
+        {
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "shell"
+            );
+        }
         ["pane", "process-info", "--pane", "w1:p1"] if !capture.exists() => {
             println!(
                 r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","shell_pid":1,"foreground_processes":[{{"pid":1}}]}}}}}}"#
@@ -44,8 +77,44 @@ fn herdr(args: &[String]) {
         ["pane", "process-info", "--pane", "w1:p1"] => {
             let cwd = env::var("ROLE_TEST_CWD").unwrap();
             println!(
-                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":2,"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
             );
+        }
+        ["pane", "run", "w1:p1", command] if capture.exists() => {
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                "shell"
+            );
+            let home = PathBuf::from(env::var("ROLE_TEST_HOME").unwrap());
+            let mut shell = Command::new("bash");
+            shell.env("CODEX_THREAD_ID", THREAD);
+            if env::var_os("ROLE_TEST_WRONG_BOARD").is_none() {
+                shell.env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
+                let nested = shell
+                    .args([
+                        "-c",
+                        "bash -c 'command -v ix-board; printf \"%s\\n\" \"$BASH_ENV\"'",
+                    ])
+                    .output()
+                    .unwrap();
+                assert!(nested.status.success());
+                assert_eq!(
+                    String::from_utf8(nested.stdout).unwrap(),
+                    format!(
+                        "{}/.role-bin/ix-board\n{}/.role-bin/codex-bash-env\n",
+                        home.display(),
+                        home.display()
+                    )
+                );
+                shell = Command::new("bash");
+                shell
+                    .env("CODEX_THREAD_ID", THREAD)
+                    .env("BASH_ENV", home.join(".role-bin/codex-bash-env"));
+            } else {
+                shell.env_remove("BASH_ENV");
+            }
+            assert!(shell.args(["-c", command]).status().unwrap().success());
+            fs::write(capture.with_extension("mode"), "proof").unwrap();
         }
         ["pane", "run", "w1:p1", command] => {
             assert!(Command::new("bash")
@@ -61,7 +130,7 @@ fn herdr(args: &[String]) {
 fn verify(launcher: &Path, root: &Path) {
     let bin = root.join("bin");
     let host = root.join("host");
-    let project = root.join("project");
+    let project = root.join("project with spaces");
     fs::create_dir(&bin).unwrap();
     fs::create_dir(&host).unwrap();
     fs::create_dir_all(project.join(".codex")).unwrap();
@@ -75,8 +144,11 @@ fn verify(launcher: &Path, root: &Path) {
     let fixture = env::current_exe().unwrap();
     symlink(&fixture, bin.join("herdr")).unwrap();
     symlink(&fixture, bin.join("codex")).unwrap();
+    symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
+    let inherited = root.join("inherited-bash");
+    fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\n")).unwrap();
     let path = env::join_paths(
-        [bin]
+        [bin.clone()]
             .into_iter()
             .chain(env::split_paths(&env::var_os("PATH").unwrap())),
     )
@@ -101,6 +173,22 @@ fn verify(launcher: &Path, root: &Path) {
                 .env("ROLE_TEST_ARGS", root.join("setup.args"))
                 .env_remove("BASH_ENV")
                 .env_remove("CODEX_ROLE_INHERITED_BASH_ENV");
+            command
+        };
+        let launch = |capture: &Path, thread| {
+            let mut command = launcher_command();
+            command
+                .env("ROLE_TEST_ARGS", capture)
+                .env("ROLE_TEST_HOME", &home)
+                .env("ROLE_TEST_CWD", &project);
+            command.env("IX_BUILD_OWNER", "wrong-host-owner");
+            command
+                .arg("launch")
+                .arg(&home)
+                .args(["w1:p1", "worker"])
+                .arg(&project)
+                .args([MODEL, "medium"])
+                .args(thread);
             command
         };
         assert!(launcher_command()
@@ -137,23 +225,49 @@ fn verify(launcher: &Path, root: &Path) {
         );
 
         // FR-019-AC-9. Test the argument vectors actually emitted for start and resume.
-        for (mode, thread) in [("start", None), ("resume", Some(THREAD))] {
+        for (mode, thread) in [
+            ("start", None),
+            ("resume", Some(THREAD)),
+            ("wrong-board", None),
+        ] {
             let capture = root.join(format!("{role}-{mode}.args"));
-            let mut command = launcher_command();
-            command
-                .env("ROLE_TEST_ARGS", &capture)
-                .env("ROLE_TEST_CWD", &project);
-            command
-                .arg("launch")
-                .arg(&home)
-                .args(["w1:p1", "worker"])
-                .arg(&project)
-                .args([MODEL, "medium"]);
-            command.args(thread);
+            let mut command = launch(&capture, thread);
+            if mode == "wrong-board" {
+                let output = command.env("ROLE_TEST_WRONG_BOARD", "1").output().unwrap();
+                assert!(!output.status.success());
+                assert!(String::from_utf8_lossy(&output.stderr)
+                    .contains("native Board path could not be verified"));
+                assert_eq!(
+                    fs::read_to_string(capture.with_extension("mode")).unwrap(),
+                    "proof"
+                );
+                assert!(!capture.with_extension("named").exists());
+                continue;
+            }
+            command.env("CODEX_ROLE_INHERITED_BASH_ENV", &inherited);
             assert!(command.status().unwrap().success());
+            assert!(capture.with_extension("named").is_file());
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("env")).unwrap(),
+                format!(
+                    "titan:test:worker\n{}\n{}/.role-bin/codex-bash-env\n{}",
+                    home.display(),
+                    home.display(),
+                    inherited.display()
+                )
+            );
             let captured = fs::read_to_string(&capture).unwrap();
             let argv: Vec<_> = captured.lines().collect();
             assert_eq!(argv.first().copied() == Some("resume"), thread.is_some());
+            assert!(argv
+                .windows(2)
+                .any(|pair| pair == ["-c", "allow_login_shell=false"]));
+            assert!(argv
+                .windows(2)
+                .any(|pair| pair[0] == "-c"
+                    && pair[1].starts_with("shell_environment_policy.set.PATH=")));
+            assert!(argv.windows(2).any(|pair| pair[0] == "-c"
+                && pair[1].starts_with("shell_environment_policy.set.BASH_ENV=")));
             let override_arg = argv
                 .windows(2)
                 .find_map(|pair| (pair == ["-c", OVERRIDE]).then_some(pair[1]));
@@ -164,6 +278,76 @@ fn verify(launcher: &Path, root: &Path) {
                 Some(if is_lead { "false" } else { "true" })
             );
         }
+
+        if role != "reviewer" {
+            continue;
+        }
+        let role_bin = home.join(".role-bin");
+        let bootstrap = role_bin.join("codex-bash-env");
+        let alias = root.join("private-startup-alias");
+        symlink(&bootstrap, &alias).unwrap();
+        for (mode, overridden) in [
+            ("suppressed", Path::new("")),
+            ("self-alias", alias.as_path()),
+        ] {
+            let capture = root.join(format!("{mode}.args"));
+            assert!(launch(&capture, None)
+                .env("CODEX_ROLE_INHERITED_BASH_ENV", overridden)
+                .status()
+                .unwrap()
+                .success());
+            assert!(capture.with_extension("named").is_file());
+        }
+
+        let role_board = role_bin.join("ix-board");
+        fs::remove_file(&role_board).unwrap();
+        symlink("/usr/bin/false", &role_board).unwrap();
+        fs::write(role_bin.join("codex-bash-env.board"), "/usr/bin/false\n").unwrap();
+        let capture = root.join("mismatched-stop.args");
+        let failed = launch(&capture, None).output().unwrap();
+        assert!(!failed.status.success());
+        assert!(String::from_utf8_lossy(&failed.stderr)
+            .contains("native Stop hook does not match the pinned Board"));
+        assert!(!capture.exists());
+
+        fs::remove_dir_all(&role_bin).unwrap();
+        let legacy_config = home.join(".bash_env");
+        fs::write(&legacy_config, "# original startup\n").unwrap();
+        let upgrade = launcher_command()
+            .arg("setup")
+            .arg(&home)
+            .arg(&definition)
+            .arg("/usr/bin/false")
+            .args(extra_args)
+            .arg(&host)
+            .output()
+            .unwrap();
+        assert!(!upgrade.status.success());
+        assert!(String::from_utf8_lossy(&upgrade.stderr).contains("Role configuration differs"));
+        assert!(!role_bin.exists());
+        let capture = root.join("legacy.args");
+        assert!(launch(&capture, None)
+            .env("ROLE_TEST_LEGACY", "1")
+            .env("BASH_ENV", &inherited)
+            .status()
+            .unwrap()
+            .success());
+        let environment = fs::read_to_string(capture.with_extension("env")).unwrap();
+        assert_eq!(
+            environment,
+            format!(
+                "titan:test:worker\n{}\n{}\n",
+                home.display(),
+                inherited.display()
+            )
+        );
+        assert!(!fs::read_to_string(&capture)
+            .unwrap()
+            .contains("shell_environment_policy.set.PATH"));
+        assert_eq!(
+            fs::read_to_string(legacy_config).unwrap(),
+            "# original startup\n"
+        );
     }
     println!("Codex generated prompt and effective role launch configuration: PASS");
 }
