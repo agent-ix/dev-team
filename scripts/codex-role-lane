@@ -33,6 +33,23 @@ write_config() {
   fi
 }
 
+check_config() {
+  local path=$1 content=$2
+  if [[ -L $path || ( -e $path && ! -f $path ) ]]; then
+    die "Expected role configuration file at $path"
+  fi
+  if [[ -e $path ]]; then
+    cmp -s "$path" <(printf '%s\n' "$content") || die "Role configuration differs at $path"
+  fi
+}
+
+check_link() {
+  local source=$1 destination=$2
+  [[ ! -L $destination && ! -e $destination ]] ||
+    [[ -L $destination && $(readlink "$destination") == "$source" ]] ||
+    die "Role link differs at $destination"
+}
+
 herdr_socket() {
   herdr status server --json |
     jq -er 'select(.running == true and .compatible == true) | .socket | strings | select(startswith("/"))'
@@ -67,6 +84,7 @@ setup() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 definition_file=$2 board=$3 relay=$4 association=$5 host_home=$6
   local rollout=${7:-} relative skill hooks stop role_instructions role_bin bash_env shell_startup
+  local activation board_link binding_config config_content
   local script repo socket definition program lane role relay_command= session_start=
   [[ $home == /* && $host_home == /* && ! -L $home ]] || die "Use absolute role and host home paths"
   [[ -f $definition_file && -r $definition_file ]] || die "Supply a readable role definition file"
@@ -119,19 +137,22 @@ setup() {
   role_bin="$home/.role-bin"
   [[ ! -L $role_bin && ( ! -e $role_bin || -d $role_bin ) ]] ||
     die "Expected a role-private directory at $role_bin"
-  mkdir -p "$role_bin"
-  chmod 700 "$role_bin"
-  link_file "$board" "$role_bin/ix-board"
-  bash_env="$home/.bash_env"
+  board_link="$role_bin/ix-board"
+  bash_env="$role_bin/codex-bash-env"
+  activation="$role_bin/codex-bash-env.board"
+  check_link "$board" "$board_link"
   shell_startup=$(printf '%s\n' \
-    'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV:-} && ${CODEX_ROLE_INHERITED_BASH_ENV} != "${BASH_ENV:-}" && -r ${CODEX_ROLE_INHERITED_BASH_ENV} ]]; then' \
-    '  source "$CODEX_ROLE_INHERITED_BASH_ENV"' \
+    'if [[ -n ${CODEX_ROLE_INHERITED_BASH_ENV-} && -r $CODEX_ROLE_INHERITED_BASH_ENV ]]; then' \
+    '  _role_inherited=$(readlink -f -- "$CODEX_ROLE_INHERITED_BASH_ENV" 2>/dev/null || :)' \
+    '  _role_current=$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || :)' \
+    '  if [[ -n $_role_inherited && $_role_inherited != "$_role_current" ]]; then source "$CODEX_ROLE_INHERITED_BASH_ENV"; fi' \
+    '  unset _role_inherited _role_current' \
     'fi' \
+    'builtin unset -f ix-board 2>/dev/null || :' \
+    'builtin unalias ix-board 2>/dev/null || :' \
     "PATH=$(shell_word "$role_bin")\${PATH:+:\$PATH}" \
     'export PATH')
-  write_config "$bash_env" "$shell_startup"
-
-  write_config "$home/.codex-role-lane.json" "$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")"
+  binding_config=$(jq --arg socket "$socket" '. + {socket:$socket}' <<<"$definition")
   stop="$(shell_word "$board") lead stop --program $program --lane $(shell_word "$lane") --enforce --require-halt --role-state $role"
   hooks=$(jq -n --arg stop "$stop" --arg relay "$relay_command" --arg session_start "$session_start" '
     def handler($command; $timeout): {type:"command", command:$command, timeout:$timeout};
@@ -144,8 +165,21 @@ setup() {
       (if $relay == "" then {} else
         {UserPromptSubmit:event($relay_handlers), PostToolUse:event($relay_handlers)} end)
     )}')
-  write_config "$home/config.toml" "cli_auth_credentials_store = \"file\"
+  config_content="cli_auth_credentials_store = \"file\"
 developer_instructions = $role_instructions"
+
+  # Validate all immutable generated files and links before creating the opt-in
+  # startup path. A failed upgrade must leave an existing launch environment intact.
+  check_config "$home/.codex-role-lane.json" "$binding_config"
+  check_config "$home/config.toml" "$config_content"
+  check_config "$home/hooks.json" "$hooks"
+  check_config "$bash_env" "$shell_startup"
+  check_config "$activation" "$board"
+  check_link "$host_home/auth.json" "$home/auth.json"
+  check_link "$host_home/auth.lock" "$home/auth.lock"
+
+  write_config "$home/.codex-role-lane.json" "$binding_config"
+  write_config "$home/config.toml" "$config_content"
   write_config "$home/hooks.json" "$hooks"
   link_file "$host_home/auth.json" "$home/auth.json"
   link_file "$host_home/auth.lock" "$home/auth.lock"
@@ -153,6 +187,14 @@ developer_instructions = $role_instructions"
     mkdir -p "$home/sessions/${relative%/*}"
     link_file "$rollout" "$home/sessions/$relative"
   fi
+
+  mkdir -p "$role_bin"
+  chmod 700 "$role_bin"
+  link_file "$board" "$board_link"
+  write_config "$bash_env" "$shell_startup"
+  # This marker is the sole launch opt-in and is written only after the
+  # configured Board link and startup file are ready.
+  write_config "$activation" "$board"
 }
 
 session_start() {
@@ -167,7 +209,7 @@ session_start() {
 launch() {
   [[ $# == 6 || $# == 7 ]] || usage
   local home=$1 pane=$2 name=$3 cwd=$4 model=$5 effort=$6 thread=${7:-}
-  local codex command caller info started argument binding socket lane snapshot inherited_bash_env
+  local codex command caller info started argument binding socket lane snapshot inherited_bash_env activation bash_env
   local sandbox=${CODEX_ROLE_SANDBOX_MODE:-workspace-write}
   local approval=${CODEX_ROLE_APPROVAL_POLICY:-on-request}
   local board_cache=${CODEX_ROLE_BOARD_CACHE_PATH:-}
@@ -197,7 +239,7 @@ launch() {
     die "This role home belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
   local -x HERDR_SOCKET_PATH="$socket"
-  inherited_bash_env=${CODEX_ROLE_INHERITED_BASH_ENV:-${BASH_ENV:-}}
+  inherited_bash_env=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}
   snapshot=$(herdr api snapshot)
   jq -e --arg pane "$pane" --arg lane "$lane" '
     ($lane | split(":")) as [$server, $workspace, $tab] |
@@ -220,11 +262,14 @@ launch() {
   # ix-build uses explicit --owner when present; otherwise this lane-bound
   # environment wins over the host/cwd-derived fallback for Codex child tools.
   args=(/usr/bin/env "CODEX_HOME=$home" "IX_BUILD_OWNER=$lane")
-  # Older role homes do not have the private startup file. Keep their inherited
-  # shell startup intact until the normal setup step upgrades the home.
-  if [[ -f $home/.bash_env && ! -L $home/.bash_env ]]; then
-    args+=("BASH_ENV=$home/.bash_env"
-      "CODEX_ROLE_INHERITED_BASH_ENV=$inherited_bash_env")
+  activation="$home/.role-bin/codex-bash-env.board"
+  bash_env="$home/.role-bin/codex-bash-env"
+  if [[ -e $activation || -L $activation ]]; then
+    [[ -f $activation && ! -L $activation && -f $bash_env && ! -L $bash_env &&
+       -L $home/.role-bin/ix-board && $(cat "$activation") == "$(readlink "$home/.role-bin/ix-board")" ]] ||
+      die "The role-private Bash startup activation is invalid"
+    args+=("BASH_ENV=$bash_env"
+      "CODEX_ROLE_INHERITED_BASH_ENV=${CODEX_ROLE_INHERITED_BASH_ENV-${BASH_ENV:-}}")
   fi
   if [[ -n $board_cache ]]; then args+=("IX_BOARD_CACHE_PATH=$board_cache"); fi
   args+=("$codex")

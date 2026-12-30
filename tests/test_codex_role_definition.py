@@ -57,14 +57,14 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         self.definition.write_text(json.dumps(definition))
         return definition
 
-    def generate(self, relay="-", herdr_hook="-", home=None):
+    def generate(self, relay="-", herdr_hook="-", home=None, board=None):
         return subprocess.run(
             [
                 GENERATOR,
                 "setup",
                 home or self.home,
                 self.definition,
-                self.board,
+                board or self.board,
                 relay,
                 herdr_hook,
                 self.host,
@@ -203,8 +203,15 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         launch_env = self.env.copy()
         self.make_helper("ix-board", "exit 0\n")
         inherited_bash_env = self.root / "host-bash-env"
+        inherited_marker = self.root / "host-bash-env-sourced"
         inherited_bash_env.write_text(
-            f"PATH={shlex.quote(str(self.binaries))}:${{PATH}}\nexport PATH\n"
+            f'''printf 'sourced\\n' >> {shlex.quote(str(inherited_marker))}
+PATH={shlex.quote(str(self.binaries))}:${{PATH}}
+export PATH
+ix-board() {{ :; }}
+shopt -s expand_aliases
+alias ix-board='echo wrong-board'
+'''
         )
         launch_env.update(
             {
@@ -240,7 +247,7 @@ esac
         self.make_helper("herdr", herdr)
         self.make_helper(
             "codex",
-            '''printf "%s\\n%s\\n" "$IX_BUILD_OWNER" "$CODEX_HOME" > "$ROLE_ENV_CAPTURE"
+                '''printf "%s\\n%s\\n%s\\n%s\\n" "$IX_BUILD_OWNER" "$CODEX_HOME" "${BASH_ENV:-}" "${CODEX_ROLE_INHERITED_BASH_ENV:-}" > "$ROLE_ENV_CAPTURE"
 printf "%s\\0" "$@" > "$ROLE_ARGV_CAPTURE"
 bash -c 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$board"' >> "$ROLE_SHELL_CAPTURE"
 bash -lc 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$board"' >> "$ROLE_SHELL_CAPTURE"
@@ -273,7 +280,10 @@ bash -lc 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$boar
                 timeout=5,
             )
             self.assertEqual(launched.returncode, 0, launched.stderr)
-            self.assertEqual(env_capture.read_text().splitlines(), [LANE, str(self.home)])
+            self.assertEqual(
+                env_capture.read_text().splitlines(),
+                    [LANE, str(self.home), str(self.home / ".role-bin/codex-bash-env"), str(inherited_bash_env)],
+            )
             self.assertEqual(
                 shell_capture.read_text().splitlines(),
                 [str(self.home / ".role-bin/ix-board"), self.board] * 2,
@@ -286,9 +296,22 @@ bash -lc 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$boar
             if resume_thread:
                 self.assertIn(resume_thread.encode(), argv)
 
+        self.assertEqual(len(inherited_marker.read_text().splitlines()), 8)
+
         # A role home created before the private startup file existed must
         # retain its inherited startup until setup is run again.
-        (self.home / ".bash_env").unlink()
+        shutil.rmtree(self.home / ".role-bin")
+        legacy_bash_env = self.home / ".bash_env"
+        legacy_bash_env.write_text("# preserved legacy startup\n")
+        board_b = self.make_helper("board B")
+        attempted_upgrade = self.generate(board=board_b)
+        self.assertNotEqual(attempted_upgrade.returncode, 0)
+        self.assertIn("Role configuration differs", attempted_upgrade.stderr)
+        self.assertEqual(legacy_bash_env.read_text(), "# preserved legacy startup\n")
+        self.assertFalse((self.home / ".role-bin").exists())
+        inherited_bash_env.write_text(
+            f"PATH={shlex.quote(str(self.binaries))}:${{PATH}}\nexport PATH\n"
+        )
         (self.binaries / "ix-board").unlink()
         (self.binaries / "ix-board").symlink_to(self.board)
         state.unlink()
@@ -304,9 +327,59 @@ bash -lc 'board=$(command -v ix-board); printf "%s\\n" "$board"; readlink "$boar
         )
         self.assertEqual(launched.returncode, 0, launched.stdout + launched.stderr)
         self.assertEqual(
+            env_capture.read_text().splitlines(),
+            [LANE, str(self.home), str(inherited_bash_env), ""],
+        )
+        self.assertEqual(
             shell_capture.read_text().splitlines(),
             [str(self.binaries / "ix-board"), self.board] * 2,
         )
+
+        # A second role can explicitly suppress an inherited startup; a
+        # symlink alias to its own startup must also avoid recursive sourcing.
+        second_home = self.root / "second role"
+        self.define("reviewer", ["board_stop"])
+        board_b = self.make_helper("board B")
+        setup = self.generate(home=second_home, board=board_b)
+        self.assertEqual(setup.returncode, 0, setup.stderr)
+        state.unlink()
+        shell_capture.unlink()
+        launch_env["CODEX_ROLE_INHERITED_BASH_ENV"] = ""
+        launched = subprocess.run(
+            [str(GENERATOR), "launch", str(second_home), "w1:p1", "role-agent",
+             str(checkout), model, "high"],
+            env=launch_env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(launched.returncode, 0, launched.stdout + launched.stderr)
+        self.assertEqual(
+            env_capture.read_text().splitlines(),
+            [LANE, str(second_home), str(second_home / ".role-bin/codex-bash-env"), ""],
+        )
+        self.assertEqual(
+            shell_capture.read_text().splitlines(),
+            [str(second_home / ".role-bin/ix-board"), board_b] * 2,
+        )
+        marker_count = len(inherited_marker.read_text().splitlines())
+
+        state.unlink()
+        shell_capture.unlink()
+        startup = second_home / ".role-bin/codex-bash-env"
+        startup_alias = self.root / "startup-alias"
+        startup_alias.symlink_to(startup)
+        launch_env["CODEX_ROLE_INHERITED_BASH_ENV"] = str(startup_alias)
+        launched = subprocess.run(
+            [str(GENERATOR), "launch", str(second_home), "w1:p1", "role-agent",
+             str(checkout), model, "high"],
+            env=launch_env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        self.assertEqual(launched.returncode, 0, launched.stdout + launched.stderr)
+        self.assertEqual(len(inherited_marker.read_text().splitlines()), marker_count)
 
 
 if __name__ == "__main__":
