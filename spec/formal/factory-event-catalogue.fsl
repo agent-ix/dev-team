@@ -10,11 +10,15 @@ enum ReviewOutcome { Accepted, ChangesRequested, NotRequired }
 record NumberCase { eventNumber: Integer; declared: Boolean; }
 
 function knownNumber using v(n: Integer): Boolean pure {
-  (n >= 1 and n <= 331) or n = 333
+  (n >= 1 and n <= 332)
     or (n >= 340 and n <= 344) or (n >= 360 and n <= 414)
     or (n = 420 or (n >= 422 and n <= 429)) or (n >= 440 and n <= 447)
     or (n >= 460 and n <= 474) or (n >= 480 and n <= 495)
     or (n >= 500 and n <= 512)
+}
+
+function schemaVersionKnown using v(n: Integer, schemaVersion: String): Boolean pure {
+  knownNumber(n) and (if n = 332 then schemaVersion = "2" else schemaVersion = "1")
 }
 
 function admit using v(known: Boolean, schemaKnown: Boolean, producerAuthentic: Boolean,
@@ -366,8 +370,8 @@ function sourceCases using v(): Sequence<NumberCase>[512, 512] pure {
     NumberCase {eventNumber: 329, declared: true},
     NumberCase {eventNumber: 330, declared: true},
     NumberCase {eventNumber: 331, declared: true},
-    NumberCase {eventNumber: 332, declared: false},
-    NumberCase {eventNumber: 333, declared: true},
+    NumberCase {eventNumber: 332, declared: true},
+    NumberCase {eventNumber: 333, declared: false},
     NumberCase {eventNumber: 334, declared: false},
     NumberCase {eventNumber: 335, declared: false},
     NumberCase {eventNumber: 336, declared: false},
@@ -622,50 +626,81 @@ function checkBuildPayloadBranches using v(): Boolean pure {
   )))))))
 }
 
-enum UptakeProof { RoleTurnStart, UnboundTurnOpen, SessionBinding, SessionActivation, RelayConsumed,
-                   RelayHandoffActed, RecipientDecision, TranscriptInference }
-enum UptakeCoverage { VerifiedAbsent, ExactUptake, UnknownCoverage }
+enum AcknowledgementProof { NativeTurnStart, UnboundTurnOpen, SessionBinding, SessionActivation,
+                            RelayConsumed, RelayHandoffActed, TranscriptInference }
+enum AcknowledgementCoverage { VerifiedAbsent, ExactAcknowledgement, UnknownCoverage }
+record AcknowledgementFields {
+  assignmentPresent: Boolean;
+  revisionPresent: Boolean;
+  seatPresent: Boolean;
+  turnPresent: Boolean;
+  authenticationPresent: Boolean;
+}
 
 // Exact replay compares the already recorded occurrence, including its original time.
-// Current scope is required for a fresh observation. Relay correlation and adoption do not gate it.
-function uptakeAdmission using v(proof: UptakeProof, authenticatedStart: Boolean, originalTurnAndTimeMatch: Boolean,
-                                 committedAssignmentMatches: Boolean, caseEpochAndDefinitionsMatch: Boolean,
-                                 seatSessionAndGenerationMatch: Boolean, occurrence: OccurrenceMatch): Admission pure {
-  let originalProof: Boolean = proof = UptakeProof::RoleTurnStart and authenticatedStart and originalTurnAndTimeMatch in
-  let currentScope: Boolean = committedAssignmentMatches and caseEpochAndDefinitionsMatch and seatSessionAndGenerationMatch in
-  admit(knownNumber(333), true, originalProof, occurrence != OccurrenceMatch::New or currentScope, occurrence)
+// The ingress match authenticates the M12 assignment revision and dispatch attempt against the exact E067 turn.
+// Current scope is required for a fresh acknowledgement. E101 publication and E075 do not gate it.
+function acknowledgementAdmission using v(eventNumber: Integer, schemaVersion: String, fields: AcknowledgementFields,
+                                          proof: AcknowledgementProof, authenticatedStart: Boolean,
+                                          protectedIngressMatches: Boolean, originalTurnAndTimeMatch: Boolean,
+                                          currentAssignmentScopeMatches: Boolean, seatSessionAndGenerationMatch: Boolean,
+                                          occurrence: OccurrenceMatch): Admission pure {
+  let completeFields: Boolean = fields.assignmentPresent and fields.revisionPresent and fields.seatPresent
+    and fields.turnPresent and fields.authenticationPresent in
+  let originalProof: Boolean = proof = AcknowledgementProof::NativeTurnStart and authenticatedStart
+    and protectedIngressMatches and originalTurnAndTimeMatch in
+  let currentScope: Boolean = currentAssignmentScopeMatches and seatSessionAndGenerationMatch in
+  admit(eventNumber = 332, schemaVersionKnown(eventNumber, schemaVersion), originalProof,
+        completeFields and (occurrence != OccurrenceMatch::New or currentScope), occurrence)
 }
 
-function coordinatorObligationAllowed using v(overdueVerified: Boolean, coverage: UptakeCoverage): Boolean pure {
-  overdueVerified and coverage = UptakeCoverage::VerifiedAbsent
+function coordinatorObligationAllowed using v(overdueVerified: Boolean, coverage: AcknowledgementCoverage): Boolean pure {
+  overdueVerified and coverage = AcknowledgementCoverage::VerifiedAbsent
 }
 
-function checkAssignmentUptake using v(): Boolean pure {
+function checkAssignmentAcknowledgement using v(): Boolean pure {
   let evidenceValues: Sequence<Boolean>[2, 2] = sequence[true, false] in
-  let substitutes: Sequence<UptakeProof>[7, 7] = sequence[
-    UptakeProof::UnboundTurnOpen, UptakeProof::SessionBinding, UptakeProof::SessionActivation,
-    UptakeProof::RelayConsumed, UptakeProof::RelayHandoffActed, UptakeProof::RecipientDecision,
-    UptakeProof::TranscriptInference
+  let allFields: AcknowledgementFields = AcknowledgementFields {
+    assignmentPresent: true, revisionPresent: true, seatPresent: true, turnPresent: true, authenticationPresent: true
+  } in
+  let nativeStart: AcknowledgementProof = AcknowledgementProof::NativeTurnStart in
+  let substitutes: Sequence<AcknowledgementProof>[6, 6] = sequence[
+    AcknowledgementProof::UnboundTurnOpen, AcknowledgementProof::SessionBinding, AcknowledgementProof::SessionActivation,
+    AcknowledgementProof::RelayConsumed, AcknowledgementProof::RelayHandoffActed, AcknowledgementProof::TranscriptInference
   ] in
-  (forall(authenticated in evidenceValues: forall(originalMatches in evidenceValues:
-    forall(assignmentMatches in evidenceValues: forall(caseMatches in evidenceValues: forall(seatMatches in evidenceValues:
-      let observed: Admission = uptakeAdmission(UptakeProof::RoleTurnStart, authenticated, originalMatches,
-                                                  assignmentMatches, caseMatches, seatMatches, OccurrenceMatch::New) in
-      (observed = Admission::Record)
-        = (authenticated and originalMatches and assignmentMatches and caseMatches and seatMatches)
+  (forall(authenticated in evidenceValues: forall(ingressMatches in evidenceValues: forall(originalMatches in evidenceValues:
+    forall(scopeMatches in evidenceValues: forall(seatMatches in evidenceValues:
+      let decision: Admission = acknowledgementAdmission(332, "2", allFields, nativeStart, authenticated, ingressMatches,
+                                                          originalMatches, scopeMatches, seatMatches, OccurrenceMatch::New) in
+      if authenticated and ingressMatches and originalMatches and scopeMatches and seatMatches
+      then decision = Admission::Record else decision = Admission::Refuse
+  ))))))
+  and (forall(assignmentField in evidenceValues: forall(revisionField in evidenceValues: forall(seatField in evidenceValues:
+    forall(turnField in evidenceValues: forall(authenticationField in evidenceValues:
+      let fields: AcknowledgementFields = AcknowledgementFields {
+        assignmentPresent: assignmentField, revisionPresent: revisionField, seatPresent: seatField,
+        turnPresent: turnField, authenticationPresent: authenticationField
+      } in
+      let decision: Admission = acknowledgementAdmission(332, "2", fields, nativeStart, true, true, true, true, true,
+                                                          OccurrenceMatch::New) in
+      if assignmentField and revisionField and seatField and turnField and authenticationField
+      then decision = Admission::Record else decision = Admission::Refuse
   ))))))
   and (forall(proof in substitutes:
-    uptakeAdmission(proof, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse))
-  and uptakeAdmission(UptakeProof::RoleTurnStart, true, true, false, false, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
-  and uptakeAdmission(UptakeProof::RoleTurnStart, false, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
-  and uptakeAdmission(UptakeProof::RoleTurnStart, true, true, true, true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
-  and admit(knownNumber(332), true, true, true, OccurrenceMatch::New) = Admission::Refuse
-  and admit(knownNumber(332), true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
-  and admit(knownNumber(334), true, true, true, OccurrenceMatch::New) = Admission::Refuse
-  and coordinatorObligationAllowed(true, UptakeCoverage::VerifiedAbsent)
-  and not coordinatorObligationAllowed(false, UptakeCoverage::VerifiedAbsent)
-  and not coordinatorObligationAllowed(true, UptakeCoverage::UnknownCoverage)
-  and not coordinatorObligationAllowed(true, UptakeCoverage::ExactUptake)
+    acknowledgementAdmission(332, "2", allFields, proof, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse))
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, false, false, OccurrenceMatch::ExactReplay) = Admission::Reuse
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, false, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, false, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(332, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ChangedReplay) = Admission::Conflict
+  and acknowledgementAdmission(332, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and acknowledgementAdmission(332, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(333, "1", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::ExactReplay) = Admission::Refuse
+  and acknowledgementAdmission(333, "2", allFields, nativeStart, true, true, true, true, true, OccurrenceMatch::New) = Admission::Refuse
+  and not schemaVersionKnown(334, "1") and not schemaVersionKnown(334, "2")
+  and coordinatorObligationAllowed(true, AcknowledgementCoverage::VerifiedAbsent)
+  and not coordinatorObligationAllowed(false, AcknowledgementCoverage::VerifiedAbsent)
+  and not coordinatorObligationAllowed(true, AcknowledgementCoverage::UnknownCoverage)
+  and not coordinatorObligationAllowed(true, AcknowledgementCoverage::ExactAcknowledgement)
 }
 
 function checkCatalogue using v(): Boolean pure {
@@ -673,8 +708,10 @@ function checkCatalogue using v(): Boolean pure {
   let occurrences: Sequence<OccurrenceMatch>[3, 3] = sequence[OccurrenceMatch::New, OccurrenceMatch::ExactReplay, OccurrenceMatch::ChangedReplay] in
   let actors: Sequence<ReviewActor>[3, 3] = sequence[ReviewActor::Reviewer, ReviewActor::Controller, ReviewActor::Other] in
   let outcomes: Sequence<ReviewOutcome>[3, 3] = sequence[ReviewOutcome::Accepted, ReviewOutcome::ChangesRequested, ReviewOutcome::NotRequired] in
-  checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentUptake()
-  and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared))
+  checkFrozenBatchReview() and checkBuildPayloadBranches() and checkAssignmentAcknowledgement()
+  and (forall(entry in sourceCases(): knownNumber(entry.eventNumber) = entry.declared
+    and schemaVersionKnown(entry.eventNumber, "1") = (entry.declared and entry.eventNumber != 332)
+    and schemaVersionKnown(entry.eventNumber, "2") = (entry.declared and entry.eventNumber = 332)))
   and not knownNumber(0) and not knownNumber(513)
   and admit(knownNumber(421), true, true, true, OccurrenceMatch::New) = Admission::Refuse
   and (forall(known in values: forall(versionOk in values: forall(authority in values: forall(fieldsOk in values:
