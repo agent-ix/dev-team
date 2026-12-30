@@ -763,7 +763,10 @@ fn verify(launcher: &Path, root: &Path) {
             fs::rename(&role_bin, home.join("saved-role-bin")).unwrap();
             for (mode, thread) in [("start", None), ("resume", Some(THREAD))] {
                 let capture = root.join(format!("{label}-without-pins-{mode}.args"));
-                let output = launch(&capture, thread).output().unwrap();
+                let output = launch(&capture, thread)
+                    .env("ROLE_TEST_LEGACY", "1")
+                    .output()
+                    .unwrap();
                 if declared_lead {
                     assert!(
                         !output.status.success(),
@@ -779,7 +782,8 @@ fn verify(launcher: &Path, root: &Path) {
                 } else {
                     assert!(
                         output.status.success(),
-                        "ungranted lead {mode} may use its legacy home"
+                        "ungranted lead {mode} may use its legacy home: {}",
+                        String::from_utf8_lossy(&output.stderr)
                     );
                     assert!(capture.with_extension("named").is_file());
                     assert!(!capture.with_extension("receipt").exists());
