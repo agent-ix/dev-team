@@ -39,14 +39,15 @@ check-role-specs:
 	SPEC_ARTIFACTS_PROCESS_MODULE=$(SPEC_ARTIFACTS_PROCESS_MODULE) QUIRE=$(QUIRE) python3 -m unittest tests.test_role_spec_checks
 
 PYTHON ?= python3
-IX_BUILD ?= ix-build
+# An already admitted job can clear this prefix and run the same fixture in its lease.
+IX_BUILD_RUN ?= ix-build run --class point --units 4 --memory 8GB --
 RUSTC ?= rustc
 CODEX_ROLE_RUNTIME_FLAGS ?= --setup-only
 
 .PHONY: check-codex-role-runtime test
 
 check-codex-role-runtime:
-	$(IX_BUILD) run --class point --units 4 --memory 8GB -- sh -eu -c '\
+	$(IX_BUILD_RUN) sh -eu -c '\
 		tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/dev-team-role.XXXXXXXX"); \
 		trap '"'"'rm -rf "$$tmp"'"'"' 0; \
 		mkdir "$$tmp/fixture"; \
