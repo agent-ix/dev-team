@@ -64,7 +64,7 @@ supply.
 Two passes, run as separate invocations of this skill:
 
 1. **Review pass** — before any fix lands. Run the methods, let each write its
-   artifact, and record each with `ix-board review post`.
+   artifact, and record them all in one `ix-board review post` call.
 2. **Disposition pass** — after the coder's fix round lands, or after any later
    change the leader sends you. Re-check each finding against the current code,
    record an explicit outcome for every one, and post one dispositions comment
@@ -82,7 +82,7 @@ that claims its own findings are already resolved.
 review data later should need to `git blame`, `git show`, or join against the
 repo to make sense of one comment: the artifact ids, paths, excerpts, and
 outcomes go in the SR file's data block, which the command posts. See
-[the data block](#5-record-each-method-with-ix-board-review-post) below.
+[the data block](#5-record-every-method-in-one-ix-board-review-post-call) below.
 
 ## Communication
 
@@ -370,27 +370,41 @@ method's own contract:
 - **No bare `---` line, `+++` line or `yaml` fence in prose sections**
   (`## Summary`, `## Notes`): the command refuses them.
 
-## 5. Record each method with `ix-board review post`
+## 5. Record every method in one `ix-board review post` call
 
-For each method that ran, record the review on the ticket (REV-R04), within the
-review age limit of your dispatch (REV-R12): one hour, unless
+When every method has run, record all their reviews on the ticket in **one**
+call (REV-R04), within the review age limit of your dispatch (REV-R12): one
+hour, unless
 `review_age_limit_hours` in the team's
 `$TEAM_RETRO_HOME/<team>/eval.json` (default root `~/.local/state/team-retro`)
-sets another. The command allocates the SR id, builds the marker
-(REV-R05), the verdict heading, the findings table and the data block from the
-SR file, refuses duplicates and GitHub targets, posts the comment, adds
-`has-review` and reads the comment back:
+sets another. Never loop over the methods: each separate call reads the ticket's
+review history again. For each record the command allocates the SR id, builds
+the marker (REV-R05), the verdict heading, the findings table and the data block
+from the SR file, refuses duplicates and GitHub targets, posts one comment and
+reads it back, and it adds `has-review`. Repeat `--method`, `--lang` and
+`--file` once per method, in the same order:
 
 ```bash
 ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
-  --method <method> --lang <rust|ts|py|spec> --head "$(git rev-parse HEAD)" \
-  --model <model-id> --run <run-id> [--first-id SR-NNN] \
-  --file "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
+  --head "$(git rev-parse HEAD)" --model <model-id> --run <run-id> [--first-id SR-NNN] \
+  --method <method-1> --lang <rust|ts|py|spec> --file "$SCRATCHPAD_REVIEWS_DIR/<slug-1>.md" \
+  --method <method-2> --lang <rust|ts|py|spec> --file "$SCRATCHPAD_REVIEWS_DIR/<slug-2>.md"
 ```
+
+With one method, give one of each. With several, the output is
+`{"records": [...]}`, one result per method in the order given. A record that
+breaks a rule stops the call before anything is posted. To complete a call that
+was cut short, run the same call again: records already on the ticket are
+refused as duplicates and the rest are posted.
+
+This form needs an `ix-board` built from main commit `7bff0a95` (pull request
+#434) or later, which no release up to 0.26.0 includes; if
+`ix-board review post --help` has no `Several records in one call` paragraph,
+run the command once per method instead.
 
 `--head` is the full hash of the commit you reviewed. `--model` is your exact
 model id; `--run` is the dispatching brief's run id, or a fresh `uuidgen`, the
-same on every record of one invocation. Then act on its outcome
+same on every record of one invocation. Then act on each record's outcome
 ([step 9](#9-act-on-the-outcome)).
 
 **Data block schema.** `scope` lists every unit examined, clean ones included,
@@ -616,28 +630,37 @@ Record **one disposition round per artifact that has findings, per round**.
 When no artifact has any, record one on the first review artifact you posted,
 with `dispositions: []`. Every pass records at least one, because its head
 records what you checked. An artifact whose first defect appears in this pass
-gets one too:
+gets one too. Record all of the pass's artifacts in **one** call, with a
+`--method` and `--file` pair for each, in the same order; `--round` and
+`--mergeable` are given once for the call, so artifacts at different round
+numbers need separate calls. With an older `ix-board`, post one record per call,
+as the [step 5](#5-record-every-method-in-one-ix-board-review-post-call) fallback
+says:
 
 ```bash
 ix-board review post --ticket "$TICKET" --pr <repo>#<n> --repo <owner>/<repo> \
-  --method <method> --head "$(git rev-parse HEAD)" --model <model-id> \
+  --head "$(git rev-parse HEAD)" --model <model-id> \
   --run <run-id> --round N --mergeable <yes|no> \
-  --file "$SCRATCHPAD_REVIEWS_DIR/<slug>.md"
+  --method <method-1> --file "$SCRATCHPAD_REVIEWS_DIR/<slug-1>.md" \
+  --method <method-2> --file "$SCRATCHPAD_REVIEWS_DIR/<slug-2>.md"
 ```
 
 ## 9. Act on the outcome
 
-Run [step 5](#5-record-each-method-with-ix-board-review-post) and step 8's
-command once per record and read its JSON (REV-R13):
+Read each record's result in the JSON of the [step 5](#5-record-every-method-in-one-ix-board-review-post-call)
+or step 8 call (REV-R13): the entries of `records`, or the single object of a
+one-record call. The exit status of a call with several records is 4 if any
+record has 4, else the highest, so it describes one record only. A single
+`error` object from a call with several records means nothing was posted.
 
 | Exit | What to do |
 |---|---|
 | 0 | Done: note `sr_id`, `comment_id` and `label`. |
-| 2 | Refused, nothing posted. A duplicate means the record exists: note its `sr_id`. A review of the same method at another head goes in a disposition round instead. |
+| 2 | This record was refused and not posted; in `records`, the others may have been posted. A duplicate means the record exists: when the record is from your run (the marker of its `comment_id` carries your `--run`), note its `sr_id` and, after a review, set the SR file's frontmatter `id` to it. In a review pass, if it is another run's record for the same method, stop and report (REV-R01); never attach dispositions to it. A review of the same method at another head goes in a disposition round instead; when that refuses the whole call, drop that method and send the rest again. |
 | 3 | Fix the SR file for the rule the message names, then run the command again. |
-| 4 | With a `comment_id`, the comment posted but its read-back failed: report that comment id and do not post again. Without one, nothing posted. |
+| 4 | With a `comment_id`, the comment is on the ticket but its read-back or the `has-review` label failed (the message says which), and the SR file's `id` was not written. Report the comment id and run the same call again: nothing is posted twice, and the record is refused as a duplicate, so follow the exit 2 row. A rerun that posts no record does not add `has-review`; report a missing label. `write_unknown`: Linear did not confirm the comment; run the same call again, and a comment that arrived is refused as a duplicate. Otherwise this record was not posted; records after it in the call were not sent, so run the same call again. |
 | 6 | SR id collision: run the same command again. |
-| 7 | Posted; set the SR file's frontmatter `id` to the output's `sr_id` before any disposition round. |
+| 7 | Posted; set the SR file's frontmatter `id` to the record's `sr_id` before any disposition round. |
 
 After three identical refusals, stop retrying the tool and report the evidence
 to the lead. In declaration mode, keep the assignment open while verifying a
@@ -660,7 +683,8 @@ plainly rather than inventing a place to post. Never commit them into the PR.
 
 Report once, to whoever dispatched this skill, when the review (or disposition round) is complete: the ticket id, each method's SR file
 path and id, the verdict per method, which methods ran (by their exact `--method` names) and
-which were skipped and why, each record's `comment_id` and exit status (or "refused: <reason>" from step 1 if
+which were skipped and why, each record's `comment_id` and outcome or error, the call's exit status (or
+"refused: <reason>" from step 1 if
 the tracker was confirmed to sync comment content outward, or "stopped: no
 ticket found" from step 0), and whether `has-review` was already present or
 newly added.

@@ -10,7 +10,7 @@ Read the whole program, including projects with no ready tickets. Record the sco
 ix-board program show <program>
 ix-board scope status --program <program> --json
 ix-board plan --program <program> show --json
-ix-board plan --program <program> why
+ix-board factory view --program <program> --section why_not_moving
 ```
 
 The stored plan does not query the tracker. Resolve discrepancies before editing the affected rows. Keep already delivered work as evidence. Keep deferred work visible with its release condition.
@@ -50,7 +50,7 @@ Replace each placeholder with current evidence. Supply the complete replacement 
 ## 5. Prove the result at three boundaries
 
 1. **Plan** — Read back the revision and compare membership and both kinds of dependency. Check every gate has a path from its required inputs. A second pass should propose zero edits.
-2. **Dispatch** — Compare plan why with the scoped ready queue and, for a real lane, run `ix-board plan --program <program> next --lane <address>`. Explain any disagreement before dispatch. Report ready but unstaffed work separately. A populated chart alone proves no assignment.
+2. **Dispatch** — Compare the `why_not_moving` holds from `factory view` with the scoped ready queue and, for a real lane, run `ix-board plan --program <program> next --lane <address>`. Explain any disagreement before dispatch. Report ready but unstaffed work separately. A populated chart alone proves no assignment.
 3. **Display** — Match program and revision. Compare the feed's predecessor IDs with the plan, then inspect the rendered rows and connectors. Check that dated successors start after required finishes. Distinguish omitted lines, missing data and missing capacity. Report the first runnable outcomes, their owners or staffing gaps, the next gate and each hold.
 
 ## Rehearsal

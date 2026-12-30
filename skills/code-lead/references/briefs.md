@@ -159,9 +159,9 @@ original brief)." Then include:
   supersedes it. A defect in lines the fix diff added or changed goes under its own new
   `## New findings (disposition pass N)` section, continuing the file's
   `FND-NNN` sequence.
-- Record the round on the ticket with `ix-board review post --round <N>`, one
-  per artifact that has findings, every round, and one on the first review
-  artifact when no artifact has findings.
+- Record the round on the ticket with one `ix-board review post --round <N>`
+  call: one record per artifact that has findings, every round, and one on the
+  first review artifact when no artifact has findings.
 - Report any new or `still-open` finding from this pass separately; the leader
   routes each back to the coder. The leader closes a one-line final fix
   itself; only a later fix longer than one line, or a changed rule, gets
