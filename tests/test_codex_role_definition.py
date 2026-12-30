@@ -174,6 +174,89 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         self.assertEqual(hooks.read_bytes(), installed)
         self.assertEqual(host_hooks.read_text(), '{"hooks":{} }\n')
 
+    @pytest.mark.trace("FR-019-AC-7")
+    def test_launch_sets_exact_lane_owner_for_start_and_resume_child_environment(self):
+        self.define("reviewer", ["board_stop"])
+        setup = self.generate()
+        self.assertEqual(setup.returncode, 0, setup.stderr)
+
+        state = self.root / "herdr-running"
+        env_capture = self.root / "codex-env.txt"
+        argv_capture = self.root / "codex-argv.bin"
+        checkout = self.root / "checkout with spaces"
+        checkout.mkdir()
+        model = "model with spaces"
+        thread = "01a2c000-1234-5678-9abc-0123456789ab"
+        launch_env = self.env.copy()
+        launch_env.update(
+            {
+                "IX_BUILD_OWNER": "host-fallback-must-not-win",
+                "ROLE_LAUNCH_STATE": str(state),
+                "ROLE_ENV_CAPTURE": str(env_capture),
+                "ROLE_ARGV_CAPTURE": str(argv_capture),
+                "ROLE_TEST_CWD": str(checkout),
+                "ROLE_TEST_MODEL": model,
+                "ROLE_TEST_THREAD": "",
+            }
+        )
+
+        herdr = r'''set -eu
+case "${1:-} ${2:-}" in
+  "status server") printf '%s\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"}' ;;
+  "api snapshot") printf '%s\n' '{"result":{"snapshot":{"panes":[{"pane_id":"w1:p1","workspace_id":"ws-1","tab_id":"tab-1"}],"workspaces":[{"workspace_id":"ws-1","label":"dev"}],"tabs":[{"tab_id":"tab-1","workspace_id":"ws-1","label":"worker"}]}}}' ;;
+  "agent list") printf '%s\n' '{"result":{"agents":[]}}' ;;
+  "agent get") printf '%s\n' '{"result":{"agent":{"pane_id":"w1:p1","agent":"codex"}}}' ;;
+  "agent rename") exit 0 ;;
+  "pane process-info")
+    if [ -e "$ROLE_LAUNCH_STATE" ]; then
+      printf '{"result":{"process_info":{"pane_id":"w1:p1","shell_pid":1,"foreground_processes":[{"pid":2,"name":"codex","cwd":"%s","argv":["codex","--no-daemon","%s","%s"]}]}}}\n' "$ROLE_TEST_CWD" "$ROLE_TEST_MODEL" "$ROLE_TEST_THREAD"
+    else
+      printf '%s\n' '{"result":{"process_info":{"pane_id":"w1:p1","shell_pid":1,"foreground_processes":[{"pid":1,"name":"bash"}]}}}'
+    fi ;;
+  "pane run") touch "$ROLE_LAUNCH_STATE"; bash -c "$4" ;;
+  *) printf 'unexpected fake Herdr command: %s\n' "$*" >&2; exit 99 ;;
+esac
+'''
+        self.make_helper("herdr", herdr)
+        self.make_helper(
+            "codex",
+            'printf "%s\\n%s\\n" "$IX_BUILD_OWNER" "$CODEX_HOME" > "$ROLE_ENV_CAPTURE"\n'
+            'printf "%s\\0" "$@" > "$ROLE_ARGV_CAPTURE"\n',
+        )
+
+        for resume_thread in (None, thread):
+            state.unlink(missing_ok=True)
+            argv_capture.unlink(missing_ok=True)
+            env_capture.unlink(missing_ok=True)
+            launch_env["ROLE_TEST_THREAD"] = resume_thread or ""
+            command = [
+                str(GENERATOR),
+                "launch",
+                str(self.home),
+                "w1:p1",
+                "role-agent",
+                str(checkout),
+                model,
+                "high",
+            ]
+            if resume_thread:
+                command.append(resume_thread)
+            launched = subprocess.run(
+                command,
+                env=launch_env,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            self.assertEqual(launched.returncode, 0, launched.stderr)
+            self.assertEqual(env_capture.read_text().splitlines(), [LANE, str(self.home)])
+            argv = argv_capture.read_bytes().split(b"\0")[:-1]
+            self.assertIn(model.encode(), argv)
+            self.assertEqual(argv.count(model.encode()), 1)
+            self.assertEqual(b"resume" in argv, resume_thread is not None)
+            if resume_thread:
+                self.assertIn(resume_thread.encode(), argv)
+
 
 if __name__ == "__main__":
     unittest.main()
