@@ -102,6 +102,11 @@ record Run {
   recordedCustody: FixtureSettlement;
 }
 
+record JournalAdmission {
+  fenceRead: Evidence;
+  expectedRevision: Integer;
+}
+
 record RowValues {
   stateCode: Integer;
   effectsCode: Integer;
@@ -201,12 +206,20 @@ function define using v(qualification: Run, input: Binding, issuer: Actor,
   else qualification
 }
 
-// T03–T06. A verified fixture proof covers every controlled transport and
+// T03, T06 and T09 compare the authoritative fence and requested run revision
+// in the same admission, even when the E512 projection is still pending.
+function journalAllowsEffects using v(qualification: Run, admission: JournalAdmission): Boolean pure {
+  admission.fenceRead = Evidence::Verified and admission.expectedRevision = qualification.revision
+    and qualification.comparisonJournal.fences = 0
+}
+
+// A verified fixture proof covers every controlled transport and
 // command authority class. Pins and isolation are rechecked at start.
 function prepare using v(qualification: Run, input: Binding, issuer: Actor, livePins: Evidence,
-                         generated: Evidence, isolated: Evidence): Run pure {
+                         generated: Evidence, isolated: Evidence, admission: JournalAdmission): Run pure {
   if qualification.phase = Phase::Defined and issuer = Actor::Harness and sameBinding(qualification.binding, input)
     and livePins = Evidence::Verified and generated = Evidence::Verified and isolated = Evidence::Verified
+    and journalAllowsEffects(qualification, admission)
   then move(qualification, Phase::Prepared, Outcome::Undecided) else qualification
 }
 
@@ -221,9 +234,10 @@ function unelapsed using v(deadline: Deadline, timing: StartTiming): Boolean pur
 }
 
 function start using v(qualification: Run, input: Binding, issuer: Actor, livePins: Evidence,
-                       isolated: Evidence, timing: StartTiming): Run pure {
+                       isolated: Evidence, timing: StartTiming, admission: JournalAdmission): Run pure {
   if qualification.phase = Phase::Prepared and issuer = Actor::Harness and sameBinding(qualification.binding, input)
     and livePins = Evidence::Verified and isolated = Evidence::Verified and unelapsed(qualification.originalDeadline, timing)
+    and journalAllowsEffects(qualification, admission)
   then Run {phase: Phase::Executing, outcome: Outcome::Undecided, binding: qualification.binding,
     revision: qualification.revision + 1, originalDeadline: qualification.originalDeadline,
     comparisonJournal: qualification.comparisonJournal,
@@ -233,7 +247,8 @@ function start using v(qualification: Run, input: Binding, issuer: Actor, livePi
 }
 
 // T07–T08. A fault or un-attributable observation can reduce coverage without
-// changing another required row's independent mismatch evidence.
+// changing another required row's independent mismatch evidence. Original
+// readbacks retain provenance even while the winning fence awaits projection.
 function observe using v(qualification: Run, input: Binding, issuer: Actor, rowProof: Evidence, isFault: Boolean): Run pure {
   if qualification.phase = Phase::Executing and issuer = Actor::Observer and sameBinding(qualification.binding, input)
   then Run {phase: qualification.phase, outcome: qualification.outcome, binding: qualification.binding, executionStarted: qualification.executionStarted,
@@ -246,9 +261,11 @@ function observe using v(qualification: Run, input: Binding, issuer: Actor, rowP
 }
 
 // T09. Each case is ended or named not run in the sealed record. This does not prove coverage.
-function seal using v(qualification: Run, input: Binding, issuer: Actor, caseSetSettled: Evidence): Run pure {
+function seal using v(qualification: Run, input: Binding, issuer: Actor, caseSetSettled: Evidence,
+                      admission: JournalAdmission): Run pure {
   if qualification.phase = Phase::Executing and issuer = Actor::Harness
     and sameBinding(qualification.binding, input) and caseSetSettled = Evidence::Verified
+    and journalAllowsEffects(qualification, admission)
   then move(qualification, Phase::Comparing, Outcome::Undecided) else qualification
 }
 
@@ -448,6 +465,9 @@ function assessmentUse using v(qualification: Run, input: Binding, issuer: Actor
   then AssessmentUse::Unavailable
   else if originalE319 <= 0 or originalE319 != qualification.originalRecord or declaredOutcome != qualification.outcome
   then AssessmentUse::Refused
+  // The pinned Quoin reader requires the original E318. An interruption-only
+  // E319 remains readable from M76 while Quoin qualifies its companion guard.
+  else if qualification.comparisonJournal.originalSeal = 0 then AssessmentUse::Unavailable
   else if qualification.outcome = Outcome::Failed then
     if mismatchApplicability = Evidence::Verified then AssessmentUse::Adverse
     else if mismatchApplicability = Evidence::Wrong then AssessmentUse::Insufficient
@@ -716,6 +736,47 @@ function checkInterruptionOrdering using v(comparing: Run, matching: Comparison)
   and settled.phase = Phase::Passed
 }
 
+function currentJournal using v(qualification: Run): JournalAdmission pure {
+  JournalAdmission {fenceRead: Evidence::Verified, expectedRevision: qualification.revision}
+}
+
+function checkFencedAdmissions using v(defined: Run, prepared: Run, executing: Run): Boolean pure {
+  let good: Evidence = Evidence::Verified in
+  let plan: Binding = defined.binding in
+  let interruptionTime: StartTiming = clockFixture(good, 2, 2) in
+  let startTime: StartTiming = clockFixture(good, 3, 2) in
+  let fencedDefined: Run = commitInterruption(defined, plan, Actor::Supervisor, good, 19, defined.revision, interruptionTime) in
+  let fencedPrepared: Run = commitInterruption(prepared, plan, Actor::Supervisor, good, 19, prepared.revision, interruptionTime) in
+  let fencedExecuting: Run = commitInterruption(executing, plan, Actor::Supervisor, good, 19, executing.revision, interruptionTime) in
+  let attemptedPrepare: Run = prepare(fencedDefined, plan, Actor::Harness, good, good, good, currentJournal(fencedDefined)) in
+  let attemptedStart: Run = start(fencedPrepared, plan, Actor::Harness, good, good, startTime, currentJournal(fencedPrepared)) in
+  let attemptedSeal: Run = seal(fencedExecuting, plan, Actor::Harness, good, currentJournal(fencedExecuting)) in
+  let staleRead: JournalAdmission = JournalAdmission {fenceRead: good, expectedRevision: prepared.revision - 1} in
+  let unreadFence: JournalAdmission = JournalAdmission {fenceRead: Evidence::Unknown, expectedRevision: prepared.revision} in
+  let retained: Run = observe(fencedExecuting, plan, Actor::Observer, good, true) in
+  let projected: Run = projectInterruption(retained, plan, Actor::Supervisor, good, 19) in
+  let ready: RecordInput = recordInput(RecordAction::Fresh, plan, Outcome::Inconclusive, 11, good, good, projected.revision) in
+  let recorded: RecordDecision = recordRun(projected, ready) in
+  fencedDefined.phase = Phase::Defined and fencedPrepared.phase = Phase::Prepared and fencedExecuting.phase = Phase::Executing
+  and fencedDefined.comparisonJournal.fences = 1 and fencedPrepared.comparisonJournal.fences = 1
+  and fencedExecuting.comparisonJournal.fences = 1
+  and attemptedPrepare.phase = Phase::Defined and attemptedPrepare.revision = fencedDefined.revision
+  and attemptedStart.phase = Phase::Prepared and not attemptedStart.executionStarted and attemptedStart.revision = fencedPrepared.revision
+  and attemptedSeal.phase = Phase::Executing and attemptedSeal.revision = fencedExecuting.revision
+  and (start(prepared, plan, Actor::Harness, good, good, startTime, staleRead)).revision = prepared.revision
+  and (start(prepared, plan, Actor::Harness, good, good, startTime, unreadFence)).revision = prepared.revision
+  and (start(fencedPrepared, plan, Actor::Harness, good, good, startTime, currentJournal(prepared))).revision = fencedPrepared.revision
+  and retained.phase = Phase::Executing and retained.observationGap and retained.revision = fencedExecuting.revision + 1
+  and retained.comparisonJournal.originalInterruption = 19 and retained.comparisonJournal.fences = 1
+  and (seal(retained, plan, Actor::Harness, good, currentJournal(retained))).revision = retained.revision
+  and projected.phase = Phase::Inconclusive and projected.observationGap and projected.comparisonJournal.fences = 1
+  and recorded.wroteEvidence and recorded.projection.originalRecord = 42
+  and recorded.projection.comparisonJournal.originalInterruption = 19
+  and recorded.projection.comparisonJournal.originalSeal = 0
+  and assessmentUse(recorded.projection, plan, Actor::Quoin, 42, good, good, Outcome::Inconclusive,
+    good, good) = AssessmentUse::Unavailable
+}
+
 function checkWireReadback using v(comparing: Run, matching: Comparison): Boolean pure {
   let good: Evidence = Evidence::Verified in
   let plan: Binding = comparing.binding in
@@ -796,10 +857,10 @@ function checkRecorded using v(prior: Run, comparison: Comparison): Boolean pure
   and collision.decision = Decision::Refuse and not collision.wroteEvidence
   and wrongOriginal.decision = Decision::Refuse and not wrongOriginal.wroteEvidence
   and (define(recorded, plan, Actor::M70Reviewer, good, true, timingFixture(good, good, TimingAlteration::None))).phase = Phase::Recorded
-  and (prepare(recorded, plan, Actor::Harness, good, good, good)).phase = Phase::Recorded
-  and (start(recorded, plan, Actor::Harness, good, good, clockFixture(good, 2, 2))).phase = Phase::Recorded
+  and (prepare(recorded, plan, Actor::Harness, good, good, good, currentJournal(recorded))).phase = Phase::Recorded
+  and (start(recorded, plan, Actor::Harness, good, good, clockFixture(good, 2, 2), currentJournal(recorded))).phase = Phase::Recorded
   and (observe(recorded, plan, Actor::Observer, good, true)).observationGap = recorded.observationGap
-  and (seal(recorded, plan, Actor::Harness, good)).phase = Phase::Recorded
+  and (seal(recorded, plan, Actor::Harness, good, currentJournal(recorded))).phase = Phase::Recorded
   and (compareRun(recorded, plan, Actor::Comparator, good, 17, comparison)).phase = Phase::Recorded
   and (projectInterruption(recorded, plan, Actor::Supervisor, good, 19)).phase = Phase::Recorded
   and assessmentUse(prior, plan, Actor::Quoin, 42, good, good, prior.outcome, good, good) = AssessmentUse::Unavailable
@@ -833,11 +894,11 @@ function checkM76 using v(): Boolean pure {
   let timing: AdmissionTiming = timingFixture(good, good, TimingAlteration::None) in
   let beforeDeadline: StartTiming = clockFixture(good, 2, 2) in
   let defined: Run = define(unopened, plan, Actor::M70Reviewer, good, true, timing) in
-  let prepared: Run = prepare(defined, plan, Actor::Harness, good, good, good) in
-  let executing: Run = start(prepared, plan, Actor::Harness, good, good, beforeDeadline) in
-  let comparing: Run = seal(executing, plan, Actor::Harness, good) in
+  let prepared: Run = prepare(defined, plan, Actor::Harness, good, good, good, currentJournal(defined)) in
+  let executing: Run = start(prepared, plan, Actor::Harness, good, good, beforeDeadline, currentJournal(prepared)) in
+  let comparing: Run = seal(executing, plan, Actor::Harness, good, currentJournal(executing)) in
   let observedFault: Run = observe(executing, plan, Actor::Observer, good, true) in
-  let incomplete: Run = seal(observedFault, plan, Actor::Harness, good) in
+  let incomplete: Run = seal(observedFault, plan, Actor::Harness, good, currentJournal(observedFault)) in
   let matching: Comparison = passingComparison() in
   // D-123 records both pinned baseline observations of M75-T17. After Complete
   // the phase changes; after Held it stays 7 but has no decision or named refusal.
@@ -856,6 +917,7 @@ function checkM76 using v(): Boolean pure {
   let ongoing: Sequence<Run>[4, 4] = sequence[defined, prepared, executing, comparing] in
   checkComparison() and checkAdmissionTiming() and checkBoundaryOrdering(comparing, mixed)
   and checkInterruptionOrdering(comparing, matching) and checkWireReadback(comparing, matching)
+  and checkFencedAdmissions(defined, prepared, executing)
   and defined.phase = Phase::Defined and prepared.phase = Phase::Prepared
   and executing.phase = Phase::Executing and executing.executionStarted and comparing.phase = Phase::Comparing
   and passed.phase = Phase::Passed and passed.outcome = Outcome::Passed
@@ -870,24 +932,24 @@ function checkM76 using v(): Boolean pure {
   and (define(unopened, plan, Actor::M70Reviewer, good, false, timing)).phase = Phase::Unopened
   and (define(unopened, plan, Actor::M70Reviewer, missing, true, timing)).phase = Phase::Unopened
   and (define(unopened, plan, Actor::AssessmentAuthority, good, true, timing)).phase = Phase::Unopened
-  and (prepare(defined, plan, Actor::Harness, good, good, wrong)).phase = Phase::Defined
-  and (prepare(defined, plan, Actor::Harness, good, missing, good)).phase = Phase::Defined
-  and (prepare(defined, plan, Actor::Harness, wrong, good, good)).phase = Phase::Defined
-  and not (start(prepared, plan, Actor::Harness, good, wrong, beforeDeadline)).executionStarted
-  and not (start(prepared, plan, Actor::Harness, missing, good, beforeDeadline)).executionStarted
-  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 3, 2))).phase = Phase::Executing
-  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 4, 2))).phase = Phase::Prepared
-  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 5, 2))).phase = Phase::Prepared
-  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 2, 3))).phase = Phase::Prepared
-  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(missing, 2, 2))).phase = Phase::Prepared
-  and (seal(executing, plan, Actor::Harness, missing)).phase = Phase::Executing
+  and (prepare(defined, plan, Actor::Harness, good, good, wrong, currentJournal(defined))).phase = Phase::Defined
+  and (prepare(defined, plan, Actor::Harness, good, missing, good, currentJournal(defined))).phase = Phase::Defined
+  and (prepare(defined, plan, Actor::Harness, wrong, good, good, currentJournal(defined))).phase = Phase::Defined
+  and not (start(prepared, plan, Actor::Harness, good, wrong, beforeDeadline, currentJournal(prepared))).executionStarted
+  and not (start(prepared, plan, Actor::Harness, missing, good, beforeDeadline, currentJournal(prepared))).executionStarted
+  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 3, 2), currentJournal(prepared))).phase = Phase::Executing
+  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 4, 2), currentJournal(prepared))).phase = Phase::Prepared
+  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 5, 2), currentJournal(prepared))).phase = Phase::Prepared
+  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(good, 2, 3), currentJournal(prepared))).phase = Phase::Prepared
+  and (start(prepared, plan, Actor::Harness, good, good, clockFixture(missing, 2, 2), currentJournal(prepared))).phase = Phase::Prepared
+  and (seal(executing, plan, Actor::Harness, missing, currentJournal(executing))).phase = Phase::Executing
   and (compareRun(comparing, plan, Actor::Other, good, 17, matching)).phase = Phase::Comparing
   and (compareRun(comparing, plan, Actor::Comparator, missing, 17, matching)).phase = Phase::Comparing
   and (forall(coordinate in coordinates():
     let different: Binding = boundFixture(coordinate) in
     (define(unopened, different, Actor::M70Reviewer, good, true, timing)).phase = Phase::Unopened
-    and (prepare(defined, different, Actor::Harness, good, good, good)).phase = Phase::Defined
-    and not (start(prepared, different, Actor::Harness, good, good, beforeDeadline)).executionStarted
+    and (prepare(defined, different, Actor::Harness, good, good, good, currentJournal(defined))).phase = Phase::Defined
+    and not (start(prepared, different, Actor::Harness, good, good, beforeDeadline, currentJournal(prepared))).executionStarted
     and (compareRun(comparing, different, Actor::Comparator, good, 17, matching)).phase = Phase::Comparing))
   and (forall(qualification in beforeComparison:
     (interrupt(qualification, plan, Actor::AssessmentAuthority, StopCause::Superseded, good)).phase = Phase::Inconclusive

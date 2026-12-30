@@ -405,6 +405,8 @@ Materialize `comparison_wire_profile_verified` only after the selected original 
 
 The supervisor's protected clock and comparison journal determine `comparison_sealed_before_deadline` and `supervisor_stop_can_commit`. Seal admission and independent interruption admission compare the same protected journal revision. A winning interruption commits the fence before E512 delivery. T15 projects that original admission. An earlier reported observation time cannot displace a qualified seal already committed. For run expiry, require authoritative absence of an eligible on-time seal under the compare that commits the fence. A seal strictly before the deadline survives late delivery even if expiry arrives first. An unavailable or conflicting original cut holds with `qualification_deadline_unresolved`.
 
+For T03, T06 and T09, materialize `qualification_fence_absence_verified` only from the current authoritative supervisor journal for the exact run and generation. Compare that read and the expected run revision in the same protected admission. A stale, unavailable or conflicting journal read holds with `qualification_fence_unresolved`. A committed fence blocks with `qualification_fenced` even before E512 changes the projected phase. Exact original observation readback and separately authorized cleanup and transfer preserve the current fence and custody.
+
 The `m76.result_ready` fact is scoped E001 readback from the owning source adapter. The Assurance Owner independently compares the current frozen result, limits, evidence and settled fixture custody, then commits one original E319 outbox with Recorded. Exact E319 readback returns the committed result without another effect or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
 
 ## Properties
@@ -418,6 +420,7 @@ The `m76.result_ready` fact is scoped E001 readback from the owning source adapt
 | original_clock_binding | Boolean | 0..1 | |
 | unelapsed_original_deadline | Boolean | 0..1 | |
 | current_run_revision_verified | Boolean | 0..1 | |
+| qualification_fence_absence_verified | Boolean | 0..1 | |
 | original_case_attribution | Boolean | 0..1 | |
 | case_dispositions_complete | Boolean | 0..1 | |
 | original_comparison_verified | Boolean | 0..1 | |
@@ -446,6 +449,8 @@ self.exact_run_input = true
   and self.exact_pins = true
   and self.declared_case_coverage = true
   and self.controlled_isolation = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### NativeStartFitsFixture
@@ -456,6 +461,8 @@ self.exact_run_input = true
   and self.controlled_isolation = true
   and self.original_clock_binding = true
   and self.unelapsed_original_deadline = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### OriginalObservationFitsCase
@@ -470,6 +477,8 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.case_dispositions_complete = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### CompleteComparisonMatches
@@ -545,13 +554,13 @@ self.exact_run_input = true
 
 ### bind_preparation
 
-Source M76-T03. Read the exact generated case manifest, suite capabilities, immutable pins and isolated fixture proof. Record the preparation under the original run.
+Source M76-T03. Read the exact generated case manifest, suite capabilities, immutable pins and isolated fixture proof. Bind preparation under the original run by comparing the current revision and authoritative unfenced journal together.
 
 Pre: PreparationMatchesRun
 
 ### bind_execution_start
 
-Source M76-T06. Verify the prepared run and current isolated fixture authority. Compare the original run deadline with proved current supervisor time before granting execution. A delayed expiry event cannot authorize a late start. Record the exact start and immutable deadline references.
+Source M76-T06. Verify the prepared run and current isolated fixture authority. Before admitting execution, compare the current run revision and authoritative unfenced journal in the same decision as the original deadline and proved current supervisor time. Record the exact start and immutable deadline references.
 
 Pre: NativeStartFitsFixture
 
@@ -623,7 +632,7 @@ Pre: OriginalObservationFitsCase
 
 ### seal_original_observations
 
-Source M76-T09. Seal the original case results, not-run reasons and evidence references. Preserve coverage and original source sequences.
+Source M76-T09. Compare the current revision and authoritative unfenced journal before sealing the original case results, not-run reasons and evidence references. Preserve coverage and original source sequences.
 
 Pre: ObservationManifestCanSeal
 
