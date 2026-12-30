@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The coordinator skill assigns a layered plan in layer order: a ticket waits
+  until its blockers are Done, spare lanes staff the current layer, and each
+  wake records the lowest unfinished layer. Role spec: orchestrator version 22
+  adds ORCH-R35 (SWM-1540).
+
 ## 0.16.1
 
 - The coordinator skill records and reads its scheduled duties with `--program <program>`, so `ix-board schedule record` and `schedule obligations` use the one actions file of the program, `obligations/<program>.jsonl` in the ix-board state directory (SWM-1027).

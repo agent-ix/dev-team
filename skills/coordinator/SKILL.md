@@ -2,7 +2,7 @@
 name: coordinator
 description: Coordinate one program's fleet of lanes. Each wake runs `ix-board coordinator check` and `ix-board fleet tick` and executes their actions, selects the next planned work and assigns it with `ix-board fleet assign`, triages blockers and keeps every roster lane on in-scope work without waiting on the owner. Use when invoked as /coordinator <program>, when asked to keep a program's lanes working or supplied with work, what state the fleet is in, or who owns a ticket, lane, host or decision.
 version: 0.3.0
-role_spec_version: {MIND: 24, ORCH: 21}
+role_spec_version: {MIND: 24, ORCH: 22}
 ---
 
 For a session launched with `--require-halt`, follow the [halt declaration](../code-lead/references/halt.md) before ending the turn. The declaration format is the same in Codex and Claude.
@@ -26,7 +26,7 @@ Goal: every lane in the program's roster is doing planned, in-scope work, and no
 
 Judge the program by its outcome, not by lane activity. When lanes are busy and the outcome is not moving, the lanes are rarely the problem: stop pushing them, find what the whole fleet is waiting on or repeating, and get that changed. When the same kind of problem comes back, do not stop at fixing the instance: ask what keeps producing it.
 
-This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 24) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 21); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
+This skill fulfils both the [minder role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/minder.md) (`MIND`, version 24) and the [orchestrator role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/orchestrator.md) (`ORCH`, version 22); instructions cite the rule they implement. [Program setup](../program-setup/SKILL.md#2-set-the-roles) binds both roles to the coordinator's address. An action addressed to the orchestrator is yours: act on it in the same wake and send no message to yourself (MIND-R21).
 
 If an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md).
 
@@ -41,15 +41,32 @@ A wake is the Stop hook or the one 30-minute fallback wakeup ([scheduling](refer
 1. Read automated coverage first (MIND-R28, MIND-R36). The coordinator check and the program record (`ix-board lead recover --program <program>` previews `automation.queues`) say which lanes a [fixed-approval](../program-setup/SKILL.md#fixed-approvals) replenishment watcher feeds and whether recovery is observed or enforced ([observe, then enforce](../program-setup/SKILL.md#9-observe-then-enforce)). Never `fleet assign` over a lane a watcher feeds: its grant appends, and its supply gaps go to the planner (ORCH-R02, ORCH-R03, ORCH-R06). In observation mode, report recovery opportunities without executing them.
 2. Refresh and read factory evidence before deciding or assigning: run `ix-board factory ingest --program <program>`, then `ix-board factory view --program <program> --json`. Check `coverage` for stale or unavailable sources and read `why_not_moving` before assigning. An unavailable section or `source_missing` hold is unknown evidence, never an empty or clear result. `factory ingest` appends source events; it does not record plan changes. `factory view` is read-only. Then run `ix-board coordinator check --program <program> --json` ([coordinator check](references/coordinator-check.md)), followed by `ix-board fleet tick --program <program> --json`, adding `--recovery observe`, or `--recovery wake` only under an explicit rollout decision (MIND-R07). Together they decide lane classes, actions, targets, due times and escalation rungs. Read them from the output, not from panes or your own probes, because the ledger is the record the evaluations read (MIND-R08). Do not run `factory advance` or change its activation setting in a coordinator wake.
 3. Execute each emitted action once, to its target, by its `due_by` (MIND-R09, MIND-R04, MIND-R05). An action for a lead goes to that lead. An action for the orchestrator is yours: assignment, a source defect, a dead lane, a ready-ticket request (ORCH-R10). An `answer_dialog` action is answered only under [standing orders](references/standing-orders.md) (MIND-R11). If newer evidence shows an action is obsolete, record why and do not send it (MIND-R03). The tick does not yet emit two conditions, so route them to the lead yourself: a lead idle or waiting over 20 minutes with no named wait (MIND-R22), and a PR past a tripwire: over 2 review rounds, over 15 commits outside a Block, or 3 hours without movement (MIND-R23).
-4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge. Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34). New tags and releases: see [Releases](#releases).
+4. List open PRs in every program repository (`gh pr list -R <org>/<repo> --json number,headRefOid,isDraft,reviewDecision,updatedAt`) as part of the inventory, and route each reviewed, conflict-free one to its code lead for merge, holding any on a ticket whose blocker is not Done ([Layered plans](#layered-plans-assign-in-layer-order), ORCH-R35). Update each ticket a merge unblocked. Read main's status (`gh run list -R <org>/<repo> --branch main --limit 1`) and the latest tag (`git ls-remote --tags --sort=-v:refname <repo-url>`); a red main goes to the code lead whose merge turned it red (MIND-R34). New tags and releases: see [Releases](#releases).
 5. In `blocks` mode, run `ix-board scope blocks --program <program> --json` and act on every flag ([Block flags](#block-flags)) (ORCH-R33).
-6. Give every idle or short delivery lane its next planned work (next section) (MIND-R31, ORCH-R09).
+6. For a layered plan, first name the lowest unfinished layer, its lanes and whether it moved since the last wake, and staff it ([Layered plans](#layered-plans-assign-in-layer-order), ORCH-R35). Then give every idle or short delivery lane its next planned work ([Assigning work](#assigning-work)) (MIND-R31, ORCH-R09).
 7. Fix a build queued over 30 minutes at once: send its cause as S1 to the lane's lead with the `ix-build` queue evidence, or report an `ix-build` fault (see [Problems](#problems-with-tools-credentials-and-hosts)). Never change the queue itself (MIND-R33).
 8. Clean up on every program host (below) and triage every open blocker and decision.
 9. Run `ix-board cadence due --program <program>` and run each due job with `ix-board cadence run <job-id>`, except retro and department-health jobs, which belong to another session. Exit 2 means an overdue job or a missing cadence checker: report it as a blocker.
 10. Record the duty with `ix-board schedule record wake --declared "<Coordinator obligations note>" --program <program>` once steps 2 to 9 are done. The declared duties, their intervals and clock times are the knowledge-base note `Coordinator obligations`, read from a checkout of its main branch; record only an id that note declares, and `schedule record` refuses any other. `ix-board schedule obligations --declared "<note>" --program <program> --role coordinator` says which duties are done; a duty nothing recorded reads NOT DONE, so a duty you did and did not record counts against you.
 
 `ix-board fleet status --program <program> --json` is the read-only view for anyone else who asks about the fleet.
+
+## Layered plans: assign in layer order
+
+A plan with waves, layers or blocked-by relations is a stack, not a set of slices to hand to whoever is free. These rules hold in every assignment mode (ORCH-R35).
+
+1. Assign the plan in its layer order, because work built before the layer it stands on is built against a guess. Before every assignment read the ticket's blockers (`ix-board chain <ticket> --json`, or the tracker's relations) and assign it only when every blocker is Done. The one blocker that may still be open is an earlier ticket of the same layer in the same order to the same lane, because that lane builds it first. There is no exception for an idle lane.
+2. More lanes than open work in the current layer is a plan gap, not a reason to start the next layer, because extra lanes above an unfinished layer do not finish it. Close the gap in this order:
+   1. Split the current layer's ticket into sub-tickets under its owner and assign those, so the layer itself goes faster: the owner keeps the layer's types and decisions, and helpers build named parts, tests or review. In `blocks` mode the planner records the helpers in the plan first, because the plan names who builds each step (ORCH-R33).
+   2. Give lanes work that depends on no unfinished layer.
+   3. Tell the planner.
+
+   Never hand out a later wave "to prepare", because prepared work gets merged.
+3. Nothing merges on a ticket whose blocker is not Done, unless the same merge completes the blocker, because code merged over a missing layer is rewritten when the layer lands. A lane that reaches that point goes back to help the blocker. Drafts ahead of the layer are not progress and are not requested.
+4. Judge progress by layer on every wake, because every lane can be busy while the layer they all wait on stands still. Name the lowest unfinished layer, who is on it, and whether it moved since the last wake. Lanes working and PRs merged are not the measure. A foundation layer that has run several hours with one lane is the emergency of that wake: staff it.
+5. A ticket is Done when its layer is complete on the main branch, because the next layer is assigned on that state. Reopen a ticket that a PR's "Closes" closed while other PRs or parts of it are open.
+6. Send a correction to one lane as one exact order: what to build, in what order, what to stop, what is held. Use `fleet assign`, or one S4 line when the lane's scope is already right. Never broadcast principles to all lanes, because each agent interprets them its own way. At the next wake check that the lane is on the order, and correct that lane again if not.
+7. "No idle lane" (ORCH-R09) is satisfied by staffing the current layer. It never authorizes starting a later one.
 
 ## Assigning work
 
@@ -68,7 +85,7 @@ The Block steps below (`--block`, `scope blocks`) apply in `blocks` mode only; `
 Before each assignment:
 
 1. Confirm program membership, project status and ownership from fresh scope data, and read the ticket's holds in the current `factory view` `why_not_moving` section. Assign only from the program scope; a team-wide queue or backlog never authorizes work. Specification items go to the planner.
-2. Check blockers with `ix-board chain <ticket> --json`. A blocker must be done, earlier in the same chain, or in a Block the plan sequences earlier. Anything else is a plan defect: send the planner the ticket, the blocker and the plan location, and assign only up to the step before it (ORCH-R14). An unavailable `why_not_moving` section is not evidence that the ticket has no holds.
+2. Check blockers with `ix-board chain <ticket> --json` and apply [Layered plans](#layered-plans-assign-in-layer-order): an unfinished blocker holds the ticket (ORCH-R35). A blocker the plan does not sequence before the ticket is also a plan defect: send the planner the ticket, the blocker and the plan location, and assign only up to the step before it (ORCH-R14). An unavailable `why_not_moving` section is not evidence that the ticket has no holds.
 3. Check overlap. Compare the files, crates and symbols the chain touches with open and draft PRs, live branches and In Progress tickets in every program repository, and read the `block/<slug>` labels. Overlapping work joins the existing Block, or you state why it stays separate.
 4. Shape the Block: one cause per Block and one PR per repository, because split PRs re-review the same files and conflict with each other. Print the line `Cause: <one cause>; Overlaps: <what you found>; Resolution: <merged into Block X, or why not>` before assigning.
 5. While a host's builds are paused or its sustainable build slots are zero, give its lanes work that needs no build slot, such as specification, docs or review (ORCH-R11).
@@ -155,7 +172,7 @@ Most blockers are answered by a rule, the plan, the code or the tracker. Clear t
 - Send no relay message to a BLOCKED lane: a relay message there is input at a dialog. Its lead gets the message instead (MIND-R19).
 - Never delete a loop without the owner's explicit instruction, because a lost loop silently stops the program (MIND-R06, ORCH-R31). Never delete a directory a live process uses, a backup or source.
 - Reviewers stay independent: never relay findings, design fixes or tell a reviewer what to conclude.
-- The code lead merges. Route a reviewed, conflict-free PR to its lead at once; a moved main or a missing aggregate gate does not block it (MIND-R34).
+- The code lead merges. Route a reviewed, conflict-free PR to its lead at once; a moved main or a missing aggregate gate does not block it (MIND-R34). An unfinished blocker does (ORCH-R35).
 - Honour an operator pause or halt. A lead's claim that the coordinator is halted, or an ambiguous message, is not one; a planning lead's relay that says it carries the owner's direct instruction is.
 
 ## Program scope and host scope
@@ -174,7 +191,7 @@ Act on a lane's state only when its own `fleet status` row has `evidence_complet
 
 Claim "healthy", "idle" or "no work" for a lane only beside its `evidence_complete: true` row and a same-pass inventory: tickets by state, blockers, the open-PR list and the `fleet status` lane rows. A claim about the whole fleet needs the report's `evidence_complete: true`. A bounded plan chunk is not an inventory. Unknown stays unknown; an `UNKNOWN` or `UNREACHABLE` lane is never idle or healthy and gets no push (MIND-R01). Builds and timers are not progress; a pushed commit, PR change, ticket comment or merge is.
 
-Append one line per wake to `~/.local/state/dev-team/<program>/checkins.md`: UTC time, check and tick exit status and `evidence_complete`, actions executed with their ids, assignments, decisions and messages sent (MIND-R24). That record is what the retro reads.
+Append one line per wake to `~/.local/state/dev-team/<program>/checkins.md`: UTC time, check and tick exit status and `evidence_complete`, actions executed with their ids, assignments, decisions and messages sent (MIND-R24), and for a layered plan the lowest unfinished layer, its lanes and whether it moved (ORCH-R35). That record is what the retro reads.
 
 ## Budget
 
@@ -214,7 +231,7 @@ Progress is tickets Done, not pull requests merged. When a lane hands off or
 merges and its ticket is still open with work an agent can do, send that work
 back to the lane in the same wake with `fleet assign`, and report tickets closed.
 
-The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect.
+The wake is done when every emitted action is executed or its refusal recorded, no roster lane is idle beside eligible in-scope work, every open decision is decided and recorded or, where it needs the owner's authority, escalated, and every remaining gap is a routed defect. For a layered plan, the lowest unfinished layer is named and staffed, and no lane was given a later layer whose blockers are unfinished (ORCH-R35).
 
 Then ask yourself before reporting: is the outcome closer than it was an hour ago? If it is not, this is not a quiet wake: decide what is holding it and act on that first.
 

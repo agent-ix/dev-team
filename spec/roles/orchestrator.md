@@ -1,7 +1,7 @@
 ---
 id: ORCH
 role: orchestrator
-version: 21
+version: 22
 type: RoleSpec
 relationships:
   - target: ix://agent-ix/dev-team/FR-006
@@ -158,10 +158,11 @@ on every flag in that cycle.
 
 The ready queue never chooses or orders work in the `blocks` or `chunks`
 modes. Before each send, every blocker of a chain ticket (`ix-board chain`)
-must be done, earlier in the same chain, or in a Block the plan sequences
-earlier. Any other blocker is a plan defect: the orchestrator sends it to the
-owning planner with the ticket, the blocker and the plan location, and sends
-the chain only up to the step before that ticket. When no next item exists for
+must be Done, or be an earlier ticket of the same layer in the same chain
+(ORCH-R35). An unfinished blocker holds the ticket. A blocker the plan does not
+sequence before the ticket is also a plan defect: the orchestrator sends it to
+the owning planner with the ticket, the blocker and the plan location, and
+sends the chain only up to the step before that ticket. When no next item exists for
 a lane, the plan is exhausted for it and the orchestrator tells the owning
 planner in the cycle.
 
@@ -305,7 +306,7 @@ that reads it names its producer here:
 | SWM-216 (`fleet capacity` calibrate) | Discovery runs and their recorded levels, into the SWM-252 capacity history | ORCH-R16-E1 to ORCH-R29-E1 |
 | SWM-257 (`fleet assign`) | The FR-072 lane scope each send sets and its `assignment_history` rows | ORCH-R02-E1 |
 | SWM-252 (capacity history; scope extended in its ticket comment) | Discovery steps; per-step host output with per-lane attribution of tickets closed, pull requests merged and commits pushed from Linear and GitHub; valid and inconclusive windows; knee; run end reasons; recorded level; draining marks and drain completion; step-downs and their reasons | ORCH-M06, ORCH-R12-E1, ORCH-R16-E1 to ORCH-R26-E1, ORCH-R28-E1 to ORCH-R30-E1 |
-| SWM-221 (evaluator) | Transcript pattern queries | ORCH-R07-E1, ORCH-R15-E1, ORCH-R31-E2, ORCH-R32-E1, ORCH-R32-E2 |
+| SWM-221 (evaluator) | Transcript pattern queries | ORCH-R07-E1, ORCH-R15-E1, ORCH-R31-E2, ORCH-R32-E1, ORCH-R32-E2, ORCH-R35-E1 |
 
 ## Metrics
 
@@ -367,6 +368,7 @@ that reads it names its producer here:
 | ORCH-R32 | The orchestrator SHALL send a message only for a send event (S code) in its skill's Communication table and SHALL NOT send for a never-send reason (N code) there, including new work in reply to a message and forwarded findings or verdicts; it SHALL answer an unwanted message once with `Comms N<n>: <name>`, at most once per sender per hour; a `fleet assign` order is an assignment, not a message under this rule. | ORCH-O03 | comms-noise | Status polls and FYIs between lanes, code-lead and coder communication rules |
 | ORCH-R33 | A grant SHALL preserve plan order among eligible items. Only independent items may pass a blocked predecessor. For manual assignment, the orchestrator SHALL select every assigned chain from the configured plan in the mode the program's `assignment` setting declares, and SHALL NOT reorder, skip, add or re-scope plan items; in `blocks` mode it SHALL send each step only to the lane the plan names for it (the Block's owner unless the plan gives the step to another lane), in step order, SHALL NOT split a Block across lanes the plan does not name, SHALL NOT start a Block before the Block it is sequenced after has merged, SHALL write each Block into the program's plan before assigning it, SHALL assign it with `ix-board fleet assign --block <slug>` in an order that links the program's common-rules comment, and SHALL read `ix-board scope blocks` in each cycle and act on every flag in that cycle. The scoped ready queue SHALL select work only in `ready_queue` mode. A plan whose declared mode differs from the setting SHALL be corrected with `ix-board program set --assignment` before any assignment. Membership in the program SHALL be verified in every mode. | ORCH-O05 | off-plan-assignment | Lanes assigned from the ready queue while the plan's Blocks waited, 2026-12-01; Block steps restored, SWM-924 |
 | ORCH-R34 | The orchestrator SHALL order one release per project, to one lane, when every ticket of the project is done or canceled, covering every repository the project changed in dependency order; it SHALL NOT order an earlier release, or put one in a ticket or a ticket's order, unless that ticket gives one of the four reasons of LEAD-R33; and in each pass SHALL route a new tag that names neither a finished project nor a ticket with one of those reasons to that lane's lead as a fault. | ORCH-O01 | early-release | Six releases of one tool in one day, most for one ticket each, owner 2026-12-22, SWM-1001 |
+| ORCH-R35 | The orchestrator SHALL assign a plan with waves, layers or blocked-by relations in that order: before every send it SHALL read each ticket's blockers and send the ticket only when every blocker is Done or is an earlier ticket of the same layer in the same order to the same lane, with no exception for an idle lane. Such a held ticket is not a next item under ORCH-R03 or ORCH-R09. When lanes outnumber the open work of the current layer, it SHALL first have the layer's ticket split into sub-tickets under its owner, then assign work that depends on no unfinished layer, then tell the planner, and SHALL NOT assign a later layer. It SHALL NOT route or request a merge on a ticket whose blocker is not Done unless the same merge completes the blocker. In each cycle it SHALL record the lowest unfinished layer, its lanes and whether it moved. It SHALL treat a ticket as Done only when its layer is complete on the main branch, and reopen one closed while part of it is open. It SHALL correct a lane with one exact order to that lane, check it in the next cycle, and SHALL NOT broadcast a correction. | ORCH-O05 | off-plan-assignment | Wave 3 to 5 tickets assigned while their blockers were In Progress and consumers merged ahead of their layer, 2026-12-30, SWM-1540 |
 
 ## Evaluations
 
@@ -424,6 +426,7 @@ samples do not erase earlier misses.
 | ORCH-R33-E1 | ORCH-R33 | dev-team:ledger | ledger.drift_findings | deterministic | ledger.drift_findings_not_in_plan_or_priority_inversion | evaluator | = | 0 | findings | PT3H |
 | ORCH-R33-E2 | ORCH-R33 | dev-team:transcript | transcript.orchestrator_assignments | judgement | rubric-orchestrator@10#plan-selection | director | >= | 2 | score | daily |
 | ORCH-R34-E1 | ORCH-R34 | dev-team:linear | github.tags_cut | deterministic | linear.unfinished_project_tags_without_reason | evaluator | = | 0 | tags | daily |
+| ORCH-R35-E1 | ORCH-R35 | dev-team:transcript | transcript.orchestrator_assignments | deterministic | transcript.assignments_past_unfinished_blockers | evaluator | = | 0 | assignments | PT3H |
 
 ## Evaluation notes
 
@@ -494,6 +497,12 @@ samples do not erase earlier misses.
 - ORCH-R34-E1 reads the queries of LEAD-R33-E1, defined in the
   [code lead role spec](code-lead.md#query-sources-and-producers); it is `n.a.`
   until they have a producer.
+- Version 22 adds ORCH-R35 and tightens the blocker condition in Work selection:
+  a blocker in an earlier Block must be Done before the send.
+- ORCH-R35-E1 reads each `fleet assign` order and the `ix-board chain` output
+  the transcript holds for its tickets; an order with no such read, or with a
+  ticket past an unfinished blocker the rule does not allow, is a violation. It
+  is `n.a.` until SWM-221 registers the query.
 - Version 21 adds ORCH-R34.
 - Version 20 changes only the spelling of the Evaluations and Metrics tables for the general `RoleSpec` type (dev-team FR-006): the `Evaluator` column is `Reviewer`, evidence sources are `dev-team:<source>`, and cadences are `dev-team:tick`, `dev-team:session-end`, `PT3H`, `daily` or `weekly`. No rule, threshold or schedule changed.
 - Version 19 judges ORCH-R07 per lane and host from their own
