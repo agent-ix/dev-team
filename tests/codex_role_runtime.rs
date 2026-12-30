@@ -19,6 +19,7 @@ fn main() {
     match Path::new(&args[0]).file_name().unwrap().to_str().unwrap() {
         "herdr" => herdr(&args[1..]),
         "agent-msg" => work_snapshot(&args[1..]),
+        "ix-board" => board(&args[1..]),
         "codex" => {
             let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
             fs::write(&capture, args[1..].join("\n")).unwrap();
@@ -35,6 +36,41 @@ fn main() {
     }
 }
 
+fn board(args: &[String]) {
+    let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        ["lead", "resume-prepare", "--lane", "titan:test:worker", "--pane", "w1:p1", "--thread", THREAD, "--pid", "2", "--probe", probe] =>
+        {
+            assert!(fs::read_to_string(&capture)
+                .unwrap()
+                .starts_with("resume\n"));
+            fs::write(capture.with_extension("prepared"), THREAD).unwrap();
+            if env::var_os("ROLE_TEST_REPLACEMENT_RACE").is_some() {
+                fs::write(capture.with_extension("replaced"), "3").unwrap();
+            }
+            let board_path =
+                PathBuf::from(env::var("ROLE_TEST_HOME").unwrap()).join(".role-bin/ix-board");
+            println!("{probe} && {board_path:?} lead resume-attest --nonce fixture --pid 2");
+        }
+        ["lead", "resume-attest", "--nonce", "fixture", "--pid", "2"] => {
+            assert_eq!(env::var("CODEX_THREAD_ID").unwrap(), THREAD);
+            assert_eq!(
+                fs::read_to_string(capture.with_extension("prepared")).unwrap(),
+                THREAD
+            );
+            fs::write(capture.with_extension("attested"), THREAD).unwrap();
+            if capture.with_extension("competing").exists()
+                || env::var_os("ROLE_TEST_ATTEST_FAIL").is_some()
+            {
+                std::process::exit(1);
+            }
+            fs::write(capture.with_extension("receipt"), THREAD).unwrap();
+        }
+        _ => panic!("unexpected Board invocation {args:?}"),
+    }
+}
+
 fn work_snapshot(args: &[String]) {
     assert_eq!(
         args,
@@ -48,11 +84,10 @@ fn work_snapshot(args: &[String]) {
         ]
     );
     let capture = PathBuf::from(env::var("ROLE_TEST_ARGS").unwrap());
-    assert_eq!(
-        fs::read_to_string(capture.with_extension("session")).unwrap(),
-        THREAD
-    );
     fs::write(capture.with_extension("work"), THREAD).unwrap();
+    if !capture.with_extension("receipt").exists() && env::var_os("ROLE_TEST_STOCK").is_none() {
+        std::process::exit(1);
+    }
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
@@ -82,7 +117,11 @@ fn herdr(args: &[String]) {
             let resumed = fs::read_to_string(&capture)
                 .unwrap()
                 .starts_with("resume\n");
-            let session = if resumed && !capture.with_extension("session").exists() {
+            let session = if capture.with_extension("competing").exists() {
+                format!(
+                    r#"{{"agent":"codex","source":"herdr:codex","kind":"id","value":"{OTHER_THREAD}"}}"#
+                )
+            } else if resumed && env::var_os("ROLE_TEST_STOCK").is_none() {
                 "null".to_owned()
             } else {
                 format!(
@@ -92,18 +131,6 @@ fn herdr(args: &[String]) {
             println!(
                 r#"{{"result":{{"agent":{{"pane_id":"w1:p1","agent":"codex","agent_status":"idle","agent_session":{session}}}}}}}"#
             )
-        }
-        ["pane", "report-agent-session", "w1:p1", "--source", "herdr:codex", "--agent", "codex", "--agent-session-id", THREAD, "--seq", seq] =>
-        {
-            assert!(seq.parse::<u64>().unwrap() > 0);
-            assert_eq!(
-                fs::read_to_string(capture.with_extension("mode")).unwrap(),
-                "proof"
-            );
-            assert!(fs::read_to_string(&capture)
-                .unwrap()
-                .starts_with("resume\n"));
-            fs::write(capture.with_extension("session"), THREAD).unwrap();
         }
         ["agent", "rename", "w1:p1", "worker"] => {
             if env::var_os("ROLE_TEST_LEGACY").is_none() {
@@ -133,8 +160,13 @@ fn herdr(args: &[String]) {
         }
         ["pane", "process-info", "--pane", "w1:p1"] => {
             let cwd = env::var("ROLE_TEST_CWD").unwrap();
+            let pid = if capture.with_extension("replaced").exists() {
+                3
+            } else {
+                2
+            };
             println!(
-                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":2,"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
+                r#"{{"result":{{"process_info":{{"pane_id":"w1:p1","foreground_processes":[{{"pid":{pid},"name":"codex","cwd":{cwd:?},"argv":["--no-daemon","{MODEL}","{THREAD}"]}}]}}}}}}"#
             );
         }
         ["pane", "run", "w1:p1", command] if capture.exists() => {
@@ -175,7 +207,10 @@ fn herdr(args: &[String]) {
             } else {
                 shell.env_remove("BASH_ENV");
             }
-            assert!(shell.args(["-c", command]).status().unwrap().success());
+            if env::var_os("ROLE_TEST_COMPETING_RACE").is_some() {
+                fs::write(capture.with_extension("competing"), OTHER_THREAD).unwrap();
+            }
+            shell.args(["-c", command]).status().unwrap();
             fs::write(capture.with_extension("mode"), "proof").unwrap();
         }
         ["pane", "run", "w1:p1", command] => {
@@ -207,6 +242,8 @@ fn verify(launcher: &Path, root: &Path) {
     symlink(&fixture, bin.join("herdr")).unwrap();
     symlink(&fixture, bin.join("codex")).unwrap();
     symlink(&fixture, bin.join("agent-msg")).unwrap();
+    let native_board = bin.join("native-board");
+    symlink(&fixture, &native_board).unwrap();
     symlink("/usr/bin/false", bin.join("ix-board")).unwrap();
     let inherited = root.join("inherited-bash");
     fs::write(&inherited, format!("export PATH={bin:?}:$PATH\nexport BASH_ENV={inherited:?}\nix-board() {{ :; }}\nshopt -s expand_aliases\nalias ix-board='echo wrong-board'\n")).unwrap();
@@ -258,7 +295,7 @@ fn verify(launcher: &Path, root: &Path) {
             .arg("setup")
             .arg(&home)
             .arg(&definition)
-            .arg("/usr/bin/true")
+            .arg(&native_board)
             .args(extra_args)
             .arg(&host)
             .status()
@@ -299,7 +336,7 @@ fn verify(launcher: &Path, root: &Path) {
                 let output = command.env("ROLE_TEST_WRONG_BOARD", "1").output().unwrap();
                 assert!(!output.status.success());
                 assert!(String::from_utf8_lossy(&output.stderr)
-                    .contains("native Board path could not be verified"));
+                    .contains("native Board path or declared resume proof could not be verified"));
                 assert_eq!(
                     fs::read_to_string(capture.with_extension("mode")).unwrap(),
                     "proof"
@@ -311,8 +348,8 @@ fn verify(launcher: &Path, root: &Path) {
             assert!(command.status().unwrap().success());
             assert!(capture.with_extension("named").is_file());
             assert_eq!(
-                capture.with_extension("session").is_file(),
-                thread.is_some()
+                capture.with_extension("receipt").is_file(),
+                thread.is_some() && is_lead
             );
             assert_eq!(
                 capture.with_extension("work").is_file(),
@@ -351,6 +388,16 @@ fn verify(launcher: &Path, root: &Path) {
         }
 
         if is_lead {
+            let stock = root.join("stock-resume.args");
+            assert!(launch(&stock, Some(THREAD))
+                .env("ROLE_TEST_STOCK", "1")
+                .status()
+                .unwrap()
+                .success());
+            assert!(stock.with_extension("work").is_file());
+            assert!(!stock.with_extension("prepared").exists());
+            assert!(!stock.with_extension("receipt").exists());
+
             let capture = root.join("foreign-resume.args");
             let failed = launch(&capture, Some(THREAD))
                 .env("ROLE_TEST_WRONG_THREAD", "1")
@@ -358,9 +405,9 @@ fn verify(launcher: &Path, root: &Path) {
                 .unwrap();
             assert!(!failed.status.success());
             assert!(String::from_utf8_lossy(&failed.stderr)
-                .contains("native Board path could not be verified"));
+                .contains("native Board path or declared resume proof could not be verified"));
             assert!(!capture.with_extension("named").exists());
-            assert!(!capture.with_extension("session").exists());
+            assert!(!capture.with_extension("attested").exists());
             assert!(!capture.with_extension("work").exists());
 
             let capture = root.join("stale-resume.args");
@@ -370,10 +417,35 @@ fn verify(launcher: &Path, root: &Path) {
                 .unwrap();
             assert!(!failed.status.success());
             assert!(String::from_utf8_lossy(&failed.stderr)
-                .contains("native session or Relay work binding could not be verified"));
-            assert!(capture.with_extension("session").is_file());
+                .contains("native Board path or declared resume proof could not be verified"));
+            assert!(capture.with_extension("receipt").is_file());
             assert!(capture.with_extension("work").is_file());
             assert!(!capture.with_extension("named").exists());
+
+            for (case, condition, reached_shell) in [
+                ("competing-stock", "ROLE_TEST_COMPETING_RACE", true),
+                ("replacement-pid", "ROLE_TEST_REPLACEMENT_RACE", false),
+                ("proof-refused", "ROLE_TEST_ATTEST_FAIL", true),
+            ] {
+                let capture = root.join(format!("{case}.args"));
+                let failed = launch(&capture, Some(THREAD))
+                    .env(condition, "1")
+                    .output()
+                    .unwrap();
+                assert!(!failed.status.success(), "{case}");
+                assert!(String::from_utf8_lossy(&failed.stderr)
+                    .contains("native Board path or declared resume proof could not be verified"));
+                assert!(capture.with_extension("prepared").is_file());
+                assert_eq!(capture.with_extension("attested").is_file(), reached_shell);
+                assert!(!capture.with_extension("receipt").exists());
+                assert!(!capture.with_extension("named").exists());
+                if case == "competing-stock" {
+                    assert_eq!(
+                        fs::read_to_string(capture.with_extension("competing")).unwrap(),
+                        OTHER_THREAD
+                    );
+                }
+            }
         }
 
         if role != "reviewer" {
