@@ -11,6 +11,10 @@ The assurance suite allocates one issuer-qualified run ID for each admitted atte
 
 The exact suite definition includes the scope of allowed infrastructure and controlled adapters, supported capability versions, stable result store and pinned heartbeat and run deadline policy. Resolve each reference from the named issuing authority. A repository name or fixture label alone supplies no evidence of authority, isolation or tool version.
 
+## Result-ready fact
+
+The owning source adapter supplies `m76.result_ready` through E001. Its `fact_key` scopes the exact issuer-qualified run, frozen verdict and fixture set. Its `revision` cites the immutable original custody disposition. Its `value` identifies the authenticated cleanup or authorized transfer receipt, original fixture execution and current custody owner, frozen outcome and expected run revision, and the exact frozen limits and outcome evidence references. Its `coverage` identifies any unresolved part of those reads. A cleanup request or a missing receipt does not settle custody. The Assurance Owner verifies this fact and compares the current run revision before the T16 result/outbox commit.
+
 ## Properties
 
 | Field | Type | Multiplicity | Constraints |
@@ -37,5 +41,7 @@ The exact suite definition includes the scope of allowed infrastructure and cont
 | generated_manifest | JsonObject | 0..1 | |
 | sealed_observation_set | JsonObject | 0..1 | |
 | comparison_record | JsonObject | 0..1 | |
+| supervisor_comparison_cut | JsonObject | 0..1 | |
 | original_result | JsonObject | 0..1 | |
+| original_result_outbox | JsonObject | 0..1 | |
 | fixture_custody_disposition | JsonObject | 0..1 | |

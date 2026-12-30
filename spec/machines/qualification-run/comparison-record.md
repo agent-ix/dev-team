@@ -11,7 +11,9 @@ An authorized comparator compares one sealed observation set with the exact pinn
 
 For every case retain its stable machine/row or trace ID, original fixture execution, expected and observed decision and named refusal where applicable, source and target state, effect set and emitted event sequence, guard or control disposition, and originating observation references. A missing or unattributable result is explicitly recorded with its reason. Every negative control retains the expected refusal or counterexample and its actual observed outcome. Verify issuer, run revision, immutable input pins and E317 observation seal before reading any classification.
 
-On an admissible comparison cut, `Failed` follows any attributable mismatch. A missing or changed named refusal with identical state, effects and events is decisive when read from the sealed record under the declared v1 evidence-reference profile. The currently published v2 trace cannot certify that decision-only difference. Hold an unqualified v2 cut instead of deriving a different wire verdict. With no attributable mismatch in an admissible sealed record, incomplete coverage, a source attribution gap or an unexpected control yields `Inconclusive`. `Passed` requires complete exact coverage, attributable matches, and all expected control results. An unavailable sealed record holds the comparison.
+The original cut binds the comparator seal tick to the run's supervisor, monotonic domain, generation, and original deadline. The protected journal admits a seal strictly before that deadline and compares the same revision as the independent interruption admission and fence. A winning interruption bars the seal even when its delivery is delayed. A qualifying seal already committed keeps its precedence when an observation of an earlier interruption arrives without an original winning admission. Run-deadline expiry reads the same journal and preserves an original on-time seal on delayed delivery. Missing or conflicting clock or journal evidence holds with `qualification_deadline_unresolved`.
+
+On an admissible comparison cut, `Failed` follows any attributable mismatch. E318 v2 uses the authenticated comparator cut and original row evidence references to verify expected and actual decision or refusal. A changed named refusal or authoritative proof of absence is decisive even when state, effects and events agree. Missing or unreadable evidence leaves that comparison unresolved and preserves any independently proved mismatch. V1 keeps its original summary and evidence readback. With no attributable mismatch in an admissible sealed record, incomplete coverage, a source attribution gap or an unexpected control yields `Inconclusive`. `Passed` requires complete exact coverage, attributable matches, and all expected control results. An unavailable sealed record holds the comparison.
 
 The assurance owner stores the original E319 outcome, scope limits and exact comparison or interruption evidence at the run's recorded revision. A qualified [Quoin E282](ix://agent-ix/quoin/E282) may cite the immutable recorded result for its exact plan, required conformance method and subject. That evidence binding retains the original model and implementation pins and run ID. Quoin establishes v2 method fit by joining the original mismatch to the required pinned case manifest. A different candidate, different original plan or missing approval supplies no method credit.
 
@@ -24,6 +26,8 @@ The assurance owner stores the original E319 outcome, scope limits and exact com
 | run_revision | JsonObject | 1..1 | |
 | admitted_scope | JsonObject | 1..1 | |
 | original_observation_seal | JsonObject | 1..1 | |
+| original_supervisor_deadline | JsonObject | 1..1 | |
+| original_seal_tick | JsonObject | 1..1 | |
 | generated_case_manifest | JsonObject | 1..1 | |
 | row_results | JsonObject | 0..* ordered | |
 | negative_controls | JsonObject | 0..* ordered | |

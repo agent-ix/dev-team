@@ -46,6 +46,8 @@ relationships:
     target: ix://agent-ix/dev-team/E512
   - type: consumes
     target: ix://agent-ix/dev-team/E319
+  - type: raises
+    target: ix://agent-ix/dev-team/E319
   - type: consumes
     target: ix://agent-ix/quoin/E281
 operating_contract:
@@ -255,25 +257,25 @@ operating_contract:
       emitted_events: []
     - id: M76-T16-record-passed
       operation: record_passed
-      event: ix://agent-ix/dev-team/E319
+      event: ix://agent-ix/dev-team/E001
       actor: assurance_owner
       guard_mode: clause
       permitted_effects: []
-      emitted_events: []
+      emitted_events: [ix://agent-ix/dev-team/E319]
     - id: M76-T16-record-failed
       operation: record_failed
-      event: ix://agent-ix/dev-team/E319
+      event: ix://agent-ix/dev-team/E001
       actor: assurance_owner
       guard_mode: clause
       permitted_effects: []
-      emitted_events: []
+      emitted_events: [ix://agent-ix/dev-team/E319]
     - id: M76-T16-record-inconclusive
       operation: record_inconclusive
-      event: ix://agent-ix/dev-team/E319
+      event: ix://agent-ix/dev-team/E001
       actor: assurance_owner
       guard_mode: clause
       permitted_effects: []
-      emitted_events: []
+      emitted_events: [ix://agent-ix/dev-team/E319]
   clocks:
     - id: conformance_run_deadline
       authority: ix://agent-ix/dev-team/FR-1630
@@ -329,6 +331,9 @@ operating_contract:
         - fact: ix://agent-ix/dev-team/qualification_comparison_record
           authority: ix://agent-ix/dev-team/qualification_comparison_record
           freshness_rule: ix://agent-ix/dev-team/FR-020
+        - fact: ix://agent-ix/dev-team/qualification_run_subject
+          authority: ix://agent-ix/dev-team/FR-1630
+          freshness_rule: ix://agent-ix/dev-team/FR-020
       on_unknown: wait-for-evidence
     - clause: ComparisonHasAttributedMismatch
       evidence:
@@ -338,6 +343,9 @@ operating_contract:
         - fact: ix://agent-ix/dev-team/qualification_comparison_record
           authority: ix://agent-ix/dev-team/qualification_comparison_record
           freshness_rule: ix://agent-ix/dev-team/FR-020
+        - fact: ix://agent-ix/dev-team/qualification_run_subject
+          authority: ix://agent-ix/dev-team/FR-1630
+          freshness_rule: ix://agent-ix/dev-team/FR-020
       on_unknown: wait-for-evidence
     - clause: SealedComparisonIncomplete
       evidence:
@@ -346,6 +354,9 @@ operating_contract:
           freshness_rule: ix://agent-ix/dev-team/FR-020
         - fact: ix://agent-ix/dev-team/qualification_comparison_record
           authority: ix://agent-ix/dev-team/qualification_comparison_record
+          freshness_rule: ix://agent-ix/dev-team/FR-020
+        - fact: ix://agent-ix/dev-team/qualification_run_subject
+          authority: ix://agent-ix/dev-team/FR-1630
           freshness_rule: ix://agent-ix/dev-team/FR-020
       on_unknown: wait-for-evidence
     - clause: OriginalPlanSuperseded
@@ -377,8 +388,8 @@ operating_contract:
       on_unknown: wait-for-evidence
     - clause: OriginalResultCanRecord
       evidence:
-        - fact: ix://agent-ix/dev-team/E319
-          authority: ix://agent-ix/dev-team/E319
+        - fact: ix://agent-ix/dev-team/E001
+          authority: ix://agent-ix/dev-team/FR-1630
           freshness_rule: ix://agent-ix/dev-team/FR-020
         - fact: ix://agent-ix/dev-team/qualification_run_subject
           authority: ix://agent-ix/dev-team/qualification_run_subject
@@ -390,9 +401,13 @@ operating_contract:
 
 [FR-1630](FR-1630-qualification-run.md) defines E281 admission, refusal, observation and result qualification. An applicable immutable evidence fact materializes each guard field. An unresolved fact remains unknown. For a sealed comparison, false records a verified lack of the corresponding coverage, attribution or control result. It never represents an unreadable original comparison. An attributable mismatch takes precedence independently of the other flags.
 
-Materialize `comparison_wire_profile_verified` only after the selected original run profile matches the incoming E318 codec and the original comparison cut qualifies under it. Materialize `original_comparison_verified` from that exact cut. Version 2 cannot qualify a verdict whose only difference is outside the declared trace. The machine holds Comparing on that cut.
+Materialize `comparison_wire_profile_verified` only after the selected original run profile matches the incoming E318 codec and the original comparison cut qualifies under it. Materialize `original_comparison_verified` from that exact cut. For v2, verify the expected and observed decision or refusal, or proved absence, through the authenticated comparator record and exact row evidence. Keep an unreadable comparison unresolved and preserve independently proved differences. V1 retains the original summary and readback.
 
-A new event cannot change a Recorded result. Exact replay reads the original recorded result without another E319 or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
+The supervisor's protected clock and comparison journal determine `comparison_sealed_before_deadline` and `supervisor_stop_can_commit`. Seal admission and independent interruption admission compare the same protected journal revision. A winning interruption commits the fence before E512 delivery. T15 projects that original admission. An earlier reported observation time cannot displace a qualified seal already committed. For run expiry, require authoritative absence of an eligible on-time seal under the compare that commits the fence. A seal strictly before the deadline survives late delivery even if expiry arrives first. An unavailable or conflicting original cut holds with `qualification_deadline_unresolved`.
+
+For T03, T06 and T09, materialize `qualification_fence_absence_verified` only from the current authoritative supervisor journal for the exact run and generation. Compare that read and the expected run revision in the same protected admission. A stale, unavailable or conflicting journal read holds with `qualification_fence_unresolved`. A committed fence blocks with `qualification_fenced` even before E512 changes the projected phase. Exact original observation readback and separately authorized cleanup and transfer preserve the current fence and custody.
+
+The `m76.result_ready` fact is scoped E001 readback from the owning source adapter. The Assurance Owner independently compares the current frozen result, limits, evidence and settled fixture custody, then commits one original E319 outbox with Recorded. Exact E319 readback returns the committed result without another effect or method credit. Apply clock cancellation only after the qualified transition records its result. E001 cancels a clock only through a qualified T14 on the original pinned run. Routine observations retain the clock and its original deadline.
 
 ## Properties
 
@@ -405,9 +420,11 @@ A new event cannot change a Recorded result. Exact replay reads the original rec
 | original_clock_binding | Boolean | 0..1 | |
 | unelapsed_original_deadline | Boolean | 0..1 | |
 | current_run_revision_verified | Boolean | 0..1 | |
+| qualification_fence_absence_verified | Boolean | 0..1 | |
 | original_case_attribution | Boolean | 0..1 | |
 | case_dispositions_complete | Boolean | 0..1 | |
 | original_comparison_verified | Boolean | 0..1 | |
+| comparison_sealed_before_deadline | Boolean | 0..1 | |
 | comparison_wire_profile_verified | Boolean | 0..1 | |
 | attributable_mismatch | Boolean | 0..1 | |
 | coverage_complete | Boolean | 0..1 | |
@@ -416,7 +433,10 @@ A new event cannot change a Recorded result. Exact replay reads the original rec
 | plan_supersession_verified | Boolean | 0..1 | |
 | original_pin_change_verified | Boolean | 0..1 | |
 | supervisor_cause_verified | Boolean | 0..1 | |
+| supervisor_stop_can_commit | Boolean | 0..1 | |
+| original_result_ready_fact_verified | Boolean | 0..1 | |
 | original_frozen_verdict_verified | Boolean | 0..1 | |
+| original_result_evidence_verified | Boolean | 0..1 | |
 | stated_limits_verified | Boolean | 0..1 | |
 | fixture_custody_settled | Boolean | 0..1 | |
 
@@ -429,6 +449,8 @@ self.exact_run_input = true
   and self.exact_pins = true
   and self.declared_case_coverage = true
   and self.controlled_isolation = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### NativeStartFitsFixture
@@ -439,6 +461,8 @@ self.exact_run_input = true
   and self.controlled_isolation = true
   and self.original_clock_binding = true
   and self.unelapsed_original_deadline = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### OriginalObservationFitsCase
@@ -453,6 +477,8 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.case_dispositions_complete = true
+  and self.current_run_revision_verified = true
+  and self.qualification_fence_absence_verified = true
 ```
 
 ### CompleteComparisonMatches
@@ -460,6 +486,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_sealed_before_deadline = true
   and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = false
   and self.coverage_complete = true
@@ -472,6 +499,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_sealed_before_deadline = true
   and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = true
 ```
@@ -481,6 +509,7 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.original_comparison_verified = true
+  and self.comparison_sealed_before_deadline = true
   and self.comparison_wire_profile_verified = true
   and self.attributable_mismatch = false
   and (self.coverage_complete = false or self.attribution_complete = false or self.expected_negative_controls = false)
@@ -506,6 +535,7 @@ self.exact_run_input = true
 self.exact_run_input = true
   and self.original_clock_binding = true
   and self.supervisor_cause_verified = true
+  and self.supervisor_stop_can_commit = true
 ```
 
 ### OriginalResultCanRecord
@@ -513,7 +543,9 @@ self.exact_run_input = true
 ```filament
 self.exact_run_input = true
   and self.current_run_revision_verified = true
+  and self.original_result_ready_fact_verified = true
   and self.original_frozen_verdict_verified = true
+  and self.original_result_evidence_verified = true
   and self.stated_limits_verified = true
   and self.fixture_custody_settled = true
 ```
@@ -522,13 +554,13 @@ self.exact_run_input = true
 
 ### bind_preparation
 
-Source M76-T03. Read the exact generated case manifest, suite capabilities, immutable pins and isolated fixture proof. Record the preparation under the original run.
+Source M76-T03. Read the exact generated case manifest, suite capabilities, immutable pins and isolated fixture proof. Bind preparation under the original run by comparing the current revision and authoritative unfenced journal together.
 
 Pre: PreparationMatchesRun
 
 ### bind_execution_start
 
-Source M76-T06. Verify the prepared run and current isolated fixture authority. Compare the original run deadline with proved current supervisor time before granting execution. A delayed expiry event cannot authorize a late start. Record the exact start and immutable deadline references.
+Source M76-T06. Verify the prepared run and current isolated fixture authority. Before admitting execution, compare the current run revision and authoritative unfenced journal in the same decision as the original deadline and proved current supervisor time. Record the exact start and immutable deadline references.
 
 Pre: NativeStartFitsFixture
 
@@ -600,25 +632,25 @@ Pre: OriginalObservationFitsCase
 
 ### seal_original_observations
 
-Source M76-T09. Seal the original case results, not-run reasons and evidence references. Preserve coverage and original source sequences.
+Source M76-T09. Compare the current revision and authoritative unfenced journal before sealing the original case results, not-run reasons and evidence references. Preserve coverage and original source sequences.
 
 Pre: ObservationManifestCanSeal
 
 ### record_matching_comparison
 
-Source M76-T10. Record the exact verdict after verifying complete attributable matching coverage and the expected result for every negative control.
+Source M76-T10. Record the exact on-time verdict after verifying complete attributable matching coverage and the expected result for every negative control.
 
 Pre: CompleteComparisonMatches
 
 ### record_attributable_mismatch
 
-Source M76-T11. Record every attributable mismatch. Missing attribution on another case and unexpected control results cannot override the failure.
+Source M76-T11. Record every attributable mismatch from the exact on-time seal. Missing attribution on another case and unexpected control results cannot override the failure.
 
 Pre: ComparisonHasAttributedMismatch
 
 ### record_incomplete_comparison
 
-Source M76-T12. Record verified missing coverage, provenance or control results in a sealed comparison with no attributable mismatch.
+Source M76-T12. Record verified missing coverage, provenance or control results in an exact on-time sealed comparison with no attributable mismatch.
 
 Pre: SealedComparisonIncomplete
 
@@ -654,43 +686,43 @@ Pre: OriginalPinProvedChanged
 
 ### abandon_defined
 
-Source M76-T15. Record the authenticated interruption or expiry of the actual original deadline. Fence the qualification effect boundary and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_prepared
 
-Source M76-T15. Record the authenticated interruption or expiry of the actual original deadline. Fence the qualification effect boundary and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_executing
 
-Source M76-T15. Record the authenticated interruption or expiry of the actual original deadline. Fence the qualification effect boundary and retain unresolved fixture custody.
+Source M76-T15. Project the original winning interruption and its existing fence, or commit the qualified expiry and its fence once. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### abandon_comparing
 
-Source M76-T15. Record the authenticated interruption or expiry of the actual original deadline. Fence the qualification effect boundary and retain unresolved fixture custody.
+Source M76-T15. Reread the protected journal. Project an originally committed winning interruption and its existing fence. A qualified on-time seal keeps Comparing for original E318 readback. A run expiry commits its fence only after the same compare proves no eligible seal. Retain unresolved fixture custody.
 
 Pre: OriginalInterruptionOrExpiry
 
 ### record_passed
 
-Source M76-T16. Bind the original outcome, limits, evidence and exact fixture cleanup or transfer. This operation consumes the original E319 result and does not publish an additional occurrence or Quoin evidence.
+Source M76-T16. Qualify the owning source adapter's original result-ready readback. The Assurance Owner compares the frozen verdict, evidence, limits, exact settled custody and current run revision. Commit Recorded and the single original E319 outbox together.
 
 Pre: OriginalResultCanRecord
 
 ### record_failed
 
-Source M76-T16. Bind the original outcome, limits, evidence and exact fixture cleanup or transfer. This operation consumes the original E319 result and does not publish an additional occurrence or Quoin evidence.
+Source M76-T16. Qualify the owning source adapter's original result-ready readback. The Assurance Owner compares the frozen verdict, evidence, limits, exact settled custody and current run revision. Commit Recorded and the single original E319 outbox together.
 
 Pre: OriginalResultCanRecord
 
 ### record_inconclusive
 
-Source M76-T16. Bind the original outcome, limits, evidence and exact fixture cleanup or transfer. This operation consumes the original E319 result and does not publish an additional occurrence or Quoin evidence.
+Source M76-T16. Qualify the owning source adapter's original result-ready readback. The Assurance Owner compares the frozen verdict, evidence, limits, exact settled custody and current run revision. Commit Recorded and the single original E319 outbox together.
 
 Pre: OriginalResultCanRecord
 
@@ -737,9 +769,9 @@ Pre: OriginalResultCanRecord
 | Prepared | Inconclusive | abandon_prepared | OriginalInterruptionOrExpiry | |
 | Executing | Inconclusive | abandon_executing | OriginalInterruptionOrExpiry | |
 | Comparing | Inconclusive | abandon_comparing | OriginalInterruptionOrExpiry | |
-| Passed | Recorded | record_passed | OriginalResultCanRecord | |
-| Failed | Recorded | record_failed | OriginalResultCanRecord | |
-| Inconclusive | Recorded | record_inconclusive | OriginalResultCanRecord | |
+| Passed | Recorded | record_passed | OriginalResultCanRecord | ix://agent-ix/dev-team/E319 |
+| Failed | Recorded | record_failed | OriginalResultCanRecord | ix://agent-ix/dev-team/E319 |
+| Inconclusive | Recorded | record_inconclusive | OriginalResultCanRecord | ix://agent-ix/dev-team/E319 |
 
 ## Reachability
 
@@ -755,9 +787,9 @@ stateDiagram-v2
     Defined --> Inconclusive: superseded or abandoned
     Prepared --> Inconclusive: original pin or run disposition
     Executing --> Inconclusive: original pin or run disposition
-    Passed --> Recorded: E319
-    Failed --> Recorded: E319
-    Inconclusive --> Recorded: E319
+    Passed --> Recorded: result-ready E001 / E319 outbox
+    Failed --> Recorded: result-ready E001 / E319 outbox
+    Inconclusive --> Recorded: result-ready E001 / E319 outbox
     Recorded --> [*]
 ```
 
