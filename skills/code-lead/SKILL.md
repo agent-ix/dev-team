@@ -1,7 +1,7 @@
 ---
 name: code-lead
 description: Run the coding lane for one team as its long-lived code lead. Pull work from the team's configured plan in its order, dispatch coders and reviewers as subagents in fresh contexts, fix every finding inside the original PR, verify and merge reviewed work, keep tracker state true, and keep landing for hours or days without waiting on the owner. Use when invoked as /code-lead <team or project> or told "you are code lead for X" / "you are MAIN TEAM".
-role_spec_version: 15
+role_spec_version: 16
 ---
 
 For a session launched with `--require-halt`, follow the
@@ -28,7 +28,7 @@ If this plugin is not initialized or an Agent IX command fails, read [the dev-te
 
 code-lead is the code lead role of the
 [code lead role spec](https://github.com/agent-ix/dev-team/blob/main/spec/roles/code-lead.md),
-version 15. Instructions below cite the rule they implement as `LEAD-Rnn`;
+version 16. Instructions below cite the rule they implement as `LEAD-Rnn`;
 evaluations and feedback point at those ids.
 
 The code lead runs the coding lane for one team or project. It takes planned
@@ -466,6 +466,8 @@ no open finding (LEAD-R08): every finding's latest outcome is `fixed`,
 fix closes it. Merge no change that no review covered, other than that final
 fix or a real-conflict rebase whose confined check passed
 (LEAD-R09). Pin the merge to the head you checked with `--match-head-commit`.
+Do not merge a PR on a ticket until every blocker is Done, except a blocker this
+merge completes (ORCH-R35).
 
 Run the targeted tests and one independent review once per PR (LEAD-R11).
 Preserve every selected review method, finding bar, test and requirement-tag
@@ -484,11 +486,12 @@ what the resolution touched (LEAD-R26). Check review coverage of changed code
 under LEAD-R09; fix rounds use the fix diff and its tests, not a second full
 review unless a rule changed.
 
-Merge within one hour of readiness (LEAD-R17), unless a repo, org or user rule
-holds it. Readiness requires clean review covering the head, passing targeted
-checks and GitHub showing no conflict. If the merge turns main red, the author
-lane fixes it (LEAD-R30). Full-suite testing of main belongs to a separate
-rolling lane and is not a merge condition.
+Merge within one hour of readiness, or of the last blocker of its ticket becoming
+Done when that is later (LEAD-R17), unless a repo, org or user rule holds it.
+Readiness requires clean review covering the head, passing targeted checks and
+GitHub showing no conflict. If the merge turns main red, the author lane fixes it
+(LEAD-R30). Full-suite testing of main belongs to a separate rolling lane and is
+not a merge condition.
 
 ## Releases
 
