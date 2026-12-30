@@ -1,0 +1,137 @@
+// FR-020. Guard selection over one pinned case revision and evidence snapshot.
+// Three modeled candidates cover the zero, one and multiple-true outcomes.
+// The finite check establishes the model's outcome only, without checking
+// state/event ownership or reachability in a specific machine.
+language "ix:native" edition "1-draft";
+profile v = "filament.value.complete/v1";
+
+enum Truth { Satisfied, Unsatisfied, Unknown }
+enum Candidate { Ignored, TrueGuard, FalseGuard, UnknownGuard }
+enum Completion { Unmet, Unverified, Ready, ResumeOutstanding }
+enum ResumeEvidence { NoLiveResumeVerified, LiveResume, Unverified }
+// Unverified means an applicable declared wait whose registration is unverified.
+enum Wait { Absent, Unverified, Current }
+enum Decision { Unknown, Move, Ambiguous, Terminal, Waiting, Blocked, NoApplicableTransition }
+type TrueCount = Int[0, 3];
+
+function candidate using v(
+  sourceMatches: Boolean,
+  actorMatches: Boolean,
+  triggerRecordedForRevision: Boolean,
+  guard: Truth
+): Candidate pure {
+  if not (sourceMatches and actorMatches and triggerRecordedForRevision) then Candidate::Ignored
+  else if guard = Truth::Satisfied then Candidate::TrueGuard
+  else if guard = Truth::Unsatisfied then Candidate::FalseGuard
+  else Candidate::UnknownGuard
+}
+
+// Completion::Ready requires a verified predicate, settled obligations and
+// a fresh read establishing that no live resume remains. If withdrawal is
+// needed, it is a separate authorized move, followed by a fresh evaluation.
+function qualifyCompletion using v(terminalPredicate: Truth, obligationsSettled: Truth,
+                                   resume: ResumeEvidence): Completion pure {
+  if terminalPredicate = Truth::Unsatisfied or obligationsSettled = Truth::Unsatisfied then Completion::Unmet
+  else if terminalPredicate = Truth::Unknown or obligationsSettled = Truth::Unknown then Completion::Unverified
+  else if resume = ResumeEvidence::NoLiveResumeVerified then Completion::Ready
+  else if resume = ResumeEvidence::LiveResume then Completion::ResumeOutstanding
+  else Completion::Unverified
+}
+
+function choose using v(containsUnknown: Boolean, trueCount: Int[0, 3],
+                        applicable: Boolean, completion: Completion, wait: Wait): Decision pure {
+  if containsUnknown then Decision::Unknown
+  else if trueCount = 1 then Decision::Move
+  else if trueCount > 1 then Decision::Ambiguous
+  else if completion = Completion::Ready then Decision::Terminal
+  else if completion = Completion::ResumeOutstanding or completion = Completion::Unverified then Decision::Unknown
+  else if wait = Wait::Current then Decision::Waiting
+  else if wait = Wait::Unverified then Decision::Unknown
+  else if applicable then Decision::Blocked
+  else Decision::NoApplicableTransition
+}
+
+function decide using v(rows: Sequence<Candidate>[0, 3],
+                        completion: Completion, wait: Wait): Decision pure {
+  choose(
+    exists(row in rows: row = Candidate::UnknownGuard),
+    count<TrueCount>(row in rows: row = Candidate::TrueGuard),
+    exists(row in rows: row != Candidate::Ignored),
+    completion,
+    wait
+  )
+}
+
+function applicabilityCases using v(): Boolean pure {
+  let booleans: Sequence<Boolean>[2, 2] = sequence[true, false] in
+  let guards: Sequence<Truth>[3, 3] = sequence[Truth::Satisfied, Truth::Unsatisfied, Truth::Unknown] in
+  forall(sourceMatches in booleans:
+    forall(actorMatches in booleans:
+      forall(triggerRecorded in booleans:
+        forall(guard in guards:
+          let decision: Candidate = candidate(sourceMatches, actorMatches, triggerRecorded, guard) in
+          ((decision = Candidate::Ignored) = (not (sourceMatches and actorMatches and triggerRecorded)))
+          and (decision = Candidate::Ignored or
+            ((decision = Candidate::TrueGuard) = (guard = Truth::Satisfied)) and
+            ((decision = Candidate::FalseGuard) = (guard = Truth::Unsatisfied)) and
+            ((decision = Candidate::UnknownGuard) = (guard = Truth::Unknown)))))))
+}
+
+function candidates using v(): Sequence<Candidate>[4, 4] pure {
+  sequence[Candidate::Ignored, Candidate::TrueGuard, Candidate::FalseGuard, Candidate::UnknownGuard]
+}
+
+// Exhaust the modeled candidate combinations. Outcome implications state
+// independent constraints rather than re-running the priority cascade.
+function selectionCases using v(): Boolean pure {
+  let completions: Sequence<Completion>[4, 4] =
+    sequence[Completion::Unmet, Completion::Unverified, Completion::Ready, Completion::ResumeOutstanding] in
+  let waits: Sequence<Wait>[3, 3] = sequence[Wait::Absent, Wait::Unverified, Wait::Current] in
+  forall(a in candidates(): forall(b in candidates(): forall(c in candidates():
+    forall(completion in completions:
+      forall(wait in waits:
+        let decision: Decision = decide(sequence[a, b, c], completion, wait) in
+        let containsUnknown: Boolean = (a = Candidate::UnknownGuard or b = Candidate::UnknownGuard or c = Candidate::UnknownGuard) in
+        let sole: Boolean = ((a = Candidate::TrueGuard and b != Candidate::TrueGuard and c != Candidate::TrueGuard)
+          or (a != Candidate::TrueGuard and b = Candidate::TrueGuard and c != Candidate::TrueGuard)
+          or (a != Candidate::TrueGuard and b != Candidate::TrueGuard and c = Candidate::TrueGuard)) in
+        let several: Boolean = ((a = Candidate::TrueGuard and b = Candidate::TrueGuard)
+          or (a = Candidate::TrueGuard and c = Candidate::TrueGuard)
+          or (b = Candidate::TrueGuard and c = Candidate::TrueGuard)) in
+        let noTrue: Boolean = (not sole and not several) in
+        let applicable: Boolean = (a != Candidate::Ignored or b != Candidate::Ignored or c != Candidate::Ignored) in
+        ((decision = Decision::Move) = (not containsUnknown and sole))
+        and ((decision = Decision::Ambiguous) = (not containsUnknown and several))
+        and ((decision = Decision::Unknown) =
+          (containsUnknown or (noTrue and (completion = Completion::Unverified or completion = Completion::ResumeOutstanding
+            or (completion = Completion::Unmet and wait = Wait::Unverified)))))
+        and ((decision = Decision::Terminal) = (not containsUnknown and noTrue and completion = Completion::Ready))
+        and ((decision = Decision::Waiting) = (not containsUnknown and noTrue and completion = Completion::Unmet and wait = Wait::Current))
+        and ((decision = Decision::Blocked) = (not containsUnknown and noTrue and completion = Completion::Unmet and wait = Wait::Absent and applicable))
+        and ((decision = Decision::NoApplicableTransition) =
+          (not containsUnknown and noTrue and completion = Completion::Unmet and wait = Wait::Absent and not applicable)))))))
+}
+
+function checkGuardSelection using v(): Boolean pure {
+  applicabilityCases() and selectionCases() and completionCases()
+  and decide(sequence[], Completion::Unmet, Wait::Absent) = Decision::NoApplicableTransition
+  and decide(sequence[Candidate::Ignored], Completion::Ready, Wait::Current) = Decision::Terminal
+  and decide(sequence[Candidate::TrueGuard], Completion::Unmet, Wait::Absent) = Decision::Move
+  and decide(sequence[], qualifyCompletion(Truth::Satisfied, Truth::Unsatisfied, ResumeEvidence::LiveResume),
+    Wait::Current) = Decision::Waiting
+}
+
+function completionCases using v(): Boolean pure {
+  let values: Sequence<Truth>[3, 3] = sequence[Truth::Satisfied, Truth::Unsatisfied, Truth::Unknown] in
+  let resumes: Sequence<ResumeEvidence>[3, 3] =
+    sequence[ResumeEvidence::NoLiveResumeVerified, ResumeEvidence::LiveResume, ResumeEvidence::Unverified] in
+  forall(predicateValue in values: forall(obligationValue in values: forall(resume in resumes:
+    let eligibility: Completion = qualifyCompletion(predicateValue, obligationValue, resume) in
+    let established: Boolean = (predicateValue = Truth::Satisfied and obligationValue = Truth::Satisfied) in
+    let ineligible: Boolean = (predicateValue = Truth::Unsatisfied or obligationValue = Truth::Unsatisfied) in
+    ((eligibility = Completion::Ready) = (established and resume = ResumeEvidence::NoLiveResumeVerified))
+    and ((eligibility = Completion::ResumeOutstanding) = (established and resume = ResumeEvidence::LiveResume))
+    and ((eligibility = Completion::Unmet) = ineligible)
+    and ((eligibility = Completion::Unverified) =
+      ((not established and not ineligible) or (established and resume = ResumeEvidence::Unverified))))))
+}

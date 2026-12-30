@@ -1,0 +1,16 @@
+{
+  "format": "native-run/1",
+  "request": {
+    "models": [],
+    "program": {
+      "source": {
+        "file": "factory-guard-selection.fsl",
+        "authority": "agent-ix/dev-team",
+        "identity": "agent-ix/dev-team/FR-020/guard-selection",
+        "document": "factory-guard-selection",
+        "formal_revision": 1
+      }
+    },
+    "call": { "function": "checkGuardSelection", "arguments": [] }
+  }
+}
