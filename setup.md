@@ -88,6 +88,8 @@ The launcher sets `IX_BUILD_OWNER` to the exact lane in the role definition for
 both new and resumed Codex processes. Child `ix-build` commands inherit that
 owner unless an explicit `--owner` is supplied.
 
+For a role with private startup activated, `launch` pins the role PATH and Bash startup in the native Codex shell environment. It runs a local shell action inside the idle Codex pane to verify the exact role link and the executable used by the Stop hook. The check requires a fresh private receipt from the same pane and foreground process, and it checks the native thread against the requested or observed identity. If the check fails, inspect the started pane before retrying. Regenerate a role home whose private startup predates this check.
+
 The command returns after detecting and naming the intended Codex process. Review and approve the generated commands if the dedicated home prompts for hook trust. Launch defaults to the `workspace-write` sandbox and `on-request` approvals. Set `CODEX_ROLE_SANDBOX_MODE` and `CODEX_ROLE_APPROVAL_POLICY` to the lane's approved settings when they differ.
 
 Set `CODEX_ROLE_BOARD_CACHE_PATH` to an existing absolute board cache file when the Stop guard uses a nondefault cache.
