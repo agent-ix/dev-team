@@ -131,6 +131,17 @@ Test: several tickets sharing one cause, the same files or modules, or a goal su
 
 When you group tickets as a Block, name the suspected shared structure (features) or common cause (bugs) in the parent ticket so the lead has a starting point (PLAN-R18). If you can name neither, plan Points, unless the owner, ticket or project explicitly says Block (PLAN-R17). If you group a Block on the same-files or goal test and cannot name the structure or cause, write that on the parent ticket as the open design question for the lead.
 
+### Tests and gates
+
+Be thoughtful about every test and gate you add to a plan: thoughtful, but not insane. Each one costs build time, review rounds and elapsed hours, and can hold everything behind it. Add it only when you can name the defect or decision it catches and that is worth that cost.
+
+- Ask for the smallest evidence that settles the question: the ordinary product request, the right answer, and a measurement where speed or memory is the goal. Benchmarking is expected; size runs, repeats and inputs to the decision they inform.
+- Do not compare before and after, or side by side, with code the work deletes or deprecates.
+- Do not copy a shared block of acceptance criteria onto every ticket, or restate as required something a later ruling made optional.
+- Do not make a ticket wait on a check that needs other repositories or new tooling without saying so and weighing that cost in the plan.
+- A check that cannot finish in reasonable time is wrong as written: shrink it.
+- When a gate is holding finished work, re-ask whether it is worth it and say what it costs.
+
 Do not put a measure-or-baseline-before-coding step in a handoff or ticket. The failing test, command and head on the ticket are the baseline; a measurement belongs in a design note only where a number decides the design (LEAD-R28, see [Evidence and baselines](../code-lead/SKILL.md#evidence-and-baselines)).
 
 Keep ticket content proportional to the work. Link a relevant specification or
