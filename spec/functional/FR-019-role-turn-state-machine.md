@@ -225,6 +225,12 @@ same pinned Board binary and exact program and lane as Stop.
 `multi_agent_v1send_input` SHALL have a Board PreToolUse matcher only.
 PostToolUse SHALL preserve the Relay catch-all.
 
+Board SHALL issue a named PreToolUse refusal for resume and send input while
+the child inventory policy has no authority for those operations. A refused
+PreToolUse creates no reservation. The send input handler has no PostToolUse
+match. An authenticated unexpected successful reopen makes the child inventory
+unavailable until reconciled.
+
 For that grant, the existing single SessionStart wrapper SHALL send the exact
 native event to the Herdr association helper, then to the pinned Relay, then
 to the pinned Board child hook. Each preceding command SHALL succeed before
@@ -233,7 +239,12 @@ SHALL discard Herdr association and Board stdout while retaining their failure
 status and stderr. Board SHALL return a named refusal on stderr with a failure
 status when authority is unavailable. Board owns native event
 authentication and establishes first coverage only from an authenticated fresh
-startup. Resume does not establish first coverage. Before starting or resuming
+startup. Board SHALL authenticate the stock SessionStart session ID through the
+fresh Herdr and Relay association and the local native incarnation before it
+requires a ticket assignment. First coverage SHALL compare initially absent
+scope and assignment epoch in the same commit. A same-thread resume SHALL
+preserve existing coverage and unresolved calls. Resume with missing or
+unsupported coverage SHALL fail with a named refusal. Before starting or resuming
 a granted lead, launch SHALL require both executable pins and validate the
 exact generated tool and SessionStart handlers. A granted home without either
 pin SHALL fail before Codex starts. Roles without this grant keep the existing
