@@ -133,14 +133,14 @@ When you group tickets as a Block, name the suspected shared structure (features
 
 ### Tests and gates
 
-Be thoughtful about every test and gate you add to a plan: thoughtful, but not insane. Each one costs build time, review rounds and elapsed hours, and can hold everything behind it. Add it only when you can name the defect or decision it catches and that is worth that cost.
+Before you add a test or gate to a ticket or plan, write down three things: the defect it catches or the decision it informs, what changes if it fails, and what it costs (machine time, other repositories or tooling it needs, and the tickets that wait on it). If you cannot name the first two, leave it out.
 
-- Ask for the smallest evidence that settles the question: the ordinary product request, the right answer, and a measurement where speed or memory is the goal. Benchmarking is expected; size runs, repeats and inputs to the decision they inform.
+- Default evidence is the ordinary product request returning the right answer, plus wall time and memory where speed or memory is the goal. One run shows correctness. A benchmark is the median of 3 runs unless the decision needs a finer difference than that can show.
+- A check is expected to finish in minutes. One that needs longer states why a smaller input would not catch the same defect.
 - Do not compare before and after, or side by side, with code the work deletes or deprecates.
-- Do not copy a shared block of acceptance criteria onto every ticket, or restate as required something a later ruling made optional.
-- Do not make a ticket wait on a check that needs other repositories or new tooling without saying so and weighing that cost in the plan.
-- A check that cannot finish in reasonable time is wrong as written: shrink it.
-- When a gate is holding finished work, re-ask whether it is worth it and say what it costs.
+- Do not copy a shared block of acceptance criteria onto several tickets, or restate as required something a later ruling made optional.
+- A check that needs another repository or new tooling before it can run is planned as its own dependency, with that cost stated.
+- When a gate is holding finished work, state what it catches and what it is costing, and remove it or take it to the owner.
 
 Do not put a measure-or-baseline-before-coding step in a handoff or ticket. The failing test, command and head on the ticket are the baseline; a measurement belongs in a design note only where a number decides the design (LEAD-R28, see [Evidence and baselines](../code-lead/SKILL.md#evidence-and-baselines)).
 
