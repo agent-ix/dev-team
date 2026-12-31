@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The team planner states what each added test or gate catches and costs, with
+  defaults that keep them small ("Tests and gates").
 - The reviewer records every method of a review, and every artifact of a
   disposition pass, in one `ix-board review post` call, and reads each record's
   outcome from the result (SWM-1532). This needs an `ix-board` newer than
