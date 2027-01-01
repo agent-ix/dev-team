@@ -79,7 +79,8 @@ constructs complete invocations for every command.
   records the original disposition separately from new effects, new moves
   and any provider reconciliation. Exact replay retains the original
   disposition and can advance only the original pending intent via separately
-  attributed progress. The tool compares recorded evidence offline. The
+  attributed progress. A pending original intent preserves the pre-move state
+  and obligations. The tool compares recorded evidence offline. The
   evidence owner remains responsible for provider authentication.
 
 ## Verification

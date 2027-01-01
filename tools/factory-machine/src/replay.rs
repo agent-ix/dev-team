@@ -41,6 +41,10 @@ struct Envelope {
 struct EvidenceBook {
     owner: String,
     machine: String,
+    stream: String,
+    consumer_scope: String,
+    initial_state: String,
+    initial_obligations: BTreeSet<String>,
     cuts: BTreeMap<String, Original>,
     reconciliation: BTreeMap<String, Progress>,
 }
@@ -359,6 +363,10 @@ pub fn compare(
         || trace.evidence_source.repository != machine.repository
         || policy.evidence_source.as_ref() != Some(&trace.evidence_source)
         || book.machine != machine.pin.machine
+        || book.stream != trace.stream
+        || book.consumer_scope != trace.consumer_scope
+        || book.initial_state != trace.initial_state
+        || book.initial_obligations != trace.initial_obligations
         || policy.evidence_owner.as_ref() != Some(&book.owner)
         || !machine.states.contains(&trace.initial_state)
         || trace.stream.is_empty()
@@ -463,19 +471,26 @@ pub fn compare(
             evidence: original.statements.clone(),
             obligations: obligations.clone(),
         };
-        let expected = machine.select(&input, policy);
+        let mut expected = machine.select(&input, policy);
+        let intent = &original.original_intent;
+        let mut committed = expected.row.clone();
+        if intent.is_some() {
+            committed = None;
+            expected.state.clone_from(&state);
+            expected.emitted_events.clear();
+            expected.obligations.clone_from(&obligations);
+        }
         if let Some(field) = first_difference(&expected, &record.observed) {
             let mut error = failure(Code::Divergence, field);
             error.row.clone_from(&expected.row);
             return Err(error);
         }
-        if record.new_move != expected.row || record.new_effects != expected.effects {
+        if record.new_move != committed || record.new_effects != expected.effects {
             return Err(failure(
                 Code::Divergence,
                 "new move or newly issued effects differ",
             ));
         }
-        let intent = &original.original_intent;
         if record.reconciliation_ref.is_some()
             || record.reconciliation != *intent
             || intent.as_ref().is_some_and(|intent| {

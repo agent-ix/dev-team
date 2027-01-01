@@ -63,9 +63,9 @@ against the allowances. It SHALL report unsupported or unresolved coverage.
 
 The trace comparator SHALL retain each original occurrence by consumer scope and
 issuer-qualified event identity. It SHALL refuse changed immutable content
-before version decoding when that identity is already known. Before selecting
-a novel occurrence it SHALL validate envelope fields, applicable context, the
-version-specific typed payload, and its attributable producer and evidence bindings.
+before version decoding when that identity is already known. When a novel
+occurrence arrives, the comparator SHALL validate envelope fields, applicable
+context, the version-specific typed payload, and its producer and evidence bindings.
 It SHALL refuse or leave an incomplete occurrence unknown before selection.
 
 For a move with permitted effects, the comparator SHALL compare the observed
@@ -74,7 +74,9 @@ A required effect must be permitted by the selected row. Exact redelivery
 returns the original disposition. If an unresolved original intent exists, the
 comparator SHALL track its attributable reconciliation progress separately.
 Reconciliation SHALL retain the original intent, effect and provider and never
-issue another move or effect. The comparator SHALL locate the first difference
+issue another move or effect. While the original intent is unresolved, the
+comparator SHALL preserve the pre-move state and outstanding obligations.
+The comparator SHALL locate the first difference
 in disposition, state, effects, outstanding obligations or reconciliation.
 
 ## Acceptance Criteria

@@ -281,6 +281,272 @@
           "id": "fixture-scope"
         }
       }
+    },
+    "cut-complete": {
+      "cut": {
+        "id": "cut-complete",
+        "occurrence": {
+          "kind": "event",
+          "issuer": "fixture-origin",
+          "issued_id": "original-complete"
+        },
+        "case": {
+          "kind": "case",
+          "issuer": "ix://factory-fixture/launcher/launcher_request",
+          "issued_id": "fixture-case"
+        },
+        "case_revision": "case-v1",
+        "session_generation": "session-v1",
+        "principal": {
+          "kind": "principal",
+          "issuer": "ix://factory-fixture/launcher/launcher_request",
+          "issued_id": "fixture-actor"
+        }
+      },
+      "actor": "launcher",
+      "producer": {
+        "kind": "principal",
+        "issuer": "fixture-origin",
+        "issued_id": "proposer"
+      },
+      "subject": {
+        "kind": "work_request",
+        "issuer": "fixture-origin",
+        "issued_id": "request-1"
+      },
+      "subject_revision": {
+        "kind": "revision",
+        "issuer": "fixture-origin",
+        "issued_id": "request-v1"
+      },
+      "occurred_at": {
+        "value": "2026-01-01T00:00:00Z",
+        "clock": "fixture-clock"
+      },
+      "event_authority": {
+        "kind": "evidence",
+        "issuer": "fixture-origin",
+        "issued_id": "original-auth"
+      },
+      "causation": null,
+      "coordinates": {},
+      "statements": {
+        "authority": {
+          "owner": "ix://factory-fixture/launcher/launcher_request",
+          "cut": {
+            "id": "cut-complete",
+            "occurrence": {
+              "kind": "event",
+              "issuer": "fixture-origin",
+              "issued_id": "original-complete"
+            },
+            "case": {
+              "kind": "case",
+              "issuer": "ix://factory-fixture/launcher/launcher_request",
+              "issued_id": "fixture-case"
+            },
+            "case_revision": "case-v1",
+            "session_generation": "session-v1",
+            "principal": {
+              "kind": "principal",
+              "issuer": "ix://factory-fixture/launcher/launcher_request",
+              "issued_id": "fixture-actor"
+            }
+          },
+          "record": {
+            "kind": "evidence",
+            "issuer": "ix://factory-fixture/launcher/launcher_request",
+            "issued_id": "actor"
+          },
+          "value": "true"
+        },
+        "guards": {
+          "SeatGranted": {
+            "owner": "ix://factory-fixture/launcher/launcher_request",
+            "cut": {
+              "id": "cut-complete",
+              "occurrence": {
+                "kind": "event",
+                "issuer": "fixture-origin",
+                "issued_id": "original-complete"
+              },
+              "case": {
+                "kind": "case",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-case"
+              },
+              "case_revision": "case-v1",
+              "session_generation": "session-v1",
+              "principal": {
+                "kind": "principal",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-actor"
+              }
+            },
+            "record": {
+              "kind": "evidence",
+              "issuer": "ix://factory-fixture/launcher/launcher_request",
+              "issued_id": "guard-1"
+            },
+            "value": {
+              "truth": "true",
+              "facts": [
+                {
+                  "owner": "ix://factory-fixture/launcher/launcher_request",
+                  "cut": {
+                    "id": "cut-complete",
+                    "occurrence": {
+                      "kind": "event",
+                      "issuer": "fixture-origin",
+                      "issued_id": "original-complete"
+                    },
+                    "case": {
+                      "kind": "case",
+                      "issuer": "ix://factory-fixture/launcher/launcher_request",
+                      "issued_id": "fixture-case"
+                    },
+                    "case_revision": "case-v1",
+                    "session_generation": "session-v1",
+                    "principal": {
+                      "kind": "principal",
+                      "issuer": "ix://factory-fixture/launcher/launcher_request",
+                      "issued_id": "fixture-actor"
+                    }
+                  },
+                  "record": {
+                    "kind": "evidence",
+                    "issuer": "ix://factory-fixture/launcher/launcher_request",
+                    "issued_id": "fact-1"
+                  },
+                  "value": {
+                    "fact": "ix://agent-ix/dev-team/E010",
+                    "authority": "ix://factory-fixture/launcher/launcher_request",
+                    "freshness_rule": null
+                  }
+                }
+              ]
+            }
+          },
+          "NeedsReview": {
+            "owner": "ix://factory-fixture/launcher/launcher_request",
+            "cut": {
+              "id": "cut-complete",
+              "occurrence": {
+                "kind": "event",
+                "issuer": "fixture-origin",
+                "issued_id": "original-complete"
+              },
+              "case": {
+                "kind": "case",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-case"
+              },
+              "case_revision": "case-v1",
+              "session_generation": "session-v1",
+              "principal": {
+                "kind": "principal",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-actor"
+              }
+            },
+            "record": {
+              "kind": "evidence",
+              "issuer": "ix://factory-fixture/launcher/launcher_request",
+              "issued_id": "guard-2"
+            },
+            "value": {
+              "truth": "false",
+              "facts": [
+                {
+                  "owner": "ix://factory-fixture/launcher/launcher_request",
+                  "cut": {
+                    "id": "cut-complete",
+                    "occurrence": {
+                      "kind": "event",
+                      "issuer": "fixture-origin",
+                      "issued_id": "original-complete"
+                    },
+                    "case": {
+                      "kind": "case",
+                      "issuer": "ix://factory-fixture/launcher/launcher_request",
+                      "issued_id": "fixture-case"
+                    },
+                    "case_revision": "case-v1",
+                    "session_generation": "session-v1",
+                    "principal": {
+                      "kind": "principal",
+                      "issuer": "ix://factory-fixture/launcher/launcher_request",
+                      "issued_id": "fixture-actor"
+                    }
+                  },
+                  "record": {
+                    "kind": "evidence",
+                    "issuer": "ix://factory-fixture/launcher/launcher_request",
+                    "issued_id": "fact-1"
+                  },
+                  "value": {
+                    "fact": "ix://agent-ix/dev-team/E010",
+                    "authority": "ix://factory-fixture/launcher/launcher_request",
+                    "freshness_rule": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "terminal": null,
+        "resume": null,
+        "effects": {
+          "M25-T01": {
+            "owner": "ix://factory-fixture/launcher/launcher_request",
+            "cut": {
+              "id": "cut-complete",
+              "occurrence": {
+                "kind": "event",
+                "issuer": "fixture-origin",
+                "issued_id": "original-complete"
+              },
+              "case": {
+                "kind": "case",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-case"
+              },
+              "case_revision": "case-v1",
+              "session_generation": "session-v1",
+              "principal": {
+                "kind": "principal",
+                "issuer": "ix://factory-fixture/launcher/launcher_request",
+                "issued_id": "fixture-actor"
+              }
+            },
+            "record": {
+              "kind": "evidence",
+              "issuer": "ix://factory-fixture/launcher/launcher_request",
+              "issued_id": "effects"
+            },
+            "value": {
+              "row": "M25-T01",
+              "effects": [
+                "ix://factory-fixture/launcher/launcher_request"
+              ]
+            }
+          }
+        }
+      },
+      "original_intent": null,
+      "observed_at": "2026-01-01T00:00:01Z",
+      "payload": {
+        "occurred_at": "2026-01-01T00:00:00Z",
+        "request": {
+          "id": "fixture-request"
+        },
+        "origin": {
+          "source": "fixture-origin"
+        },
+        "scope": {
+          "id": "fixture-scope"
+        }
+      }
     }
   },
   "reconciliation": {
@@ -314,5 +580,12 @@
       "provider": "fixture-provider",
       "status": "resolved"
     }
-  }
+  },
+  "stream": "fixture/one",
+  "consumer_scope": "fixture-case",
+  "initial_state": "Ready",
+  "initial_obligations": [
+    "review-due",
+    "unrelated-obligation"
+  ]
 }

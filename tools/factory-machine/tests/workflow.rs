@@ -264,7 +264,7 @@ fn validate_reads_real_quire_and_checks_both_sides_of_the_join() {
     let foreign = suite.write("foreign-effect", &json!({"artifact":artifact("factory-fixture/launcher","spec/foreign-effect.md","ForeignEffect")}));
     success(&run(&foreign));
     let mut stale: Value = serde_json::from_slice(&std::fs::read(&suite.corpus).unwrap()).unwrap();
-    stale["repositories"][2]["revision"] = json!("afaa9411967c0c7b8f04c3e1636e93f10fec55da");
+    stale["repositories"][2]["revision"] = json!(CATALOGUE);
     let mut command = Command::new(env!("CARGO_BIN_EXE_factory-machine"));
     let report = command
         .arg("--corpus")
@@ -622,8 +622,8 @@ fn replay_admits_novel_envelopes_and_preserves_original_reconciliation() {
     let fixture: Value =
         serde_json::from_str(include_str!("fixtures/launcher/evidence.json")).unwrap();
     let original = &fixture["cuts"]["cut-11"];
-    let observed = json!({"decision":"move","row":"M25-T01","state":"Requested","effects":[EFFECT],
-        "emitted_events":[E141],"obligations":["seat-receipt","unrelated-obligation"]});
+    let observed = json!({"decision":"move","row":"M25-T01","state":"Ready","effects":[EFFECT],
+        "emitted_events":[],"obligations":["review-due","unrelated-obligation"]});
     let first = json!({
         "sequence":11,"consumer_scope":"fixture-case","evidence_cut":"cut-11","delivery_attempt":"first",
         "envelope":{
@@ -636,7 +636,7 @@ fn replay_admits_novel_envelopes_and_preserves_original_reconciliation() {
             "correlation_id":"fixture-correlation", "evidence_references":[original["event_authority"]],
             "payload":{"occurred_at":"2026-01-01T00:00:00Z","request":{"id":"fixture-request"},"origin":{"source":"fixture-origin"},"scope":{"id":"fixture-scope"}}
         },
-        "observed":observed, "new_move":"M25-T01", "new_effects":[EFFECT],
+        "observed":observed, "new_move":null, "new_effects":[EFFECT],
         "reconciliation":original["original_intent"],
     });
     let mut exact = first.clone();
@@ -666,6 +666,22 @@ fn replay_admits_novel_envelopes_and_preserves_original_reconciliation() {
         success(&run(vec![first.clone(), exact.clone(), continues.clone()])),
         json!({"selected":1,"redelivered":2,"reconciled":1})
     );
+    let mut completed = first.clone();
+    completed["evidence_cut"] = json!("cut-complete");
+    completed["envelope"]["event_id"] =
+        fixture["cuts"]["cut-complete"]["cut"]["occurrence"].clone();
+    completed["observed"]["state"] = json!("Requested");
+    completed["observed"]["emitted_events"] = json!([E141]);
+    completed["observed"]["obligations"] = json!(["seat-receipt", "unrelated-obligation"]);
+    completed["new_move"] = json!("M25-T01");
+    completed["reconciliation"] = Value::Null;
+    assert_eq!(
+        success(&run(vec![completed])),
+        json!({"selected":1,"redelivered":0,"reconciled":0})
+    );
+    let mut premature = first.clone();
+    premature["new_move"] = json!("M25-T01");
+    assert_eq!(diagnostic(&run(vec![premature]), "divergence")["line"], 1);
     let mut issued = exact.clone();
     issued["new_effects"] = json!([EFFECT]);
     assert_eq!(
