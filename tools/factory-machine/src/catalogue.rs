@@ -526,10 +526,18 @@ impl ApprovedEvent {
 }
 
 fn published_wire_version(source: &str) -> Result<Option<String>, ()> {
-    const PREFIXES: [&str; 2] = [
+    const SCHEMA_PAYLOAD: &str = "The schema below is payload version ";
+    const PREFIXES: [&str; 5] = [
         "Payload wire version is ",
-        "The schema below is payload version ",
+        "The live payload wire version is ",
+        "Payload version ",
+        SCHEMA_PAYLOAD,
+        "The schema below is version ",
     ];
+    const PUBLISHER_CITATION: &str = concat!(
+        " under [dev-team #159](https://github.com/agent-ix/dev-team/pull/159), ",
+        "catalogue revision `cd1cee9331329fbda2945eda0a3e3c216cd04d75`."
+    );
     let (_, body) = source.split_once("\n---\n").ok_or(())?;
     let introduction = body.split_once("\n## ").map_or(body, |(intro, _)| intro);
     let mut found = None;
@@ -549,8 +557,11 @@ fn published_wire_version(source: &str) -> Result<Option<String>, ()> {
                 let sentence = preceding.rsplit(['\n', '.']).next().ok_or(())?.trim_start();
                 if PREFIXES.contains(&sentence) {
                     let continuation = introduction.get(span.end..).ok_or(())?;
+                    let ends_declaration = continuation.starts_with('.')
+                        || (sentence == SCHEMA_PAYLOAD
+                            && continuation.starts_with(PUBLISHER_CITATION));
                     if found.is_some()
-                        || !continuation.starts_with('.')
+                        || !ends_declaration
                         || version.is_empty()
                         || !version.bytes().all(|byte| byte.is_ascii_digit())
                     {
@@ -744,5 +755,37 @@ mod tests {
         assert_eq!(published_wire_version(historical), Ok(Some("1".into())));
         let unmarked = "---\nid: E318\n---\n\n```text\nPayload wire version is `1`.\n```\n";
         assert_eq!(published_wire_version(unmarked), Ok(None));
+    }
+
+    #[test]
+    #[trace("FR-021-AC-2")]
+    fn canonical_version_reader_accepts_published_multiversion_markers() {
+        for (id, owner) in [
+            ("E263", include_str!("../../../spec/events/E263.md")),
+            ("E264", include_str!("../../../spec/events/E264.md")),
+            ("E485", include_str!("../../../spec/events/E485.md")),
+            (
+                "E282",
+                "---\nid: E282\n---\n\nThe schema below is version `2`.\n",
+            ),
+            (
+                "E295",
+                concat!(
+                    "---\nid: E295\n---\n\nThe schema below is payload version `2` ",
+                    "under [dev-team #159](https://github.com/agent-ix/dev-team/pull/159), ",
+                    "catalogue revision `cd1cee9331329fbda2945eda0a3e3c216cd04d75`.\n"
+                ),
+            ),
+        ] {
+            assert_eq!(published_wire_version(owner), Ok(Some("2".into())), "{id}");
+        }
+        let publisher_history = "---\nid: E295\n---\n\nPayload version `1`.\n";
+        assert_eq!(
+            published_wire_version(publisher_history),
+            Ok(Some("1".into()))
+        );
+        let conditional =
+            "---\nid: E295\n---\n\nThe schema below is payload version `2` when enabled.\n";
+        assert_eq!(published_wire_version(conditional), Err(()));
     }
 }
