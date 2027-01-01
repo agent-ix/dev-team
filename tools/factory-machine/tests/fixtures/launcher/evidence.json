@@ -267,6 +267,19 @@
         "effect": "ix://factory-fixture/launcher/launcher_request",
         "provider": "fixture-provider",
         "status": "pending"
+      },
+      "observed_at": "2026-01-01T00:00:01Z",
+      "payload": {
+        "occurred_at": "2026-01-01T00:00:00Z",
+        "request": {
+          "id": "fixture-request"
+        },
+        "origin": {
+          "source": "fixture-origin"
+        },
+        "scope": {
+          "id": "fixture-scope"
+        }
       }
     }
   },

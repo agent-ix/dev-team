@@ -372,7 +372,7 @@ impl Corpus {
             if artifact.semantic_id() != expected {
                 return Err(input(artifact.label(), format!("expected {expected}")));
             }
-            self.read(artifact)?;
+            self.read_pinned(artifact)?;
         }
         Ok(())
     }
@@ -530,6 +530,7 @@ impl Corpus {
     /// Return source text only when it matches the pinned Git blob.
     pub fn read(&self, artifact: &Artifact) -> Result<String, Finding> {
         let repo = self.repository(&artifact.repository)?;
+        let pinned = self.read_pinned(artifact)?;
         if !relative_path(&artifact.path) {
             return Err(input(
                 artifact.label(),
@@ -548,6 +549,25 @@ impl Corpus {
             return Err(input(
                 artifact.label(),
                 "artifact escapes its repository root",
+            ));
+        }
+        let contents =
+            std::fs::read_to_string(&actual).map_err(|error| input(artifact.label(), error))?;
+        if contents != pinned {
+            return Err(input(
+                artifact.label(),
+                "working artifact differs from the pinned Git blob",
+            ));
+        }
+        Ok(pinned)
+    }
+
+    pub(crate) fn read_pinned(&self, artifact: &Artifact) -> Result<String, Finding> {
+        let repo = self.repository(&artifact.repository)?;
+        if !relative_path(&artifact.path) {
+            return Err(input(
+                artifact.label(),
+                "artifact path must be relative without traversal",
             ));
         }
         let prefix = output(
@@ -571,14 +591,7 @@ impl Corpus {
                 .args(["show", &object]),
             &artifact.label(),
         )?;
-        let contents = std::fs::read(&actual).map_err(|error| input(artifact.label(), error))?;
-        if contents != pinned {
-            return Err(input(
-                artifact.label(),
-                "working artifact differs from the pinned Git blob",
-            ));
-        }
-        String::from_utf8(contents).map_err(|error| input(artifact.label(), error))
+        String::from_utf8(pinned).map_err(|error| input(artifact.label(), error))
     }
 
     pub(crate) fn extract(

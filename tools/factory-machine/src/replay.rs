@@ -22,11 +22,13 @@ struct Envelope {
     event_id: Identity,
     event_kind: String,
     schema_version: String,
+    producer: String,
     producer_identity: Identity,
     subject_kind: String,
     subject_id: Identity,
     subject_revision: Identity,
     occurred_at: Value,
+    observed_at: String,
     authority_reference: Identity,
     model_revision: Identity,
     causation_event_id: Option<Identity>,
@@ -52,6 +54,8 @@ struct Original {
     subject: Identity,
     subject_revision: Identity,
     occurred_at: Value,
+    observed_at: String,
+    payload: Value,
     event_authority: Identity,
     causation: Option<Identity>,
     coordinates: BTreeMap<String, Value>,
@@ -198,7 +202,7 @@ fn approve<'a>(
                 .iter()
                 .filter(|artifact| artifact.repository == entry.owner)
             {
-                let source = corpus.read(artifact)?;
+                let source = corpus.read_pinned(artifact)?;
                 let candidate: crate::catalogue::Authority =
                     serde_json::from_str(&source).map_err(|error| refused(error.to_string()))?;
                 if candidate.event == envelope.event_kind
@@ -248,6 +252,7 @@ fn check_original(
     if original.cut.occurrence != envelope.event_id
         || approved.authority.issuer != envelope.event_id.issuer
         || !approved.authority.consumers.contains(&machine.pin.machine)
+        || envelope.producer != entry.producer_role
         || !envelope.producer_identity.is("principal")
         || envelope.producer_identity.issuer != approved.authority.issuer
         || envelope.producer_identity != original.producer
@@ -262,6 +267,8 @@ fn check_original(
         || !envelope.authority_reference.is("evidence")
         || envelope.authority_reference.issuer != approved.authority.issuer
         || envelope.occurred_at != original.occurred_at
+        || envelope.observed_at != original.observed_at
+        || envelope.payload != original.payload
         || envelope.causation_event_id != original.causation
         || (envelope.causation_event_id.is_none() && !entry.root_eligible)
         || envelope
@@ -350,6 +357,7 @@ pub fn compare(
     if trace.model != machine.pin
         || Some(&trace.policy) != policy.pin.as_ref()
         || trace.evidence_source.repository != machine.repository
+        || policy.evidence_source.as_ref() != Some(&trace.evidence_source)
         || book.machine != machine.pin.machine
         || policy.evidence_owner.as_ref() != Some(&book.owner)
         || !machine.states.contains(&trace.initial_state)
@@ -473,6 +481,7 @@ pub fn compare(
             || intent.as_ref().is_some_and(|intent| {
                 intent.status != IntentStatus::Pending
                     || !intent.intent.is("effect_intent")
+                    || intent.intent.issuer != machine.owner
                     || intent.provider.is_empty()
                     || !expected.effects.contains(&intent.effect)
                     || intent.event != original.cut.occurrence

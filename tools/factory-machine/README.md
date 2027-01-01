@@ -2,7 +2,7 @@
 
 `factory-machine` checks pinned factory specifications and recorded evidence
 offline. FR-021 defines the tool. FR-020 owns selection and event identity.
-FR-1546 owns canonical event admission. The tool never invokes a planned effect.
+FR-1546 owns canonical event admission. Effects are comparison data.
 
 ## Inputs and commands
 
@@ -11,21 +11,22 @@ Use a corpus JSON with `quire`, `cli_version`, `engine_version`, `modules`,
 relative to the invocation directory or use absolute paths. Each module has a
 `root` and its exact manifest `version`. Each repository has an `identity`
 such as `agent-ix/dev-team`, a `root` with a `spec/` directory and a full Git
-commit `revision`. Supply the approved module distribution and repositories
+commit `revision`. Supply approved module distributions and repositories
 from trusted local sources.
 
 An artifact reference has `repository`, a repository-relative `path`, its
-declared `id`, and an optional full `revision` override. An override permits
-the shared contract and catalogue to use independent pins in the same corpus
-member. The selected file must match the pinned Git blob. The corpus's common,
-catalogue and envelope artifacts are dev-team FR-020, FR-1546 and
-`factory-event-envelope` respectively.
+declared `id`, and an optional full `revision` override. The corpus's shared
+artifacts are dev-team FR-020, FR-1546 and `factory-event-envelope`. The
+catalogue and owner binding records are read from their pinned Git blobs.
+For Quire extraction, the tool verifies the exposed specification trees
+against Git before and after extraction. Pin each member to the tree visible
+in its working directory.
 
-A machine input JSON has an `artifact` reference and an optional `obligations`
-artifact. The machine must opt into the SWM-1545 operating contract. An
-obligations file contains `rows`, a map from stable transition ID to `open`
-and `settle` lists. Supply it when the owning declaration models obligation
-changes. Rows without a change retain their original outstanding obligations.
+A machine JSON has an `artifact` and an optional `policy` artifact owned by
+the machine repository. The policy declares obligation changes in `rows`
+with `open` and `settle` lists. It also declares applicable `waits` and the
+authorized `evidence_owner` and `evidence_source` for recorded comparisons.
+Rows without an obligation change retain the original obligations.
 
 ```text
 factory-machine --corpus corpus.json validate machine.json
@@ -37,42 +38,49 @@ factory-machine --corpus corpus.json replay machine.json trace.json
 ```
 
 Commands print a JSON result or `findings` and return a nonzero status when
-they cannot verify the requested scope. The fixture workflow in
-[workflow.rs](tests/workflow.rs) gives complete examples that build input JSON
-for each command from the checked-out revision.
+they cannot verify the requested scope. [The fixture workflow](tests/workflow.rs)
+constructs complete invocations for every command.
 
-- `validate` joins canonical Quire transition rows to their operating bindings
-  in both directions and checks graph reachability and declared exits.
-- `xref` admits the requested exchange against the pinned FR-1546 catalogue
-  before comparing endpoint payloads or reading supplemental authority. Its
-  endpoints identify the exact machine pin, row, canonical event, version,
-  issuer, codec and expected Quire field shapes. The pinned event-owner
-  authority file declares the exact event/version, catalogue scope, concrete
-  issuer, producer machine and actor authority, consumers and owner codec.
-  See [the E141 binding](tests/fixtures/authority/e141.json). A passed exchange
-  covers those endpoints and the typed owner fields. Owner-specific nested
-  wire codecs and deployment authority require their own evidence.
-- `cases` writes a JSON manifest with the exact model, row coverage,
+- `validate` joins Quire transitions to operating bindings in both directions.
+  It resolves event and effect references against the pinned corpus and checks
+  graph reachability and declared exits.
+- `xref` admits kinds, wire versions and canonical owners from FR-1546.
+  Its endpoints identify the machine pin, row, event, version, issuer, codec
+  and expected fields. The pinned event-owner authority record binds the
+  exact event/version to a typed `schema` and `codec`, issuer, producer,
+  actor authority, consumers and applicable envelope coordinates. The codec
+  must bind the same schema and version and supply its closed payload schema.
+  Distinct typed version declarations can mark their canonical event and wire
+  version in `factory_payload`. For an owner-approved historical canonical
+  declaration, pin the exact schema revision and provide a corpus member at
+  that source revision for Quire. See the [published E141 example](tests/fixtures/authority/e141.json)
+  and the [versioned E163 fixtures](tests/fixtures/build/authority).
+- `cases` emits the machine, owner policy and recipe identity, row coverage,
   unexercised rows, and inputs and expected outcomes keyed by case ID. An
-  independent adapter returns `model` and `results` keyed by those IDs. Missing
-  cases, extra cases, wrong outcomes and unexercised rows fail comparison.
-- `boundary` reads explicit Cargo target paths and source roots independently
-  from authorized items. It identifies state type definitions, writes through
-  named state fields, and direct calls to named effect ports. It covers
-  assignments, compound assignments, construction and mutable borrows of named
-  fields. It scans conditional branches conservatively. The checker reports
-  macros, unresolved modules and relevant aliases or indirect calls as
-  uncovered. It is a syntax check with an owner-declared vocabulary. Compiler
-  expansion, full Rust name resolution and interprocedural effects need
-  independent coverage.
-- `replay` reads one ordered stream at a declared consumer scope. Each record
-  carries the original immutable JSON envelope, attributed issuer, evidence
-  cut, guard and resume evidence, recorded outcome, and separately observed
-  new move and effects. The comparator preserves the original JSON encoding,
-  including the schema version and payload. Delivery attempt metadata stays
-  outside that envelope. Exact replay returns its original disposition with
-  zero new moves or effects. The trace input represents recorded evidence.
-  It supplies no provider authentication or permission to execute effects.
+  independent adapter returns `identity` and `results`. The generator supplies
+  attributable synthetic inputs, including named fact and wait assertions.
+  Production evaluation uses the owner's recorded cut and declarations.
+- `boundary` discovers source files within explicit Cargo target roots. It
+  checks definitions and direct syntactic uses of configured state and effect
+  names, including assignments, compound assignments, construction and
+  mutable borrows of named fields. An inherent method allowance is spelled
+  `<Receiver>::method`, and a trait method allowance is
+  `<Receiver as Trait>::method`. Unresolved module paths, aliases of governed
+  imports, macros and indirect calls found by the syntax scan produce
+  coverage findings. Compiler expansion, full Rust name resolution and
+  interprocedural effects require independent coverage.
+- `replay` reads one ordered stream at an exact consumer scope. The trace
+  points to the machine's pinned policy, owner evidence book, and event-owner
+  version bindings. Before novel selection it checks the whole envelope,
+  payload, producer and original cut. Guard facts, actor authorization,
+  terminal assertions and declared wait readbacks must match the recorded cut.
+  A selected row with effect permissions needs an owner assertion of the
+  expected effects at that cut. Its expected set can be empty. Each delivery
+  records the original disposition separately from new effects, new moves
+  and any provider reconciliation. Exact replay retains the original
+  disposition and can advance only the original pending intent via separately
+  attributed progress. The tool compares recorded evidence offline. The
+  evidence owner remains responsible for provider authentication.
 
 ## Verification
 
@@ -83,5 +91,6 @@ Mount the pinned Quire 0.62.1 distribution (engine 0.75.0) and its module
 dependencies and point `FACTORY_QUIRE_NODE_MODULES` to their `node_modules`.
 Point `FACTORY_QUIRE_BUSINESS_MODULE` to the SWM-1545
 `spec_objects_business` module at revision `e8dc67c2fc852e5a40e6972e90e30474cb48d043`.
-Run the built `workflow` test binary with `--ignored --test-threads=4` in the
-container. These fixtures exercise tooling behavior with synthetic authorities.
+Run the built `workflow` test binary with `--ignored --test-threads=4` in
+the container. The fixtures use published catalogue inputs and synthetic
+authorities and recorded evidence.

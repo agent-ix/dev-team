@@ -40,6 +40,8 @@ pub struct Entry {
     pub authority: String,
     /// Catalogue producer role and subject kind.
     pub subject: String,
+    /// Producer role attributed by the published catalogue.
+    pub producer_role: String,
     /// Catalogue coordinate columns.
     pub context: String,
     /// Catalogue-declared causal root candidate.
@@ -142,7 +144,10 @@ impl Catalogue {
     /// Derive the live event index from the selected FR-1546 artifact.
     #[implements("FR-021-AC-2")]
     pub fn load(corpus: &Corpus) -> Result<Self, Finding> {
-        Self::parse(&corpus.read(&corpus.catalogue)?, &corpus.catalogue.label())
+        Self::parse(
+            &corpus.read_pinned(&corpus.catalogue)?,
+            &corpus.catalogue.label(),
+        )
     }
 
     /// Read the machine-checkable subset of the published FR-1546 layout.
@@ -217,7 +222,7 @@ impl Catalogue {
                 Event::End(TagEnd::TableRow) => {
                     let [
                         kind,
-                        _,
+                        producer_role,
                         subject,
                         context,
                         _,
@@ -258,6 +263,7 @@ impl Catalogue {
                                 event: semantic.clone(),
                                 authority: authority.clone(),
                                 subject: subject.clone(),
+                                producer_role: producer_role.clone(),
                                 context: context.clone(),
                                 root_eligible: roots.contains(id),
                                 versions: BTreeSet::from(["1".into()]),
@@ -378,7 +384,7 @@ impl ApprovedEvent {
         source: &Artifact,
     ) -> Result<Self, Finding> {
         let issue = |code, detail: String| Finding::new(code, source.label(), entry.line, detail);
-        let authority: Authority = serde_json::from_str(&corpus.read(source)?)
+        let authority: Authority = serde_json::from_str(&corpus.read_pinned(source)?)
             .map_err(|error| issue(Code::Authority, error.to_string()))?;
         if source.repository != entry.owner
             || authority.event != entry.event
@@ -401,11 +407,11 @@ impl ApprovedEvent {
             .payload_binding
             .as_ref()
             .is_some_and(|binding| binding.event == entry.event && binding.version == version);
-        let single = entry.versions.len() == 1
+        let pinned_artifact = (entry.versions.len() == 1 || authority.schema.revision.is_some())
             && schema.payload_binding.is_none()
             && authority.schema.id == id
             && authority.schema.path == canonical_path;
-        if !matched && !single {
+        if !matched && !pinned_artifact {
             return Err(issue(
                 Code::Payload,
                 "owner event artifact does not declare the selected kind and version".into(),
@@ -428,7 +434,7 @@ impl ApprovedEvent {
                 "owner schema has no unique typed payload or shared envelope".into(),
             ));
         }
-        let codec: Codec = serde_json::from_str(&corpus.read(&authority.codec)?)
+        let codec: Codec = serde_json::from_str(&corpus.read_pinned(&authority.codec)?)
             .map_err(|error| issue(Code::Authority, error.to_string()))?;
         if codec.event != entry.event
             || codec.version != version

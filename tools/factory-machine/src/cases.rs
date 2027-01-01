@@ -232,6 +232,21 @@ pub fn generate(machine: &Machine, policy: &Policy) -> Manifest {
             let mut yes = base.clone();
             guard(&mut yes, machine, name, Truth::True);
             add(&mut manifest, &format!("true/{name}"), yes.clone());
+            for selected in candidates
+                .iter()
+                .filter(|row| row.guard.as_deref() == Some(name) && !row.effects.is_empty())
+            {
+                let mut empty = yes.clone();
+                effects(&mut empty, machine, selected, BTreeSet::new());
+                add(&mut manifest, &format!("no-effects/{}", selected.id), empty);
+                let mut unresolved = yes.clone();
+                unresolved.evidence.effects.remove(&selected.id);
+                add(
+                    &mut manifest,
+                    &format!("missing-effects/{}", selected.id),
+                    unresolved,
+                );
+            }
             let mut stale = yes.clone();
             if let Some(claim) = stale.evidence.guards.get_mut(*name) {
                 for fact in &mut claim.value.facts {

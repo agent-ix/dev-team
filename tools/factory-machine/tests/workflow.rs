@@ -400,10 +400,24 @@ fn independent_reducer(input: &SelectionInput) -> Outcome {
             (Truth::Unknown, _) | (_, Truth::Unknown) => (),
             (Truth::True, Truth::True) => outcome.decision = Decision::Ambiguous,
             (Truth::True, Truth::False) => {
+                let Some(assertion) = input.evidence.effects.get("M25-T01") else {
+                    return outcome;
+                };
+                if assertion.cut != input.cut
+                    || assertion.owner != EFFECT
+                    || assertion.value.row != "M25-T01"
+                    || assertion
+                        .value
+                        .effects
+                        .iter()
+                        .any(|effect| effect != EFFECT)
+                {
+                    return outcome;
+                }
                 outcome.decision = Decision::Move;
                 outcome.row = Some("M25-T01".into());
                 outcome.state = "Requested".into();
-                outcome.effects.insert(EFFECT.into());
+                outcome.effects = assertion.value.effects.clone();
                 outcome.emitted_events.push(E141.into());
                 outcome.obligations.remove("review-due");
                 outcome.obligations.insert("seat-receipt".into());

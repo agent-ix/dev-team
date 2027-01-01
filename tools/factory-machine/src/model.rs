@@ -137,6 +137,9 @@ pub struct Policy {
     /// Approved fixture or recorded evidence authority.
     #[serde(default)]
     pub evidence_owner: Option<String>,
+    /// Exact artifact that may supply originally recorded assertions.
+    #[serde(default)]
+    pub evidence_source: Option<Artifact>,
     /// Owner-declared wait and resume rules.
     #[serde(default)]
     pub waits: Vec<WaitRule>,
@@ -586,6 +589,17 @@ impl Machine {
                 artifact.label(),
                 0,
                 "policy is outside the owning machine repository",
+            ));
+        }
+        if let Some(source) = &rules.evidence_source
+            && (source.repository != self.repository
+                || rules.evidence_owner.as_ref().is_none_or(String::is_empty))
+        {
+            return Err(Finding::new(
+                Code::Authority,
+                artifact.label(),
+                0,
+                "recorded evidence has no pinned owning authority",
             ));
         }
         let mut pin = artifact.clone();
