@@ -176,7 +176,14 @@ fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderEr
         .ok_or_else(|| RenderError::Binding(format!("missing {machine} owner frontmatter")))?;
     let artifact: OwnerArtifact = yaml_serde::from_str(frontmatter.0)
         .map_err(|error| RenderError::Binding(format!("{machine}: {error}")))?;
-    if artifact.id != machine {
+    let expected = match machine {
+        "M07" => "M07-CoordinatorPass",
+        "M09" => "M09-LaneControl",
+        "M12" => "M12-AssignmentOwnershipEpoch",
+        "M14" => "M14-OperationalIntervention",
+        _ => machine,
+    };
+    if artifact.id != expected {
         return Err(RenderError::Binding(format!(
             "expected {machine}, found {}",
             artifact.id
