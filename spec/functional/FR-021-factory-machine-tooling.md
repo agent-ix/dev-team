@@ -30,16 +30,19 @@ binding and vice versa, using the declared operation. It SHALL retain stable
 row IDs and source locations and check the closed vocabulary of states, actors,
 guards, effects, clocks and event inventories. Each referenced effect SHALL
 resolve to a unique declaration in the pinned owning corpus. Quire SHALL
-resolve references from verified corpus snapshots. It SHALL check graph reachability
-and declared nonterminal continuation. Guard feasibility requires separate evidence.
+resolve references from private specification snapshots materialized from the
+selected Git blobs. The tool SHALL check graph reachability and declared
+nonterminal continuation. Guard feasibility requires separate evidence.
 
 The cross-reference checker SHALL admit kinds, versions and canonical owner
 declarations from the pinned FR-1546 catalogue before considering endpoint
 agreement. It SHALL verify the pinned owner's typed payload and shared envelope,
 explicit issuer and codec evidence, producer and consumer bindings, and the
 participating machine revisions. Each admitted version SHALL resolve to its own
-owner-approved typed schema and codec binding at a declared revision. An external producer or consumer requires an
-explicit declaration.
+owner-approved typed schema and codec binding at a declared revision. For a
+multiversion kind, the typed schema artifact SHALL declare the exact canonical
+kind and wire version. An external producer or consumer requires an explicit
+declaration.
 
 The generator and replay comparator SHALL use one pure FR-020 selector with
 explicit guard truth, terminal eligibility, resume status and obligation
@@ -66,6 +69,8 @@ issuer-qualified event identity. It SHALL refuse changed immutable content
 before version decoding when that identity is already known. When a novel
 occurrence arrives, the comparator SHALL validate envelope fields, applicable
 context, the version-specific typed payload, and its producer and evidence bindings.
+The pinned original cut SHALL identify the canonical event kind and wire version.
+The comparator SHALL verify both identities in the novel envelope against that cut.
 It SHALL refuse or leave an incomplete occurrence unknown before selection.
 
 For a move with permitted effects, the comparator SHALL compare the observed
