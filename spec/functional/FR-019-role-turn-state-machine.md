@@ -1,6 +1,6 @@
 ---
 id: FR-019
-title: Drive coordinator, code lead, coder and reviewer turns from verified process state
+title: Drive planner, coordinator, code lead, coder and reviewer turns from verified process state
 type: FR
 relationships:
   - target: ix://agent-ix/dev-team/US-002
@@ -16,7 +16,7 @@ relationships:
 
 ## Description
 
-The coordinator, code lead, coder and reviewer SHALL take each turn from the
+The planner, coordinator, code lead, coder and reviewer SHALL take each turn from the
 current state of the exact assigned process case. The case lifecycle is the
 source of allowed moves. A role skill SHALL expose the role's owned states,
 permitted moves, required evidence and the procedure for producing the next
