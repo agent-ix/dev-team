@@ -2260,11 +2260,14 @@ struct ExactOutcome<F> {
     unrelated_effect: F,
 }
 
+type FixtureDriver<E, S, F, Q> =
+    fn(&mut Store<E, S, F, Q>, &Input<E>) -> Result<Delivery<S, F>, Refusal>;
+
 fn replay_extracted_case<E, S, F, Q, P>(
     pinned: &PinnedRow<'_>,
     mut store: Store<E, S, F, Q>,
     event: Input<E>,
-    drive: fn(&mut Store<E, S, F, Q>, &Input<E>) -> Result<Delivery<S, F>, Refusal>,
+    drive: FixtureDriver<E, S, F, Q>,
     phase: fn(&S) -> P,
     expected: ExactOutcome<F>,
 ) where
