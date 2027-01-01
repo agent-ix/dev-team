@@ -1,0 +1,5 @@
+{
+  "rows": {
+    "M25-T01": { "open": ["seat-receipt"], "settle": ["review-due"] }
+  }
+}

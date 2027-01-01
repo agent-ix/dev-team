@@ -1,0 +1,19 @@
+[package]
+name = "factory-machine"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+syn = { version = "2", features = ["full", "visit"] }
+thiserror = "2"
+yaml_serde = "=0.10.7"
+
+[lints.rust]
+unsafe_code = "forbid"
