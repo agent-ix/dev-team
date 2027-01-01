@@ -234,8 +234,8 @@ dependencies = [
  "factory-machine",
  "ix-trace-rs",
  "serde_json",
+ "tempfile",
  "thiserror",
- "yaml_serde",
 ]
 
 [[package]]

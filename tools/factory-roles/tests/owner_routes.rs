@@ -185,7 +185,7 @@ fn start_uses_original_claim_once_and_replay_returns_the_original() {
     let event = input(
         "ix-runtime/M26",
         "dispatch",
-        m25::Event::Dispatch(claim.clone()),
+        m25::Event::Dispatch(Box::new(claim.clone())),
     );
     let first = recorded(m25::handle(&mut store, &event).unwrap());
     assert_eq!(first.state.phase, m25::Phase::Starting);
@@ -199,10 +199,10 @@ fn start_uses_original_claim_once_and_replay_returns_the_original() {
     );
     assert_eq!(store.receipts.len(), 1);
     let mut changed = event;
-    changed.body = m25::Event::Dispatch(m25::Claim {
+    changed.body = m25::Event::Dispatch(Box::new(m25::Claim {
         expires: 31,
         ..claim
-    });
+    }));
     assert_eq!(m25::handle(&mut store, &changed), Err(Refusal::Conflict));
     assert_eq!(store.receipts.len(), 1);
 }
@@ -212,7 +212,11 @@ fn start_uses_original_claim_once_and_replay_returns_the_original() {
 fn commit_race_returns_only_the_other_attempts_recorded_intent() {
     let (mut owner, claim) = launch(false, m25::Placement::Local);
     let (mut winner, _) = launch(false, m25::Placement::Local);
-    let event = input("ix-runtime/M26", "dispatch", m25::Event::Dispatch(claim));
+    let event = input(
+        "ix-runtime/M26",
+        "dispatch",
+        m25::Event::Dispatch(Box::new(claim)),
+    );
     let first = recorded(m25::handle(&mut winner, &event).unwrap());
     owner.race_receipt = winner.receipts.pop();
     assert_eq!(
@@ -226,7 +230,11 @@ fn commit_race_returns_only_the_other_attempts_recorded_intent() {
 #[trace("FR-1577-AC-2", "FR-1577-AC-6")]
 fn wrong_issuer_stale_cut_and_missing_claim_never_authorize_dispatch() {
     let (mut store, claim) = launch(false, m25::Placement::Local);
-    let mut event = input("ix-runtime/M27", "raw-grant", m25::Event::Dispatch(claim));
+    let mut event = input(
+        "ix-runtime/M27",
+        "raw-grant",
+        m25::Event::Dispatch(Box::new(claim)),
+    );
     assert_eq!(m25::handle(&mut store, &event), Err(Refusal::Authority));
     event.occurrence.id = "stale".into();
     event.occurrence.issuer = "ix-runtime/M26".into();
@@ -828,7 +836,7 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
         let event = input(
             "ix-runtime/M26",
             "matching",
-            m25::Event::Dispatch(claim.clone()),
+            m25::Event::Dispatch(Box::new(claim.clone())),
         );
         let decision = recorded(m25::handle(&mut store, &event).unwrap());
         assert_eq!(expected.id, decision.row);
@@ -1043,7 +1051,7 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                 let event = input(
                     "ix-runtime/M26",
                     "dispatch",
-                    m25::Event::Dispatch(claim.clone()),
+                    m25::Event::Dispatch(Box::new(claim.clone())),
                 );
                 let decision = recorded(m25::handle(&mut store, &event).unwrap());
                 assert_eq!(decision.effects, vec![m25::Effect::Start(claim)]);
@@ -1126,4 +1134,191 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
         assert!(!check(actual.0, "wrong-target", &actual.2, actual.3));
         assert!(!check(actual.0, &actual.1, &actual.2, actual.3 + 1));
     }
+}
+
+#[test]
+#[trace("FR-1577-AC-6", "FR-1577-AC-7")]
+fn idle_activation_requires_original_lane_binding_and_spent_claim() {
+    let (mut store, claim) = launch(true, m25::Placement::Hosted);
+    let dispatch = input(
+        "ix-runtime/M26",
+        "original-dispatch",
+        m25::Event::Dispatch(Box::new(claim.clone())),
+    );
+    assert_eq!(
+        recorded(m25::handle(&mut store, &dispatch).unwrap()).row,
+        "m25_t33_validating_2_1"
+    );
+    store.evidence.spent_claim = Some(claim.record.clone());
+    store.evidence.startup = Some(native());
+    let started = input(
+        "ix-relay/session-start",
+        "E112",
+        m25::Event::SessionStart(native()),
+    );
+    assert_eq!(
+        recorded(m25::handle(&mut store, &started).unwrap())
+            .state
+            .phase,
+        m25::Phase::Detected
+    );
+    let mut foreign = native();
+    foreign.generation = "foreign-generation".into();
+    store.evidence.binding = Some(foreign);
+    assert_eq!(
+        m25::handle(
+            &mut store,
+            &input("ix-runtime/M26", "foreign", m25::Event::Bound(native()))
+        ),
+        Err(Refusal::Scope)
+    );
+    store.evidence.binding = Some(native());
+    let bound = input(
+        "ix-runtime/M26",
+        "idle-binding",
+        m25::Event::Bound(native()),
+    );
+    let result = recorded(m25::handle(&mut store, &bound).unwrap());
+    assert_eq!(result.row, "m25_t34_detected_1_1");
+    assert!(result.emits.is_empty());
+    let registration = record("ix-relay/M16", "E113");
+    store.evidence.registration = Some(registration.clone());
+    let verified = input(
+        "ix-relay/M16",
+        "E113",
+        m25::Event::Registered {
+            native: native(),
+            home: home(),
+            receipt: registration,
+        },
+    );
+    assert_eq!(
+        recorded(m25::handle(&mut store, &verified).unwrap())
+            .state
+            .phase,
+        m25::Phase::Verified
+    );
+    let grant = record("ix-runtime/M27", "idle-active");
+    store.evidence.active_grant = Some(grant.clone());
+    let active = input(
+        "ix-runtime/M26",
+        "E145",
+        m25::Event::Activated {
+            native: native(),
+            grant,
+        },
+    );
+    let decision = recorded(m25::handle(&mut store, &active).unwrap());
+    assert_eq!(decision.row, "m25_t35_verified_1_1");
+    assert_eq!(decision.state.phase, m25::Phase::Active);
+    assert!(matches!(
+        decision.state.scope.assignment,
+        m25::Assignment::Idle { .. }
+    ));
+    assert!(decision.effects.is_empty());
+}
+
+#[test]
+#[trace("FR-1596-AC-4")]
+fn missing_safety_and_foreign_duty_preserve_worktree_custody() {
+    let mut store = worktree_store(m35::Phase::Releasing);
+    let resource = record("git", "original-checkout");
+    let cleanup = m35::Cleanup {
+        occurrence: record("ix-board/release", "original-cleanup"),
+        binding: worktree(),
+        authority: m35::ReleaseAuthority::BoardRelease(record("ix-board/M49", "original-release")),
+        independent_disposition: None,
+        resources: vec![resource.clone()],
+        exclusions: Vec::new(),
+    };
+    store.case.state.cleanup = Some(cleanup.clone());
+    let duty = m35::Duty {
+        obligation: record("ix-board/M14", "cleanup-duty"),
+        deadline: record("ix-board/M14", "exact-deadline"),
+        operation: cleanup.occurrence,
+        binding: worktree(),
+    };
+    store.case.state.duty = Some(duty.clone());
+    let removed = vec![m35::ResourceDisposition::Removed {
+        resource: resource.clone(),
+        receipt: record("git", "removed"),
+    }];
+    store.evidence.resources = Some(removed.clone());
+    let foreign = m35::Duty {
+        deadline: record("ix-board/M14", "foreign-deadline"),
+        ..duty.clone()
+    };
+    store.evidence.cleanup_duty = Some(m35::CleanupDuty::Required(Box::new(foreign)));
+    let confirmation = |name| {
+        input(
+            "ix-board/worktree",
+            name,
+            m35::Event::ConfirmCleanup(removed.clone()),
+        )
+    };
+    assert_eq!(
+        m35::handle(&mut store, &confirmation("foreign")),
+        Err(Refusal::Scope)
+    );
+    store.evidence.cleanup_duty = Some(m35::CleanupDuty::Required(Box::new(duty)));
+    assert_eq!(
+        m35::handle(&mut store, &confirmation("missing-safe-removal")),
+        Err(Refusal::Unknown)
+    );
+    assert_eq!(store.case.state.phase, m35::Phase::Releasing);
+    let preserved = vec![m35::ResourceDisposition::Preserved {
+        resource,
+        custody: record("worktree-owner", "accepted-dirty-copy"),
+    }];
+    store.evidence.resources = Some(preserved.clone());
+    let event = input(
+        "ix-board/worktree",
+        "preserved",
+        m35::Event::ConfirmCleanup(preserved),
+    );
+    let decision = recorded(m35::handle(&mut store, &event).unwrap());
+    assert_eq!(decision.state.phase, m35::Phase::Preserved);
+    assert!(decision.effects.is_empty());
+}
+
+#[test]
+#[trace("FR-1622-AC-1", "FR-1622-AC-4")]
+fn assessment_rejects_stale_source_and_seals_only_attributable_coverage() {
+    let mut store = assessment();
+    store.case.state.phase = m67::Phase::Collecting;
+    store.case.state.draft = None;
+    store.case.state.cut = None;
+    let policy = m67::SourcePolicy {
+        owner: "ix-board/M64".into(),
+        maximum_age: 2,
+        minimum_numerator: 3,
+        denominator: 4,
+    };
+    store.evidence.source_policy = Some(BTreeMap::from([("measurement".into(), policy)]));
+    let mut cut = m67::Cut {
+        identity: record("ix-board/assessment", "cut"),
+        period: store.case.state.period.clone(),
+        collected_at: 6,
+        sources: BTreeMap::from([(
+            "measurement".into(),
+            m67::Source {
+                observation: record("ix-board/M64", "sample"),
+                observed_at: 1,
+                numerator: 3,
+                denominator: 4,
+            },
+        )]),
+        gaps: BTreeMap::from([("measurement".into(), "one missing lane".into())]),
+    };
+    store.evidence.sources = Some(cut.sources.clone());
+    let event = input("assessor", "stale-evidence", m67::Event::Seal(cut.clone()));
+    assert_eq!(m67::handle(&mut store, &event), Err(Refusal::Unknown));
+    assert!(store.case.state.cut.is_none());
+    cut.sources.get_mut("measurement").unwrap().observed_at = 5;
+    store.evidence.sources = Some(cut.sources.clone());
+    let event = input("assessor", "known-evidence", m67::Event::Seal(cut.clone()));
+    let decision = recorded(m67::handle(&mut store, &event).unwrap());
+    assert_eq!(decision.row, "m67_t04_collecting_1_1");
+    assert_eq!(decision.state.cut, Some(cut));
+    assert_eq!(decision.state.phase, m67::Phase::Evaluating);
 }

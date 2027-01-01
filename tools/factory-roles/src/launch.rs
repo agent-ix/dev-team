@@ -146,7 +146,7 @@ pub enum Event {
     IdleAdmission,
     SeatReserved(Record),
     NativePrepared(Record),
-    Dispatch(Claim),
+    Dispatch(Box<Claim>),
     AttachAdmission(Native),
     Attached(Native),
     Bound(Native),
@@ -413,7 +413,7 @@ fn transition(
             next.native = Some(claim.native.clone());
             next.claim = Some(claim.record.clone());
             return Ok(Decision::new(row, next)
-                .effect(Effect::Start(claim.clone()))
+                .effect(Effect::Start(claim.as_ref().clone()))
                 .cite(&claim.record)
                 .cite(&claim.grant)
                 .cite(&claim.preparation));

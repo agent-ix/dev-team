@@ -144,7 +144,7 @@ pub struct Duty {
 /// Original M14 cleanup scope, including a positive inapplicability readback.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CleanupDuty {
-    Required(Duty),
+    Required(Box<Duty>),
     NoDuty(Record),
 }
 
@@ -827,7 +827,7 @@ fn transition(
             let request = need(state.cleanup.as_ref())?;
             match need(evidence.cleanup_duty.as_ref())? {
                 CleanupDuty::Required(duty) => {
-                    same(duty, need(state.duty.as_ref())?)?;
+                    same(duty.as_ref(), need(state.duty.as_ref())?)?;
                     same(&duty.operation, &request.occurrence)?;
                     same(&duty.binding, &state.binding)?;
                 }
