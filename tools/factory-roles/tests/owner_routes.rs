@@ -826,7 +826,10 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         actor: "code_lead_through_board".into(),
         trigger: "ix://agent-ix/ix-board/E041".into(),
         receipt: "ix://agent-ix/ix-board/E043".into(),
-        binding: record("ix://agent-ix/ix-board/FR-057", "protected-command"),
+        binding: record(
+            "ix://agent-ix/ix-board/M06-code-lead-through-board",
+            "protected-command",
+        ),
     });
     assert_eq!(
         guidance::selected_move(&mut owner, &turn, &operations),
