@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Communication section of the coordinator, code lead, team planner, coder
+  and reviewer skills states that its rules are mandatory for every message to another agent.
+
 - The team planner states what each added test or gate catches and costs, with
   defaults that keep them small ("Tests and gates").
 - The reviewer records every method of a review, and every artifact of a

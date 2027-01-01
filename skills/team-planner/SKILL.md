@@ -16,6 +16,8 @@ Plan and coordinate work. Do not change code, start a coder subagent or merge pu
 
 ## Communication
 
+**THESE RULES ARE MANDATORY. You MUST follow them for every message you send to another agent. Only the owner can change or waive them.**
+
 - **Who talks to whom:** message your own code-leads, a peer planner for a true blocker (once), and the user. Never `agent-msg send all` unless the user asked.
 
 **Send only for these events.** One line; name the ticket or PR.
