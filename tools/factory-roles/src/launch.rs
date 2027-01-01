@@ -1,10 +1,14 @@
 //! M25 role lane launch and original-resource custody.
 
 use std::collections::BTreeSet;
+use std::path::{Component, Path};
 
 use ix_trace_rs::implements;
 
-use crate::{Case, Decision, Delivery, Input, Owner, Record, Refusal, issuer, need, receive, same};
+use crate::{
+    Admission, Case, Decision, Delivery, Input, Owner, Record, Refusal, admit, issuer, need,
+    receive, same,
+};
 
 /// Declared launcher profile and the exact role-private installation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -113,6 +117,15 @@ pub enum Route {
     Attach,
 }
 
+/// M25-T01 exact launch declaration and its owner policy inputs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Declaration {
+    pub scope: Scope,
+    pub home: Home,
+    pub route: Route,
+    pub preparation_bound: u64,
+}
+
 /// Protected launch state, including the original launch plan.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct State {
@@ -146,7 +159,19 @@ pub enum Event {
         native: Native,
         grant: Record,
     },
+    ExistingActivation {
+        native: Native,
+        grant: Record,
+    },
     SessionStart(Native),
+    RegistrationReplaced(Record),
+    Relinked {
+        native: Native,
+        receipt: Record,
+    },
+    GrantRefused(Record),
+    Failure(Record),
+    Cancel(Record),
     Deadline(Deadline),
     CleanupRequested,
     CleanupUnresolved(Record),
@@ -164,12 +189,15 @@ pub struct Evidence {
     pub spent_claim: Option<Record>,
     pub binding: Option<Native>,
     pub active_grant: Option<Record>,
+    pub startup: Option<Native>,
     pub registration: Option<Record>,
     pub deadline: Option<Deadline>,
     pub now: Option<u64>,
     pub residue: Option<BTreeSet<Residue>>,
     pub dispositions: Option<BTreeSet<Residue>>,
     pub cleanup_authority: Option<Record>,
+    pub original_failure: Option<Record>,
+    pub cancellation: Option<Record>,
 }
 
 /// Intents for the named owner, persisted before any invocation.
@@ -183,6 +211,42 @@ pub enum Effect {
         original: Record,
         residue: BTreeSet<Residue>,
     },
+}
+
+/// Admit the original E380 using the owner compare and declaration registry.
+#[implements("FR-1577-AC-1")]
+pub fn declare(
+    owner: &mut impl Admission<Declaration, State, Effect, Declaration>,
+    input: &Input<Declaration>,
+) -> Result<Delivery<State, Effect>, Refusal> {
+    admit(owner, input, |input, protected| {
+        issuer(input, "dev-team/launcher", 1)?;
+        same(&input.body, protected)?;
+        verify_home(&protected.home)?;
+        if protected.preparation_bound == 0 {
+            return Err(Refusal::Unknown);
+        }
+        if protected.route == Route::Attach
+            && matches!(protected.scope.assignment, Assignment::Idle { .. })
+        {
+            return Err(Refusal::Scope);
+        }
+        Ok(Decision::new(
+            "M25-T01",
+            State {
+                phase: Phase::Declared,
+                route: protected.route,
+                scope: protected.scope.clone(),
+                home: protected.home.clone(),
+                native: None,
+                claim: None,
+                residue: BTreeSet::new(),
+            },
+        )
+        .cite(&protected.scope.role)
+        .cite(&protected.scope.profile)
+        .cite(&protected.scope.program))
+    })
 }
 
 /// Process one managed invocation. A refusal leaves selection with the caller
@@ -199,10 +263,24 @@ fn prepared(state: &State, supplied: &Home, evidence: &Evidence) -> Result<(), R
     same(supplied, &state.home)?;
     same(supplied, need(evidence.observed_home.as_ref())?)?;
     same(&state.scope, need(evidence.scope.as_ref())?)?;
-    if supplied.sessions == supplied.location || supplied.location.is_empty() {
-        return Err(Refusal::Scope);
+    verify_home(supplied)
+}
+
+fn verify_home(home: &Home) -> Result<(), Refusal> {
+    for entry in [&home.location, &home.sessions, &home.board, &home.relay] {
+        let path = Path::new(entry);
+        if !path.is_absolute()
+            || path
+                .components()
+                .any(|component| component == Component::ParentDir)
+        {
+            return Err(Refusal::Scope);
+        }
     }
-    Ok(())
+    same(
+        Path::new(&home.location).join("sessions").as_path(),
+        Path::new(&home.sessions),
+    )
 }
 
 #[implements("FR-1577-AC-2")]
@@ -358,11 +436,51 @@ fn transition(
         (Phase::Starting, Event::SessionStart(native)) => {
             issuer(input, "ix-relay/session-start", 1)?;
             same(native, need(state.native.as_ref())?)?;
+            same(native, need(evidence.startup.as_ref())?)?;
             same(
                 need(state.claim.as_ref())?,
                 need(evidence.spent_claim.as_ref())?,
             )?;
             ("m25_t09_starting_1_1", Phase::Detected)
+        }
+        (phase @ (Phase::Starting | Phase::Detected), Event::Relinked { native, receipt }) => {
+            issuer(input, "ix-relay/M16", 1)?;
+            same(receipt, need(evidence.registration.as_ref())?)?;
+            same(native, need(evidence.binding.as_ref())?)?;
+            let original = need(state.native.as_ref())?;
+            let relinked = Native {
+                pane: native.pane.clone(),
+                ..original.clone()
+            };
+            same(native, &relinked)?;
+            next.native = Some(native.clone());
+            let row = if phase == Phase::Starting {
+                "m25_t18_starting_1_1"
+            } else {
+                "m25_t18_detected_1_1"
+            };
+            return Ok(Decision::new(row, next).cite(receipt));
+        }
+        (
+            phase @ (Phase::Starting | Phase::Detected | Phase::Bound | Phase::Verified),
+            Event::RegistrationReplaced(receipt),
+        ) => {
+            issuer(input, "ix-relay/M16", 1)?;
+            same(receipt, need(evidence.registration.as_ref())?)?;
+            let successor = need(evidence.binding.as_ref())?;
+            let original = need(state.native.as_ref())?;
+            if successor.generation == original.generation {
+                return Err(Refusal::Scope);
+            }
+            let row = match phase {
+                Phase::Starting => "m25_t17_starting_1_1",
+                Phase::Detected => "m25_t17_detected_1_1",
+                Phase::Bound => "m25_t17_bound_1_1",
+                _ => "m25_t17_verified_1_1",
+            };
+            next.phase = Phase::Failed;
+            next.residue = need(evidence.residue.as_ref())?.clone();
+            return Ok(Decision::new(row, next).emit("E381").cite(receipt));
         }
         (Phase::Detected, Event::Bound(native)) => {
             issuer(input, "ix-runtime/M26", 1)?;
@@ -389,7 +507,16 @@ fn transition(
             next.phase = Phase::Verified;
             return Ok(Decision::new("m25_t13_bound_1_1", next).cite(receipt));
         }
-        (Phase::Verified, Event::Activated { native, grant }) => {
+        (Phase::Verified, Event::ExistingActivation { native, grant })
+            if state.route == Route::Attach =>
+        {
+            issuer(input, "ix-runtime/M26", 1)?;
+            native_match(state, native, evidence)?;
+            same(grant, need(evidence.active_grant.as_ref())?)?;
+            next.phase = Phase::Active;
+            return Ok(Decision::new("m25_t31_verified_1_1", next).cite(grant));
+        }
+        (Phase::Verified, Event::Activated { native, grant }) if state.route == Route::Start => {
             issuer(input, "ix-runtime/M26", 1)?;
             native_match(state, native, evidence)?;
             same(grant, need(evidence.active_grant.as_ref())?)?;
@@ -399,17 +526,61 @@ fn transition(
                     need(evidence.spent_claim.as_ref())?,
                 )?;
             }
-            let row = match (state.route, idle) {
-                (Route::Attach, _) => "m25_t31_verified_1_1",
-                (Route::Start, true) => "m25_t35_verified_1_1",
-                (Route::Start, false) => "m25_t15_verified_1_1",
+            let row = if idle {
+                "m25_t35_verified_1_1"
+            } else {
+                "m25_t15_verified_1_1"
             };
             next.phase = Phase::Active;
             return Ok(Decision::new(row, next).cite(grant));
         }
         (_, Event::Deadline(deadline)) => {
-            issuer(input, &deadline.record.issuer, 1)?;
+            issuer(input, "dev-team/launcher", 1)?;
             return uncertain(&case.subject, state, deadline, evidence);
+        }
+        (phase @ (Phase::Validating | Phase::Verified), Event::GrantRefused(receipt)) => {
+            issuer(input, "ix-runtime/M27", 1)?;
+            same(receipt, need(evidence.original_failure.as_ref())?)?;
+            next.phase = Phase::Failed;
+            next.residue = need(evidence.residue.as_ref())?.clone();
+            let row = if phase == Phase::Validating {
+                "m25_t07_validating_1_1"
+            } else {
+                "m25_t16_verified_1_1"
+            };
+            return Ok(Decision::new(row, next).emit("E381").cite(receipt));
+        }
+        (phase, Event::Failure(receipt)) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            same(receipt, need(evidence.original_failure.as_ref())?)?;
+            next.phase = Phase::Failed;
+            next.residue = need(evidence.residue.as_ref())?.clone();
+            let row = match phase {
+                Phase::Declared => "m25_t04_declared_1_1",
+                Phase::Validating => "m25_t08_validating_1_1",
+                Phase::Detected => "m25_t12_detected_1_1",
+                Phase::Bound => "m25_t14_bound_1_1",
+                _ => return Err(Refusal::NoMove),
+            };
+            return Ok(Decision::new(row, next).cite(receipt));
+        }
+        (phase, Event::Cancel(request)) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            same(request, need(evidence.cancellation.as_ref())?)?;
+            next.phase = Phase::Failed;
+            let row = match phase {
+                Phase::Declared => "m25_t22_declared_1_1",
+                Phase::Prepared => "m25_t22_prepared_1_1",
+                Phase::Validating if state.native.is_some() => "m25_t22_validating_2_1",
+                Phase::Validating => "m25_t22_validating_1_1",
+                Phase::Starting => "m25_t23_starting_1_1",
+                Phase::Detected => "m25_t23_detected_1_1",
+                Phase::Bound => "m25_t23_bound_1_1",
+                Phase::Verified => "m25_t23_verified_1_1",
+                _ => return Err(Refusal::NoMove),
+            };
+            next.residue = need(evidence.residue.as_ref())?.clone();
+            return Ok(Decision::new(row, next).emit("E381").cite(request));
         }
         (Phase::Failed, Event::CleanupRequested) => {
             issuer(input, "dev-team/launcher", 1)?;

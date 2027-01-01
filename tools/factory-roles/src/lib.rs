@@ -131,6 +131,23 @@ pub trait Owner<E, S, F, Q> {
     fn persist(&mut self, receipt: Receipt<E, S, F>) -> Result<Persisted<E, S, F>, Refusal>;
 }
 
+/// Protected creation port. The store compares nonexistence and any unique
+/// subject keys in the same transaction that commits the initial receipt.
+pub trait Admission<E, S, F, Q> {
+    /// Read any original result for this creation occurrence.
+    fn original(
+        &mut self,
+        subject: &str,
+        occurrence: &Occurrence,
+    ) -> Result<Option<Receipt<E, S, F>>, Refusal>;
+
+    /// Verify the authenticated request, owner cut and creation authority.
+    fn qualify(&mut self, input: &Input<E>) -> Result<Q, Refusal>;
+
+    /// Record the first result or return the already committed original.
+    fn insert(&mut self, receipt: Receipt<E, S, F>) -> Result<Persisted<E, S, F>, Refusal>;
+}
+
 /// The first acceptance of an occurrence and an exact replay are distinguishable
 /// so a redelivery cannot confer a fresh effect intent.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -161,6 +178,33 @@ fn receive<E: Clone + Eq, S, F, Q>(
         result,
     })?;
     match persisted {
+        Persisted::Inserted(receipt) if receipt.original == *input => {
+            receipt.result.map(Delivery::Recorded)
+        }
+        Persisted::Existing(receipt) if receipt.original == *input => {
+            receipt.result.map(Delivery::Replayed)
+        }
+        _ => Err(Refusal::Conflict),
+    }
+}
+
+fn admit<E: Clone + Eq, S, F, Q>(
+    owner: &mut impl Admission<E, S, F, Q>,
+    input: &Input<E>,
+    select: impl FnOnce(&Input<E>, &Q) -> Result<Decision<S, F>, Refusal>,
+) -> Result<Delivery<S, F>, Refusal> {
+    if let Some(original) = owner.original(&input.subject, &input.occurrence)? {
+        if original.original != *input {
+            return Err(Refusal::Conflict);
+        }
+        return original.result.map(Delivery::Replayed);
+    }
+    let proof = owner.qualify(input)?;
+    let receipt = Receipt {
+        original: input.clone(),
+        result: select(input, &proof),
+    };
+    match owner.insert(receipt)? {
         Persisted::Inserted(receipt) if receipt.original == *input => {
             receipt.result.map(Delivery::Recorded)
         }

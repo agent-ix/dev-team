@@ -4,7 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ix_trace_rs::implements;
 
-use crate::{Case, Decision, Delivery, Input, Owner, Record, Refusal, issuer, need, receive, same};
+use crate::{
+    Admission, Case, Decision, Delivery, Input, Owner, Record, Refusal, admit, issuer, need,
+    receive, same,
+};
 
 /// Exact Board-scheduled occurrence.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -14,6 +17,15 @@ pub struct Period {
     pub end: u64,
     pub due: u64,
     pub deadline: Record,
+}
+
+/// Original Board job and declared assessment metadata at ingress.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Schedule {
+    pub period: Period,
+    pub kind: Record,
+    pub assessment: Record,
+    pub assessed: Principal,
 }
 
 /// Current assessor or reviewer identity.
@@ -182,9 +194,24 @@ pub enum Event {
     Draft(Draft),
     Review(Review),
     Actions(Vec<Action>),
+    ActionsWithImprovement {
+        actions: Vec<Action>,
+        proposal: Improvement,
+    },
     Publish(Publication),
     Overdue(Period),
     RunEnded(Claim),
+    ScheduleReadback(Claim),
+    ImprovementReadback(Record),
+}
+
+/// Exact M66 delegated improvement proposal with its original baseline.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Improvement {
+    pub original: Record,
+    pub hypothesis: String,
+    pub scope: Record,
+    pub baseline: Record,
 }
 
 /// Evidence read from the owners at the current assessment revision.
@@ -201,6 +228,8 @@ pub struct Evidence {
     pub publication: Option<Publication>,
     pub schedule_due: Option<Period>,
     pub ended_claim: Option<Claim>,
+    pub improvement: Option<Improvement>,
+    pub improvement_readback: Option<Record>,
 }
 
 /// Publication and referral are separate from M68's acceptance record.
@@ -208,6 +237,43 @@ pub struct Evidence {
 pub enum Effect {
     Publish(Publication),
     OfferToDutyOwner(Record),
+    ProposeImprovement(Improvement),
+}
+
+/// Admit the original E244. Board checks the unique job/period key at insert.
+#[implements("FR-1622-AC-1")]
+pub fn due(
+    board: &mut impl Admission<Schedule, State, Effect, Schedule>,
+    input: &Input<Schedule>,
+) -> Result<Delivery<State, Effect>, Refusal> {
+    admit(board, input, |input, scheduled| {
+        issuer(input, "ix-board/M57", 1)?;
+        same(&input.body, scheduled)?;
+        if scheduled.period.start >= scheduled.period.end
+            || scheduled.period.end > scheduled.period.due
+        {
+            return Err(Refusal::Scope);
+        }
+        Ok(Decision::new(
+            "M67-T01",
+            State {
+                phase: Phase::Due,
+                assessment: scheduled.assessment.clone(),
+                period: scheduled.period.clone(),
+                kind: scheduled.kind.clone(),
+                assessed: scheduled.assessed.clone(),
+                claim: None,
+                cut: None,
+                draft: None,
+                review: None,
+                actions: Vec::new(),
+                published: None,
+            },
+        )
+        .cite(&scheduled.period.job)
+        .cite(&scheduled.period.deadline)
+        .cite(&scheduled.kind))
+    })
 }
 
 /// Process a managed assessment through its protected owner port.
@@ -418,6 +484,53 @@ fn transition(
             actions(state, supplied, evidence)?;
             next.actions.clone_from(supplied);
             ("m67_t12_reviewed_1_1", Phase::ActionsRecorded)
+        }
+        (
+            Phase::Reviewed,
+            Event::ActionsWithImprovement {
+                actions: supplied,
+                proposal,
+            },
+        ) => {
+            issuer(input, "ix-board/assessment-owner", 1)?;
+            actions(state, supplied, evidence)?;
+            same(proposal, need(evidence.improvement.as_ref())?)?;
+            same(&proposal.scope, &state.assessment)?;
+            if proposal.hypothesis.is_empty() || proposal.baseline.id.is_empty() {
+                return Err(Refusal::Unknown);
+            }
+            next.actions.clone_from(supplied);
+            next.phase = Phase::ActionsRecorded;
+            return Ok(Decision::new("m67_t12_reviewed_2_1", next)
+                .effect(Effect::ProposeImprovement(proposal.clone()))
+                .cite(&proposal.original)
+                .cite(&proposal.baseline));
+        }
+        (phase @ (Phase::Collecting | Phase::Evaluating), Event::ImprovementReadback(receipt)) => {
+            issuer(input, "ix-board/M66", 1)?;
+            same(receipt, need(evidence.improvement_readback.as_ref())?)?;
+            let row = if phase == Phase::Collecting {
+                "m67_t18_collecting_1_1"
+            } else {
+                "m67_t18_evaluating_1_1"
+            };
+            return Ok(Decision::new(row, next).cite(receipt));
+        }
+        (phase, Event::ScheduleReadback(claim)) => {
+            issuer(input, "ix-board/M57", 1)?;
+            same(claim, need(evidence.exclusive_claim.as_ref())?)?;
+            same(&claim.period, &state.period)?;
+            same(&claim.assessment, &state.assessment)?;
+            let row = match phase {
+                Phase::Due => "m67_t24_due_2_1",
+                Phase::Collecting => "m67_t24_collecting_2_1",
+                Phase::Evaluating => "m67_t24_evaluating_2_1",
+                Phase::Drafted => "m67_t24_drafted_2_1",
+                Phase::Reviewed => "m67_t24_reviewed_2_1",
+                Phase::ActionsRecorded => "m67_t24_actionsrecorded_2_1",
+                _ => return Err(Refusal::NoMove),
+            };
+            return Ok(Decision::new(row, next).cite(&claim.claim));
         }
         (phase, Event::Publish(publication)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;

@@ -4,7 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ix_trace_rs::implements;
 
-use crate::{Case, Decision, Delivery, Input, Owner, Record, Refusal, issuer, need, receive, same};
+use crate::{
+    Admission, Case, Decision, Delivery, Input, Owner, Record, Refusal, admit, issuer, need,
+    receive, same,
+};
 
 /// Original ticket and repository reservation coordinates.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -28,6 +31,14 @@ pub struct Checkout {
     pub binding: Binding,
     pub original_attempt: Record,
     pub readback: Record,
+}
+
+/// E184 resolves to this original owner commit, with the same binding.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CommittedBinding {
+    pub reservation: Record,
+    pub receipt: Record,
+    pub binding: Binding,
 }
 
 /// The exact protected original creation deadline and readback.
@@ -55,6 +66,22 @@ pub struct Build {
     pub worktree: Binding,
     pub source: String,
     pub execution: Option<(Record, Record)>,
+}
+
+/// Original E165, separate from its queued or admitted request.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BuildResult {
+    pub build: Build,
+    pub receipt: Record,
+    pub outcome: BuildOutcome,
+}
+
+/// Retain the original terminal classification, including proof of nonexecution.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum BuildOutcome {
+    Exited(i32),
+    DidNotRun(Record),
+    Lost(Record),
 }
 
 /// Exact candidate as frozen by Board.
@@ -92,7 +119,6 @@ pub struct MergeDisposition {
 pub enum ReleaseAuthority {
     CaseRole(Record),
     BoardRelease(Record),
-    Dispute(Record),
 }
 
 /// Ordered scope of a cleanup request.
@@ -101,6 +127,7 @@ pub struct Cleanup {
     pub occurrence: Record,
     pub binding: Binding,
     pub authority: ReleaseAuthority,
+    pub independent_disposition: Option<Record>,
     pub resources: Vec<Record>,
     pub exclusions: Vec<Record>,
 }
@@ -112,6 +139,13 @@ pub struct Duty {
     pub deadline: Record,
     pub operation: Record,
     pub binding: Binding,
+}
+
+/// Original M14 cleanup scope, including a positive inapplicability readback.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CleanupDuty {
+    Required(Duty),
+    NoDuty(Record),
 }
 
 /// Whole resource disposition for one item in the original ordered request.
@@ -156,6 +190,7 @@ pub struct State {
     pub binding: Binding,
     pub creation: Option<Record>,
     pub builds: BTreeMap<Record, Build>,
+    pub terminal_builds: BTreeMap<Record, BuildResult>,
     pub resume_after_build: Option<Phase>,
     pub candidate: Option<Candidate>,
     pub merge: Option<Merge>,
@@ -171,21 +206,46 @@ pub enum Event {
     Created(Checkout),
     CreationExpired(CreationReadback),
     CommitBinding(Record),
-    Bound(Record),
+    Bound(CommittedBinding),
     Edit(Record),
     Queue(Build),
     BuildAdmitted(Build),
-    BuildEnded(Build),
+    BuildEnded(BuildResult),
     Publish(Candidate),
     Freeze(Candidate),
     Supersede(Candidate),
     Refreeze(Candidate),
+    NewEditor(CommittedBinding),
+    ChildEnded {
+        child: Record,
+        receipt: Record,
+        disposition: ChildDisposition,
+    },
+    GoverningSpec(Record),
+    CaseBlocked(Record),
     ActualMerge(Merge),
     ProtectedMerge(MergeDisposition),
     Obligation(Duty),
     DutyDue(Duty),
     RequestCleanup(Cleanup),
     ConfirmCleanup(Vec<ResourceDisposition>),
+}
+
+/// Attributable M28 child outcome while the worktree stays in case custody.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChildDisposition {
+    Unresolved,
+    Closed,
+}
+
+/// Positive resource safety readbacks at the exact worktree generation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SafeRemoval {
+    pub binding: Binding,
+    pub checkout: Record,
+    pub no_live_holder: Record,
+    pub clean_and_pushed: Record,
+    pub path_policy: Record,
 }
 
 /// The absence of a conflicting checkout is a positive Board readback.
@@ -204,19 +264,27 @@ pub struct Evidence {
     pub checkout: Option<Checkout>,
     pub creation: Option<CreationReadback>,
     pub now: Option<u64>,
-    pub binding_commit: Option<Record>,
+    pub binding_request: Option<Record>,
+    pub binding_commit: Option<CommittedBinding>,
     pub approved_specification: Option<Record>,
     pub verified_editor: Option<Record>,
     pub case_started: Option<Record>,
+    pub child_outcome: Option<(Record, Record, ChildDisposition)>,
+    pub successor_binding: Option<CommittedBinding>,
+    pub case_blocked: Option<Record>,
     pub original_build: Option<Build>,
+    pub terminal_build: Option<BuildResult>,
     pub current_candidate: Option<Candidate>,
     pub protected_freeze: Option<Record>,
     pub merge_readback: Option<Merge>,
     pub merge_disposition: Option<MergeDisposition>,
     pub obligation: Option<Duty>,
     pub clock_due: Option<Duty>,
+    pub cleanup_duty: Option<CleanupDuty>,
     pub authorized_cleanup: Option<Cleanup>,
+    pub dispute_clearance: Option<Record>,
     pub resources: Option<Vec<ResourceDisposition>>,
+    pub safe_removal: Option<SafeRemoval>,
 }
 
 /// Requests Board or a resource owner can apply only after its protected compare.
@@ -227,6 +295,58 @@ pub enum Effect {
     ReportCreationResidue(CreationReadback),
     InvestigateMerge(Merge),
     DelegateCleanup(Cleanup),
+    SupersedeFreeze(Record),
+}
+
+fn edit_row(phase: Phase, rows: [&'static str; 6]) -> Result<&'static str, Refusal> {
+    let index = match phase {
+        Phase::Bound => 0,
+        Phase::Editing => 1,
+        Phase::Verifying => 2,
+        Phase::Published => 3,
+        Phase::Frozen => 4,
+        Phase::Revising => 5,
+        _ => return Err(Refusal::NoMove),
+    };
+    Ok(rows[index])
+}
+
+/// Admit an original E400. Board atomically checks the single protected record
+/// per ticket and immutable repository and stores the authorized request.
+#[implements("FR-1596-AC-1")]
+pub fn request_worktree(
+    board: &mut impl Admission<Binding, State, Effect, Binding>,
+    input: &Input<Binding>,
+) -> Result<Delivery<State, Effect>, Refusal> {
+    admit(board, input, |input, verified| {
+        issuer(input, "ix-board/worktree-manager", 1)?;
+        same(&input.body, verified)?;
+        if verified.repository.id.is_empty()
+            || verified.ticket.is_empty()
+            || verified.epoch.is_empty()
+            || verified.generation.is_empty()
+        {
+            return Err(Refusal::Unknown);
+        }
+        Ok(Decision::new(
+            "M35-T01",
+            State {
+                phase: Phase::Requested,
+                binding: verified.clone(),
+                creation: None,
+                builds: BTreeMap::new(),
+                terminal_builds: BTreeMap::new(),
+                resume_after_build: None,
+                candidate: None,
+                merge: None,
+                cleanup: None,
+                duty: None,
+                residue: BTreeSet::new(),
+            },
+        )
+        .cite(&verified.case)
+        .cite(&verified.specification))
+    })
 }
 
 /// Run the M35 role route with the sole Board custody port.
@@ -268,10 +388,16 @@ fn qualify_delivery(
 fn qualify_cleanup(state: &State, request: &Cleanup, evidence: &Evidence) -> Result<(), Refusal> {
     same(&request.binding, &state.binding)?;
     same(request, need(evidence.authorized_cleanup.as_ref())?)?;
-    if state.phase == Phase::DeliveryDisputed
-        && !matches!(request.authority, ReleaseAuthority::Dispute(_))
+    if let ReleaseAuthority::BoardRelease(cause) = &request.authority
+        && !matches!(cause.issuer.as_str(), "ix-board/M06" | "ix-board/M49")
     {
         return Err(Refusal::Authority);
+    }
+    if state.phase == Phase::DeliveryDisputed {
+        same(
+            need(request.independent_disposition.as_ref())?,
+            need(evidence.dispute_clearance.as_ref())?,
+        )?;
     }
     let mut unique = BTreeSet::new();
     if request
@@ -348,7 +474,7 @@ fn transition(
         }
         (Phase::Created, Event::CommitBinding(binding_request)) => {
             issuer(input, "ix-board/worktree", 1)?;
-            same(binding_request, need(evidence.binding_commit.as_ref())?)?;
+            same(binding_request, need(evidence.binding_request.as_ref())?)?;
             same(
                 &state.binding.editor,
                 need(evidence.verified_editor.as_ref())?,
@@ -361,6 +487,8 @@ fn transition(
         (Phase::Created, Event::Bound(committed)) => {
             issuer(input, "ix-board/worktree", 1)?;
             same(committed, need(evidence.binding_commit.as_ref())?)?;
+            same(&committed.binding, &state.binding)?;
+            same(&committed.reservation, need(state.creation.as_ref())?)?;
             same(
                 &state.binding.editor,
                 need(evidence.verified_editor.as_ref())?,
@@ -370,7 +498,7 @@ fn transition(
                 need(evidence.approved_specification.as_ref())?,
             )?;
             next.phase = Phase::Bound;
-            return Ok(Decision::new("m35_t06_created_1_1", next).cite(committed));
+            return Ok(Decision::new("m35_t06_created_1_1", next).cite(&committed.receipt));
         }
         (Phase::Bound, Event::Edit(start)) => {
             issuer(input, "ix-board/M06", 1)?;
@@ -412,11 +540,20 @@ fn transition(
             next.builds.insert(build.request.clone(), build.clone());
             ("m35_t09_verifying_2_1", Phase::Verifying)
         }
-        (Phase::Verifying, Event::BuildEnded(build)) => {
+        (Phase::Verifying, Event::BuildEnded(terminal)) => {
             issuer(input, "ix-build/result", 1)?;
+            same(terminal, need(evidence.terminal_build.as_ref())?)?;
+            let build = &terminal.build;
             qualify_build(state, build, evidence)?;
             same(build, need(state.builds.get(&build.request))?)?;
+            if let BuildOutcome::Exited(_) = terminal.outcome
+                && build.execution.is_none()
+            {
+                return Err(Refusal::Scope);
+            }
             next.builds.remove(&build.request);
+            next.terminal_builds
+                .insert(build.request.clone(), terminal.clone());
             if next.builds.is_empty() {
                 let phase = next.resume_after_build.take().ok_or(Refusal::Unknown)?;
                 let row = match phase {
@@ -475,7 +612,116 @@ fn transition(
                 return Err(Refusal::NoMove);
             }
             next.candidate = Some(candidate.clone());
-            ("m35_t18_frozen_1_1", Phase::Revising)
+            next.phase = Phase::Revising;
+            let prior = need(evidence.protected_freeze.as_ref())?;
+            return Ok(Decision::new("m35_t18_frozen_1_1", next)
+                .cite(prior)
+                .effect(Effect::SupersedeFreeze(prior.clone())));
+        }
+        (phase, Event::NewEditor(committed)) => {
+            issuer(input, "ix-board/worktree", 1)?;
+            same(committed, need(evidence.successor_binding.as_ref())?)?;
+            same(&committed.reservation, need(state.creation.as_ref())?)?;
+            same(
+                &committed.binding.editor,
+                need(evidence.verified_editor.as_ref())?,
+            )?;
+            let mut next_binding = state.binding.clone();
+            if committed.binding.generation == next_binding.generation {
+                return Err(Refusal::Stale);
+            }
+            next_binding
+                .generation
+                .clone_from(&committed.binding.generation);
+            next_binding.editor.clone_from(&committed.binding.editor);
+            same(&next_binding, &committed.binding)?;
+            let row = edit_row(
+                phase,
+                [
+                    "m35_t29_bound_1_1",
+                    "m35_t29_editing_1_1",
+                    "m35_t29_verifying_1_1",
+                    "m35_t29_published_1_1",
+                    "m35_t29_frozen_1_1",
+                    "m35_t29_revising_1_1",
+                ],
+            )?;
+            next.binding = next_binding;
+            return Ok(Decision::new(row, next).cite(&committed.receipt));
+        }
+        (
+            phase,
+            Event::ChildEnded {
+                child,
+                receipt,
+                disposition,
+            },
+        ) => {
+            issuer(input, "ix-runtime/M28", 1)?;
+            same(child, &state.binding.editor)?;
+            let exact = need(evidence.child_outcome.as_ref())?;
+            same(
+                (child, receipt, disposition),
+                (&exact.0, &exact.1, &exact.2),
+            )?;
+            let rows = match disposition {
+                ChildDisposition::Unresolved => [
+                    "m35_t30_bound_1_1",
+                    "m35_t30_editing_1_1",
+                    "m35_t30_verifying_1_1",
+                    "m35_t30_published_1_1",
+                    "m35_t30_frozen_1_1",
+                    "m35_t30_revising_1_1",
+                ],
+                ChildDisposition::Closed => [
+                    "m35_t30_bound_2_1",
+                    "m35_t30_editing_2_1",
+                    "m35_t30_verifying_2_1",
+                    "m35_t30_published_2_1",
+                    "m35_t30_frozen_2_1",
+                    "m35_t30_revising_2_1",
+                ],
+            };
+            return Ok(Decision::new(edit_row(phase, rows)?, next).cite(receipt));
+        }
+        (phase, Event::GoverningSpec(specification)) => {
+            issuer(input, "quoin/M02", 1)?;
+            same(
+                specification,
+                need(evidence.approved_specification.as_ref())?,
+            )?;
+            if specification == &state.binding.specification {
+                return Err(Refusal::NoMove);
+            }
+            let row = edit_row(
+                phase,
+                [
+                    "m35_t31_bound_1_1",
+                    "m35_t31_editing_1_1",
+                    "m35_t31_verifying_1_1",
+                    "m35_t31_published_1_1",
+                    "m35_t31_frozen_1_1",
+                    "m35_t31_revising_1_1",
+                ],
+            )?;
+            next.binding.specification.clone_from(specification);
+            return Ok(Decision::new(row, next).cite(specification));
+        }
+        (phase, Event::CaseBlocked(block)) => {
+            issuer(input, "ix-board/M06", 1)?;
+            same(block, need(evidence.case_blocked.as_ref())?)?;
+            let row = edit_row(
+                phase,
+                [
+                    "m35_t31_bound_2_1",
+                    "m35_t31_editing_2_1",
+                    "m35_t31_verifying_2_1",
+                    "m35_t31_published_2_1",
+                    "m35_t31_frozen_2_1",
+                    "m35_t31_revising_2_1",
+                ],
+            )?;
+            return Ok(Decision::new(row, next).cite(block));
         }
         (
             phase @ (Phase::Published
@@ -560,9 +806,7 @@ fn transition(
         }
         (phase @ (Phase::Delivered | Phase::DeliveryDisputed), Event::RequestCleanup(request)) => {
             let authority = match &request.authority {
-                ReleaseAuthority::CaseRole(authority) | ReleaseAuthority::Dispute(authority) => {
-                    &authority.issuer
-                }
+                ReleaseAuthority::CaseRole(authority) => &authority.issuer,
                 ReleaseAuthority::BoardRelease(_) => "ix-board/release",
             };
             issuer(input, authority, 1)?;
@@ -581,6 +825,17 @@ fn transition(
         (Phase::Releasing, Event::ConfirmCleanup(resources)) => {
             issuer(input, "ix-board/worktree", 1)?;
             let request = need(state.cleanup.as_ref())?;
+            match need(evidence.cleanup_duty.as_ref())? {
+                CleanupDuty::Required(duty) => {
+                    same(duty, need(state.duty.as_ref())?)?;
+                    same(&duty.operation, &request.occurrence)?;
+                    same(&duty.binding, &state.binding)?;
+                }
+                CleanupDuty::NoDuty(receipt) => {
+                    same(state.duty.as_ref(), None)?;
+                    same(receipt.issuer.as_str(), "ix-board/M14")?;
+                }
+            }
             same(resources, need(evidence.resources.as_ref())?)?;
             if resources.is_empty()
                 || !resources
@@ -589,6 +844,13 @@ fn transition(
                     .eq(&request.resources)
             {
                 return Err(Refusal::Scope);
+            }
+            if resources
+                .iter()
+                .any(|item| matches!(item, ResourceDisposition::Removed { .. }))
+            {
+                let safe = need(evidence.safe_removal.as_ref())?;
+                same(&safe.binding, &state.binding)?;
             }
             if resources
                 .iter()

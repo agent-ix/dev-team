@@ -270,7 +270,7 @@ fn attach_verifies_existing_generation_and_never_asks_for_another_seat() {
         input(
             "ix-runtime/M26",
             "read-active",
-            m25::Event::Activated {
+            m25::Event::ExistingActivation {
                 native: native(),
                 grant,
             },
@@ -359,6 +359,7 @@ fn worktree_store(phase: m35::Phase) -> WorktreeStore {
             binding: binding.clone(),
             creation: None,
             builds: BTreeMap::new(),
+            terminal_builds: BTreeMap::new(),
             resume_after_build: None,
             candidate: Some(candidate()),
             merge: None,
@@ -379,18 +380,25 @@ fn worktree_binding_uses_the_single_board_compare_and_leaves_start_to_m06() {
     let mut store = worktree_store(m35::Phase::Created);
     let protected = record("ix-board/worktree", "original-binding");
     let binding = worktree();
+    let original = record("ix-board/worktree", "original-reservation");
+    store.case.state.creation = Some(original.clone());
+    let committed = m35::CommittedBinding {
+        reservation: original,
+        receipt: record("ix-board/worktree", "original-E184"),
+        binding: binding.clone(),
+    };
     store.evidence.verified_editor = Some(binding.editor.clone());
     store.evidence.approved_specification = Some(binding.specification.clone());
     let confirmation = input(
         "ix-board/worktree",
         "confirmation",
-        m35::Event::Bound(protected.clone()),
+        m35::Event::Bound(committed.clone()),
     );
     assert_eq!(
         m35::handle(&mut store, &confirmation),
         Err(Refusal::Unknown)
     );
-    store.evidence.binding_commit = Some(protected.clone());
+    store.evidence.binding_request = Some(protected.clone());
     let commit = input(
         "ix-board/worktree",
         "commit",
@@ -403,10 +411,11 @@ fn worktree_binding_uses_the_single_board_compare_and_leaves_start_to_m06() {
         vec![m35::Effect::CommitBinding(protected.clone())]
     );
     assert_eq!(decision.state.phase, m35::Phase::Created);
+    store.evidence.binding_commit = Some(committed.clone());
     let confirmation = input(
         "ix-board/worktree",
         "committed-E184",
-        m35::Event::Bound(protected),
+        m35::Event::Bound(committed),
     );
     let decision = recorded(m35::handle(&mut store, &confirmation).unwrap());
     assert_eq!(decision.state.phase, m35::Phase::Bound);
@@ -850,10 +859,13 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
 #[ignore = "requires the pinned Quire distribution and owner Git objects in a non-root Docker fixture"]
 #[trace("FR-1577-AC-2", "FR-1596-AC-3", "FR-1622-AC-2")]
 fn independent_owner_adapter_agrees_with_selected_generated_cases() {
-    use factory_machine::cases;
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    use factory_machine::Code;
     use factory_machine::model::{Machine, Policy};
     use factory_machine::quire::{Artifact, Corpus};
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let owners = std::path::PathBuf::from(
@@ -896,6 +908,42 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
         "catalogue":{"repository":"agent-ix/dev-team","path":"spec/functional/FR-1546-factory-event-catalogue.md","id":"FR-1546"},
         "envelope":{"repository":"agent-ix/dev-team","path":"spec/contracts/factory-event-envelope.md","id":"factory-event-envelope"}
     })).unwrap();
+    let snapshots = tempfile::tempdir().unwrap();
+    let snapshot_roots: Vec<_> = corpus
+        .repositories
+        .iter()
+        .map(|repo| {
+            let path = snapshots
+                .path()
+                .join(repo.identity.strip_prefix("agent-ix/").unwrap());
+            std::fs::create_dir(&path).unwrap();
+            let archive = Command::new("git")
+                .current_dir(&repo.root)
+                .args(["archive", &repo.revision, "spec"])
+                .output()
+                .unwrap();
+            assert!(
+                archive.status.success(),
+                "{}",
+                String::from_utf8_lossy(&archive.stderr)
+            );
+            let mut extract = Command::new("tar")
+                .current_dir(&path)
+                .arg("-xf")
+                .arg("-")
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap();
+            extract
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(&archive.stdout)
+                .unwrap();
+            assert!(extract.wait().unwrap().success());
+            (repo.identity.clone(), path)
+        })
+        .collect();
     let scenarios = [
         (
             "M25",
@@ -923,18 +971,72 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
             id: machine.into(),
             revision: None,
         };
-        let model = Machine::load(&corpus, &artifact)
-            .unwrap_or_else(|findings| panic!("{machine}: {findings:#?}"));
-        let mut manifest = cases::generate(&model, &Policy::default());
-        manifest.cases.retain(|case| {
-            case.expected.row.as_deref() == Some(row)
-                && case
-                    .expected
-                    .effects
-                    .contains(&format!("ix://agent-ix/dev-team/{criterion}"))
-        });
-        manifest.cases.truncate(1);
-        let case = manifest.cases.first().expect("selected owner row");
+        // A named requirement here is comparison data, not provider authority.
+        // Keep the shared tool's SWM-1745 diagnostic independently visible.
+        match Machine::load(&corpus, &artifact) {
+            Ok(model) => {
+                let manifest = factory_machine::cases::generate(&model, &Policy::default());
+                assert!(
+                    manifest
+                        .cases
+                        .iter()
+                        .any(|case| case.expected.row.as_deref() == Some(row))
+                );
+            }
+            Err(findings) => {
+                assert!(
+                    findings
+                        .iter()
+                        .all(|finding| finding.code == Code::Reference
+                            && finding
+                                .detail
+                                .contains("has no unique pinned effect declaration")),
+                    "{machine}: {findings:#?}"
+                );
+                eprintln!(
+                    "{machine} factory-machine authority finding: {}",
+                    findings[0]
+                );
+            }
+        }
+        let path = snapshot_roots[0].1.join(&artifact.path);
+        let mut command = Command::new(&corpus.quire);
+        command.args(["--diagnostics-format", "json", "extract", "--semantic"]);
+        for module in &corpus.modules {
+            command.arg("--module").arg(&module.root);
+        }
+        for (identity, directory) in &snapshot_roots {
+            command
+                .arg("--repo")
+                .arg(format!("{identity}={}", directory.display()));
+        }
+        let output = command.arg(path).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{machine}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let extracted: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let operating = extracted["semantic"]["record"]["operating_contract"]["transitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|binding| binding["id"] == row)
+            .unwrap();
+        let reference = format!("ix://agent-ix/dev-team/{criterion}");
+        assert!(
+            operating["permitted_effects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|effect| effect.as_str() == Some(&reference))
+        );
+        let expected = extracted["semantic"]["model"]["transitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|transition| transition["trigger"] == operating["operation"])
+            .unwrap();
         let actual = match machine {
             "M25" => {
                 let (mut store, claim) = launch(false, m25::Placement::Local);
@@ -949,6 +1051,7 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                     decision.row,
                     format!("{:?}", decision.state.phase),
                     decision.emits,
+                    decision.effects.len(),
                 )
             }
             "M35" => {
@@ -979,6 +1082,7 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                     decision.row,
                     format!("{:?}", decision.state.phase),
                     decision.emits,
+                    decision.effects.len(),
                 )
             }
             _ => {
@@ -1004,27 +1108,22 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                     decision.row,
                     format!("{:?}", decision.state.phase),
                     decision.emits,
+                    decision.effects.len(),
                 )
             }
         };
-        assert_eq!(Some(actual.0), case.expected.row.as_deref());
-        assert_eq!(actual.1, case.expected.state);
-        assert_eq!(actual.2, case.expected.emitted_events);
-
-        let id = case.id.clone();
-        let mut seen = cases::Observations {
-            identity: manifest.identity.clone(),
-            results: BTreeMap::from([(id.clone(), case.expected.clone())]),
+        let expected_effects = usize::from(machine == "M25");
+        let check = |actual_row: &str, state: &str, events: &[&str], effects: usize| {
+            row == actual_row
+                && expected["to"] == state
+                && operating["emitted_events"] == json!(events)
+                && effects == expected_effects
         };
-        assert!(manifest.compare(&seen).is_empty());
-        seen.results.get_mut(&id).unwrap().state = "wrong-target".into();
-        assert!(!manifest.compare(&seen).is_empty());
-        seen.results.insert(id.clone(), case.expected.clone());
-        seen.results
-            .get_mut(&id)
-            .unwrap()
-            .effects
-            .insert("undeclared-provider-effect".into());
-        assert!(!manifest.compare(&seen).is_empty());
+        assert!(
+            check(actual.0, &actual.1, &actual.2, actual.3),
+            "{machine}: {actual:?}"
+        );
+        assert!(!check(actual.0, "wrong-target", &actual.2, actual.3));
+        assert!(!check(actual.0, &actual.1, &actual.2, actual.3 + 1));
     }
 }
