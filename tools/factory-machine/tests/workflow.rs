@@ -1,13 +1,14 @@
 //! Fixture-sized CLI workflows. The Quire integration tests run in Docker.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use factory_machine::cases::{Manifest, Observations};
 use factory_machine::catalogue::Catalogue;
-use factory_machine::model::{Decision, Outcome, Resume, SelectionInput, Truth};
+use factory_machine::evidence::{Resume, SelectionInput, Truth};
+use factory_machine::model::{Decision, Outcome};
 use ix_trace_rs::trace;
 use serde_json::{Value, json};
 
@@ -167,14 +168,15 @@ impl Workflow {
             "repositories": [
                 {"identity":"agent-ix/dev-team","root":root,"revision":suite.revision},
                 {"identity":"factory-fixture/launcher","root":root.join(FIXTURES).join("launcher"),"revision":suite.revision},
-                {"identity":"factory-fixture/consumer","root":root.join(FIXTURES).join("consumer"),"revision":suite.revision}
+                {"identity":"factory-fixture/consumer","root":root.join(FIXTURES).join("consumer"),"revision":suite.revision},
+                {"identity":"agent-ix/ix-build","root":root.join(FIXTURES).join("build"),"revision":suite.revision}
             ],
             "catalogue":catalogue, "common_contract":common,
             "envelope": artifact("agent-ix/dev-team","spec/contracts/factory-event-envelope.md","factory-event-envelope")
         }));
         suite.producer = suite.write("producer", &json!({
             "artifact":artifact("factory-fixture/launcher","spec/machine.md","M25"),
-            "obligations":artifact("factory-fixture/launcher","obligations.json","fixture-obligations")
+            "policy":artifact("factory-fixture/launcher","obligations.json","fixture-obligations")
         }));
         suite.consumer = suite.machine("machine", "M26");
         suite
@@ -208,8 +210,8 @@ impl Workflow {
             .iter().map(|(name, kind)| json!({"name":name,"type":{"target":{"kind":"KernelScalar","value":kind},"multiplicity":{"lower":1,"upper":1,"ordered":false,"unique":false}}})).collect();
         let codec = artifact(
             "agent-ix/dev-team",
-            &format!("{FIXTURES}/authority/e141-v1.md"),
-            "fixture-seat-v1",
+            &format!("{FIXTURES}/authority/e141-v1.json"),
+            "fixture-e141-v1",
         );
         let endpoint = |repo, machine, row| {
             json!({
@@ -234,44 +236,56 @@ impl Drop for Workflow {
 #[trace("FR-021-AC-1")]
 fn validate_reads_real_quire_and_checks_both_sides_of_the_join() {
     let suite = Workflow::new();
-    success(
-        &suite
+    let run = |machine: &Path| {
+        suite
             .command("validate")
-            .arg(&suite.producer)
+            .arg(machine)
             .output()
-            .expect("validate"),
-    );
+            .expect("validate")
+    };
+    success(&run(&suite.producer));
     let bad = suite.machine("bad-reference", "FixtureBadReference");
-    assert_eq!(
-        diagnostic(
-            &suite
-                .command("validate")
-                .arg(bad)
-                .output()
-                .expect("invalid reference"),
-            "declaration"
-        )["row"],
-        "M26-T01"
-    );
+    assert_eq!(diagnostic(&run(&bad), "declaration")["row"], "M26-T01");
     let graph = suite.machine("graph", "FixtureGraph");
-    let output = suite
-        .command("validate")
-        .arg(graph)
-        .output()
-        .expect("invalid graph");
-    diagnostic(&output, "unreachable");
-    diagnostic(&output, "stranded");
+    diagnostic(&run(&graph), "unreachable");
+    diagnostic(&run(&graph), "stranded");
     let unbound = suite.machine("unbound", "FixtureUnbound");
-    assert_eq!(
-        diagnostic(
-            &suite
-                .command("validate")
-                .arg(unbound)
-                .output()
-                .expect("unbound row"),
-            "declaration"
-        )["row"],
-        "hold"
+    assert_eq!(diagnostic(&run(&unbound), "declaration")["row"], "hold");
+    let missing = suite.write("missing-effect", &json!({"artifact":artifact("factory-fixture/launcher","spec/missing-effect.md","MissingEffect")}));
+    let effect = diagnostic(&run(&missing), "reference");
+    assert_eq!(effect["row"], "M25-T01");
+    assert!(
+        effect["detail"]
+            .as_str()
+            .unwrap()
+            .contains("missing-effect")
+    );
+
+    let foreign = suite.write("foreign-effect", &json!({"artifact":artifact("factory-fixture/launcher","spec/foreign-effect.md","ForeignEffect")}));
+    success(&run(&foreign));
+    let mut stale: Value = serde_json::from_slice(&std::fs::read(&suite.corpus).unwrap()).unwrap();
+    stale["repositories"][2]["revision"] = json!("afaa9411967c0c7b8f04c3e1636e93f10fec55da");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_factory-machine"));
+    let report = command
+        .arg("--corpus")
+        .arg(suite.write("stale-corpus", &stale))
+        .arg("validate")
+        .arg(foreign)
+        .output()
+        .expect("pinned reference");
+    let target = diagnostic(&report, "reference");
+    assert_eq!(target["row"], "M25-T01");
+    assert!(
+        target["detail"]
+            .as_str()
+            .unwrap()
+            .contains("aaa-cross-effect")
+    );
+    assert!(
+        target["artifact"]
+            .as_str()
+            .unwrap()
+            .contains("foreign-effect.md")
     );
 }
 
@@ -280,33 +294,32 @@ fn validate_reads_real_quire_and_checks_both_sides_of_the_join() {
 #[trace("FR-021-AC-2")]
 fn exchange_resolves_the_real_catalogue_and_owner_event() {
     let suite = Workflow::new();
-    let run = |exchange| {
+    let run = |producer: &Path, consumer: &Path, exchange: Value| {
         suite
             .command("xref")
-            .args([
-                &suite.producer,
-                &suite.consumer,
-                &suite.write("exchange", &exchange),
-            ])
+            .arg(producer)
+            .arg(consumer)
+            .arg(suite.write("exchange", &exchange))
             .output()
             .expect("xref")
     };
-    success(&run(suite.exchange()));
+    let current = |exchange| run(&suite.producer, &suite.consumer, exchange);
+    success(&current(suite.exchange()));
     let mut unknown = suite.exchange();
     unknown["consumer"]["row"] = json!("missing-row");
-    diagnostic(&run(unknown), "reference");
+    diagnostic(&current(unknown), "reference");
     let mut incompatible = suite.exchange();
     incompatible["consumer"]["payload"][0]["type"]["target"]["value"] = json!("Boolean");
-    diagnostic(&run(incompatible), "payload");
+    diagnostic(&current(incompatible), "payload");
     let mut constraint = suite.exchange();
     constraint["consumer"]["payload"][0]["nullable"] = json!(true);
-    diagnostic(&run(constraint), "payload");
+    diagnostic(&current(constraint), "payload");
     let mut conflicting = suite.exchange();
     conflicting["consumer"]["issuer"] = json!("other-issuer");
-    diagnostic(&run(conflicting), "authority");
+    diagnostic(&current(conflicting), "authority");
     let mut stale = suite.exchange();
     stale["consumer"]["machine"]["revision"] = json!(COMMON);
-    diagnostic(&run(stale), "reference");
+    diagnostic(&current(stale), "reference");
     for (kind, version) in [
         ("ix://agent-ix/dev-team/E334", "1"),
         ("ix://agent-ix/ix-runtime/E333", "2"),
@@ -316,8 +329,39 @@ fn exchange_resolves_the_real_catalogue_and_owner_event() {
             agreed[endpoint]["event"] = json!(kind);
             agreed[endpoint]["version"] = json!(version);
         }
-        diagnostic(&run(agreed), "catalogue");
+        diagnostic(&current(agreed), "catalogue");
     }
+    let producer = suite.write("build-producer", &json!({"artifact":artifact("factory-fixture/launcher","spec/build-producer.md","M36Fixture")}));
+    let consumer = suite.machine("build-consumer", "M43Fixture");
+    let build = |version: &str, field: &str| {
+        let codec = artifact(
+            "agent-ix/ix-build",
+            &format!("authority/e163-v{version}.json"),
+            &format!("fixture-e163-v{version}"),
+        );
+        let fields: Vec<_> = [("occurred_at","Timestamp"),(field,"String")].iter().map(|(name, kind)|
+            json!({"name":name,"type":{"target":{"kind":"KernelScalar","value":kind},"multiplicity":{"lower":1,"upper":1,"ordered":false,"unique":false}}})).collect();
+        let endpoint = |repo, machine, row| {
+            json!({
+                "machine":suite.pin(repo,machine),"row":row,"event":"ix://agent-ix/ix-build/E163","version":version,
+                "issuer":"fixture-build","codec":codec,"payload":fields
+            })
+        };
+        json!({"producer":endpoint("launcher","M36Fixture","M36-T01"),"consumer":endpoint("consumer","M43Fixture","M43-T01"),
+            "authority":artifact("agent-ix/ix-build",&format!("authority/e163-authority-v{version}.json"),"fixture-build-authority")})
+    };
+    success(&run(&producer, &consumer, build("1", "ticket")));
+    success(&run(&producer, &consumer, build("2", "case_binding")));
+    diagnostic(
+        &run(&producer, &consumer, build("1", "case_binding")),
+        "payload",
+    );
+    let mut wrong_codec = build("2", "case_binding");
+    let older = build("1", "ticket");
+    for endpoint in ["producer", "consumer"] {
+        wrong_codec[endpoint]["codec"] = older[endpoint]["codec"].clone();
+    }
+    diagnostic(&run(&producer, &consumer, wrong_codec), "authority");
 }
 
 fn independent_reducer(input: &SelectionInput) -> Outcome {
@@ -329,11 +373,30 @@ fn independent_reducer(input: &SelectionInput) -> Outcome {
         emitted_events: Vec::new(),
         obligations: input.obligations.clone(),
     };
-    if input.authority == Truth::Unknown {
+    let Some(authority) = &input.evidence.authority else {
+        return outcome;
+    };
+    if authority.owner != EFFECT || authority.cut != input.cut || authority.value != Truth::True {
         return outcome;
     }
+    let resume = input
+        .evidence
+        .resume
+        .as_ref()
+        .filter(|claim| claim.owner == EFFECT && claim.cut == input.cut)
+        .map(|claim| &claim.value);
     if input.state == "Ready" && input.event == E010 {
-        match (input.guards["SeatGranted"], input.guards["NeedsReview"]) {
+        let truth = |name: &str| {
+            let claim = &input.evidence.guards[name];
+            if claim.owner == EFFECT && claim.cut == input.cut && claim.value.facts.len() == 1 {
+                let fact = &claim.value.facts[0];
+                if fact.owner == EFFECT && fact.value.fact == E010 && fact.cut == input.cut {
+                    return claim.value.truth;
+                }
+            }
+            Truth::Unknown
+        };
+        match (truth("SeatGranted"), truth("NeedsReview")) {
             (Truth::Unknown, _) | (_, Truth::Unknown) => (),
             (Truth::True, Truth::True) => outcome.decision = Decision::Ambiguous,
             (Truth::True, Truth::False) => {
@@ -350,16 +413,35 @@ fn independent_reducer(input: &SelectionInput) -> Outcome {
                 outcome.row = Some("M25-T02".into());
                 outcome.state = "Reviewed".into();
             }
-            (Truth::False, Truth::False) => outcome.decision = Decision::Blocked,
-        }
-    } else {
-        outcome.decision = match input.resume {
-            Resume::Unknown => Decision::Unknown,
-            Resume::Registered => Decision::Waiting,
-            Resume::Absent if input.terminal == Truth::True && input.state != "Ready" => {
-                Decision::Terminal
+            (Truth::False, Truth::False) => {
+                outcome.decision = match resume {
+                    Some(Resume::Absent) => Decision::Blocked,
+                    Some(Resume::Registered {
+                        rule,
+                        registration,
+                        event,
+                    }) if rule == "fixture-wait"
+                        && registration.kind == "wait"
+                        && registration.issuer == EFFECT
+                        && event == "ix://agent-ix/dev-team/E008" =>
+                    {
+                        Decision::Waiting
+                    }
+                    _ => Decision::Unknown,
+                };
             }
-            Resume::Absent => Decision::NoApplicableTransition,
+        }
+    } else if matches!(resume, Some(Resume::Absent)) {
+        outcome.decision = if input.state != "Ready"
+            && input
+                .evidence
+                .terminal
+                .as_ref()
+                .is_some_and(|claim| claim.value == Truth::True)
+        {
+            Decision::Terminal
+        } else {
+            Decision::NoApplicableTransition
         };
     }
     outcome
@@ -368,7 +450,7 @@ fn independent_reducer(input: &SelectionInput) -> Outcome {
 #[test]
 #[ignore = "requires the pinned Docker Quire fixture workflow"]
 #[trace("FR-021-AC-3", "FR-021-AC-4")]
-fn generated_cases_accept_an_independent_reducer_and_find_omissions() {
+fn generated_cases_accept_independent_evidence_and_refuse_stale_inputs() {
     let suite = Workflow::new();
     let generate = || {
         success(
@@ -387,11 +469,6 @@ fn generated_cases_accept_an_independent_reducer_and_find_omissions() {
         BTreeSet::from(["M25-T01".into(), "M25-T02".into()])
     );
     assert!(manifest.unexercised.is_empty());
-    let decisions: Vec<_> = manifest
-        .cases
-        .iter()
-        .map(|case| case.expected.decision)
-        .collect();
     for required in [
         Decision::Unknown,
         Decision::Ambiguous,
@@ -401,139 +478,195 @@ fn generated_cases_accept_an_independent_reducer_and_find_omissions() {
         Decision::Blocked,
         Decision::NoApplicableTransition,
     ] {
-        assert!(decisions.contains(&required), "{required:?}");
+        assert!(
+            manifest
+                .cases
+                .iter()
+                .any(|case| case.expected.decision == required),
+            "{required:?}"
+        );
     }
-    assert!(manifest.cases.iter().any(|case| {
-        case.input
-            .guards
-            .values()
-            .any(|truth| *truth == Truth::True)
-            && case
-                .input
-                .guards
-                .values()
-                .any(|truth| *truth == Truth::Unknown)
-            && case.expected.decision == Decision::Unknown
-    }));
+    for (name, expected) in [
+        ("current-wait", Decision::Waiting),
+        ("stale-wait", Decision::Unknown),
+        ("unrelated-wait", Decision::Unknown),
+        ("missing-wait", Decision::Unknown),
+        ("stale-fact/SeatGranted", Decision::Unknown),
+        ("authority-unqualified", Decision::Unknown),
+    ] {
+        let case = manifest
+            .cases
+            .iter()
+            .find(|case| case.id.ends_with(name))
+            .expect(name);
+        assert_eq!(case.input.event, E010);
+        assert_eq!(case.expected.decision, expected);
+        assert_eq!(independent_reducer(&case.input).decision, expected);
+    }
     let mut observed = Observations {
-        model: manifest.model,
+        identity: manifest.identity,
         results: manifest
             .cases
             .into_iter()
             .map(|case| (case.id, independent_reducer(&case.input)))
             .collect(),
     };
-    let run = |observed: &Observations| {
+    let run = |machine: &Path, observations: &Observations| {
         suite
             .command("cases")
-            .arg(&suite.producer)
+            .arg(machine)
             .arg("--observations")
-            .arg(suite.write("observations", &json!(observed)))
+            .arg(suite.write("observations", &json!(observations)))
             .output()
             .expect("compare cases")
     };
-    success(&run(&observed));
+    success(&run(&suite.producer, &observed));
+    let alternative = suite.write("alternate-policy",&json!({
+        "artifact":artifact("factory-fixture/launcher","spec/machine.md","M25"),
+        "policy":artifact("factory-fixture/launcher","other-obligations.json","other-obligations")
+    }));
+    let identity_failure = diagnostic(&run(&alternative, &observed), "conformance");
+    assert!(
+        identity_failure["detail"]
+            .as_str()
+            .unwrap()
+            .contains("conformance identity")
+    );
     let id = observed
         .results
         .iter()
         .find(|(_, result)| result.row.as_deref() == Some("M25-T01"))
         .map(|(id, _)| id.clone())
         .expect("move case");
-    let mut missing = observed.results.remove(&id).expect("previously observed");
-    diagnostic(&run(&observed), "conformance");
-    missing.state = "WrongTarget".into();
-    observed.results.insert(id, missing);
-    diagnostic(&run(&observed), "conformance");
+    let mut omitted = observed.results.remove(&id).expect("previously observed");
+    diagnostic(&run(&suite.producer, &observed), "conformance");
+    omitted.state = "WrongTarget".into();
+    observed.results.insert(id, omitted);
+    diagnostic(&run(&suite.producer, &observed), "conformance");
 }
 
 #[test]
 #[ignore = "requires the pinned Docker Quire fixture workflow"]
 #[trace("FR-021-AC-5")]
-fn boundary_discovers_protected_sites_in_adjacent_modules() {
+fn boundary_finds_adjacent_renames_and_colliding_impl_methods() {
     let suite = Workflow::new();
     let run = |variant| {
         let prefix = format!("{FIXTURES}/rust-{variant}/src");
         let source = format!("{prefix}/lifecycle.rs");
+        let mut allowed = vec![
+            json!({"file":source,"item":"State","surface":"state_type","symbol":"State"}),
+            json!({"file":source,"item":"transition","surface":"state_write","symbol":"state"}),
+            json!({"file":source,"item":"transition","surface":"effect_call","symbol":"allocate"}),
+        ];
+        if variant == "bad" {
+            allowed.push(json!({"file":format!("{prefix}/colliding.rs"),"item":"<Expected>::update","surface":"state_write","symbol":"state"}));
+        }
         suite.command("boundary").arg(&suite.producer).arg(suite.write("boundary",&json!({
             "model":suite.pin("launcher","M25"), "repository":"agent-ix/dev-team",
             "roots":[prefix], "targets":[format!("{prefix}/lib.rs")],
             "state_types":{"State":"FR-020"}, "state_fields":{"state":"M25-T01"}, "effect_ports":{"allocate":"M25-T01"},
-            "allowed":[
-                {"file":source,"item":"State","surface":"state_type","symbol":"State"},
-                {"file":source,"item":"transition","surface":"state_write","symbol":"state"},
-                {"file":source,"item":"transition","surface":"effect_call","symbol":"allocate"}
-            ]
+            "allowed":allowed,
         }))).output().expect("scan source")
     };
     success(&run("good"));
     let output = run("bad");
     diagnostic(&output, "boundary");
-    diagnostic(&output, "uncovered");
     let findings = body(&output);
-    for expected in ["StateType", "StateWrite", "EffectCall"] {
-        assert!(
-            findings["findings"]
-                .as_array()
-                .expect("findings")
-                .iter()
-                .any(|finding| finding["artifact"]
+    let has = |file: &str, code: &str, detail: &str| {
+        findings["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|finding| {
+                finding["artifact"]
                     .as_str()
-                    .is_some_and(|path| path.ends_with("adjacent.rs"))
+                    .is_some_and(|path| path.ends_with(file))
                     && finding["line"].as_u64().is_some_and(|line| line > 0)
+                    && finding["code"] == code
                     && finding["detail"]
                         .as_str()
-                        .is_some_and(|detail| detail.contains(expected)))
-        );
+                        .is_some_and(|text| text.contains(detail))
+            })
+    };
+    for expected in ["StateType", "StateWrite", "EffectCall"] {
+        assert!(has("adjacent.rs", "boundary", expected));
     }
+    assert!(has(
+        "adjacent.rs",
+        "uncovered",
+        "renamed import allocate as invoke"
+    ));
+    assert!(has("colliding.rs", "boundary", "<Other>::update"));
+    assert!(!has("colliding.rs", "boundary", "<Expected>::update"));
 }
 
 #[test]
 #[ignore = "requires the pinned Docker Quire fixture workflow"]
 #[trace("FR-021-AC-6")]
-fn replay_compares_the_original_occurrence_before_version_or_selection() {
+fn replay_admits_novel_envelopes_and_preserves_original_reconciliation() {
     let suite = Workflow::new();
-    let observed = independent_reducer(&SelectionInput {
-        state: "Ready".into(),
-        actor: "launcher".into(),
-        event: E010.into(),
-        authority: Truth::True,
-        guards: BTreeMap::from([
-            ("SeatGranted".into(), Truth::True),
-            ("NeedsReview".into(), Truth::False),
-        ]),
-        terminal: Truth::False,
-        resume: Resume::Absent,
-        obligations: BTreeSet::from(["review-due".into()]),
-    });
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/launcher/evidence.json")).unwrap();
+    let original = &fixture["cuts"]["cut-11"];
+    let observed = json!({"decision":"move","row":"M25-T01","state":"Requested","effects":[EFFECT],
+        "emitted_events":[E141],"obligations":["seat-receipt","unrelated-obligation"]});
     let first = json!({
-        "sequence":11, "consumer_scope":"fixture-case", "verified_issuer":"source-fixture", "evidence_cut":"cut-11", "delivery_attempt":"first",
-        "envelope":{"event_id":{"kind":"event","issuer":"source-fixture","issued_id":"identity-1"},
-                    "event_kind":E010,"schema_version":"1","payload":{"request": {"id":1}}},
-        "actor":"launcher", "authority":"true", "guards":{"SeatGranted":"true","NeedsReview":"false"},
-        "terminal":"false", "resume":"absent", "observed":observed,
-        "new_move":"M25-T01", "new_effects":[EFFECT]
+        "sequence":11,"consumer_scope":"fixture-case","evidence_cut":"cut-11","delivery_attempt":"first",
+        "envelope":{
+            "event_id":original["cut"]["occurrence"], "event_kind":E010, "schema_version":"1",
+            "producer":"Owner, requester or reporting lead", "producer_identity":original["producer"],
+            "subject_kind":"work_request","subject_id":original["subject"],"subject_revision":original["subject_revision"],
+            "occurred_at":original["occurred_at"],"observed_at":"2026-01-01T00:00:01Z",
+            "authority_reference":original["event_authority"],
+            "model_revision":{"kind":"model_revision","issuer":"ix://factory-fixture/launcher/M25","issued_id":suite.revision},
+            "correlation_id":"fixture-correlation", "evidence_references":[original["event_authority"]],
+            "payload":{"occurred_at":"2026-01-01T00:00:00Z","request":{"id":"fixture-request"},"origin":{"source":"fixture-origin"},"scope":{"id":"fixture-scope"}}
+        },
+        "observed":observed, "new_move":"M25-T01", "new_effects":[EFFECT],
+        "reconciliation":original["original_intent"],
     });
     let mut exact = first.clone();
     exact["sequence"] = json!(12);
     exact["delivery_attempt"] = json!("redelivered");
-    exact["authority"] = json!("false");
     exact["new_move"] = Value::Null;
     exact["new_effects"] = json!([]);
+    let mut continues = exact.clone();
+    continues["sequence"] = json!(13);
+    continues["reconciliation_ref"] = json!("resolved-1");
+    continues["reconciliation"] = fixture["reconciliation"]["resolved-1"].clone();
+    let mut policy = artifact(
+        "factory-fixture/launcher",
+        "obligations.json",
+        "fixture-obligations",
+    );
+    policy["revision"] = json!(suite.revision);
     let run = |rows| {
         suite.command("replay").arg(&suite.producer).arg(suite.write("trace",&json!({
-        "model":suite.pin("launcher","M25"),"stream":"fixture/one","consumer_scope":"fixture-case","evidence_source":"sealed fixture recorder",
-        "initial_state":"Ready","initial_obligations":["review-due"],"rows":rows
+        "model":suite.pin("launcher","M25"),"policy":policy,"stream":"fixture/one","consumer_scope":"fixture-case",
+        "evidence_source":artifact("factory-fixture/launcher","evidence.json","fixture-records"),
+        "event_authorities":[artifact("agent-ix/dev-team",&format!("{FIXTURES}/authority/e10.json"),"fixture-e010")],
+        "initial_state":"Ready","initial_obligations":["review-due","unrelated-obligation"],"rows":rows
     }))).output().expect("replay")
     };
     assert_eq!(
-        success(&run(vec![first.clone(), exact.clone()])),
-        json!({"selected":1,"redelivered":1})
+        success(&run(vec![first.clone(), exact.clone(), continues.clone()])),
+        json!({"selected":1,"redelivered":2,"reconciled":1})
     );
-    let mut issued_again = exact.clone();
-    issued_again["new_effects"] = json!([EFFECT]);
+    let mut issued = exact.clone();
+    issued["new_effects"] = json!([EFFECT]);
     assert_eq!(
-        diagnostic(&run(vec![first.clone(), issued_again]), "divergence")["line"],
+        diagnostic(&run(vec![first.clone(), issued]), "divergence")["line"],
         2
+    );
+    let mut other_intent = continues;
+    other_intent["reconciliation_ref"] = json!("wrong-intent");
+    other_intent["reconciliation"] = fixture["reconciliation"]["wrong-intent"].clone();
+    assert_eq!(
+        diagnostic(
+            &run(vec![first.clone(), exact.clone(), other_intent]),
+            "divergence"
+        )["line"],
+        3
     );
     for (field, content) in [
         ("payload", json!({"changed":true})),
@@ -541,9 +674,34 @@ fn replay_compares_the_original_occurrence_before_version_or_selection() {
     ] {
         let mut conflict = exact.clone();
         conflict["envelope"][field] = content;
-        let finding = diagnostic(&run(vec![first.clone(), conflict]), "identity_conflict");
-        assert_eq!(finding["line"], 2);
+        assert_eq!(
+            diagnostic(&run(vec![first.clone(), conflict]), "identity_conflict")["line"],
+            2
+        );
     }
+    let mut missing_envelope = first.clone();
+    missing_envelope["envelope"]
+        .as_object_mut()
+        .unwrap()
+        .remove("authority_reference");
+    assert_eq!(
+        diagnostic(&run(vec![missing_envelope]), "payload")["line"],
+        1
+    );
+    let mut missing_payload = first.clone();
+    missing_payload["envelope"]["payload"]
+        .as_object_mut()
+        .unwrap()
+        .remove("scope");
+    assert!(
+        diagnostic(&run(vec![missing_payload]), "payload")["detail"]
+            .as_str()
+            .unwrap()
+            .contains("scope")
+    );
+    let mut wrong_cut = first.clone();
+    wrong_cut["evidence_cut"] = json!("unrelated-snapshot");
+    assert_eq!(diagnostic(&run(vec![wrong_cut]), "authority")["line"], 1);
     let mut bad = first;
     bad["observed"]["obligations"] = json!([]);
     let finding = diagnostic(&run(vec![bad, exact]), "divergence");
@@ -551,7 +709,7 @@ fn replay_compares_the_original_occurrence_before_version_or_selection() {
     assert!(
         finding["detail"]
             .as_str()
-            .expect("detail")
+            .unwrap()
             .contains("outstanding obligations")
     );
 }

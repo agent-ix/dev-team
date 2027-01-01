@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use factory_machine::boundary::Boundary;
 use factory_machine::catalogue::{Catalogue, Exchange};
-use factory_machine::model::{Machine, ObligationRules};
+use factory_machine::model::{Machine, Policy};
 use factory_machine::quire::{Artifact, Corpus};
 use factory_machine::{Finding, cases, replay};
 use serde::Deserialize;
@@ -49,20 +49,20 @@ enum Action {
 #[serde(deny_unknown_fields)]
 struct MachineInput {
     artifact: Artifact,
-    obligations: Option<Artifact>,
+    policy: Option<Artifact>,
 }
 
 fn one(error: Finding) -> Vec<Finding> {
     vec![error]
 }
 
-fn load(corpus: &Corpus, path: &Path) -> Result<(Machine, ObligationRules), Vec<Finding>> {
+fn load(corpus: &Corpus, path: &Path) -> Result<(Machine, Policy), Vec<Finding>> {
     let input: MachineInput = Corpus::json(path).map_err(one)?;
     let machine = Machine::load(corpus, &input.artifact)?;
     let rules = input
-        .obligations
+        .policy
         .as_ref()
-        .map(|artifact| machine.obligation_rules(corpus, artifact))
+        .map(|artifact| machine.policy(corpus, artifact))
         .transpose()
         .map_err(one)?
         .unwrap_or_default();
@@ -104,7 +104,7 @@ fn run(cli: Cli) -> Result<Value, Vec<Finding>> {
                 if !report.is_empty() {
                     return Err(report);
                 }
-                Ok(json!({ "model": manifest.model, "matched": manifest.cases.len() }))
+                Ok(json!({ "model": manifest.identity.model, "matched": manifest.cases.len() }))
             } else {
                 Ok(json!(manifest))
             }
@@ -123,7 +123,7 @@ fn run(cli: Cli) -> Result<Value, Vec<Finding>> {
             let catalogue = Catalogue::load(&corpus).map_err(one)?;
             let trace = Corpus::json(&trace).map_err(one)?;
             Ok(json!(
-                replay::compare(&machine, &catalogue, &rules, &trace).map_err(one)?
+                replay::compare(&corpus, &machine, &catalogue, &rules, &trace).map_err(one)?
             ))
         }
     }

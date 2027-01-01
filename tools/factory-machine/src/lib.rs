@@ -6,6 +6,8 @@ pub mod boundary;
 pub mod cases;
 /// Event catalogue and exchange validation.
 pub mod catalogue;
+/// Original-cut evidence qualification.
+pub mod evidence;
 /// Common machine model and selector.
 pub mod model;
 /// Pinned artifact inputs and Quire extraction.

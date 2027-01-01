@@ -1,5 +1,13 @@
 {
   "rows": {
     "M25-T01": { "open": ["seat-receipt"], "settle": ["review-due"] }
-  }
+  },
+  "evidence_owner": "ix://factory-fixture/launcher/launcher_request",
+  "waits": [{
+    "id": "fixture-wait",
+    "state": "Ready",
+    "event": "ix://agent-ix/dev-team/E010",
+    "resume_event": "ix://agent-ix/dev-team/E008",
+    "owner": "ix://factory-fixture/launcher/launcher_request"
+  }]
 }

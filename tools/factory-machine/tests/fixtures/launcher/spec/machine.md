@@ -6,6 +6,8 @@ object: state_machine
 relationships:
   - type: consumes
     target: ix://agent-ix/dev-team/E010
+  - type: consumes
+    target: ix://agent-ix/dev-team/E008
   - type: raises
     target: ix://agent-ix/dev-team/E141
 operating_contract:

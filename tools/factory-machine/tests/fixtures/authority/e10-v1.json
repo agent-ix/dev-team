@@ -1,0 +1,64 @@
+{
+  "event": "ix://agent-ix/dev-team/E010",
+  "version": "1",
+  "schema": {
+    "repository": "agent-ix/dev-team",
+    "path": "spec/events/E010.md",
+    "id": "E010"
+  },
+  "payload_schema": {
+    "type": "object",
+    "required": [
+      "occurred_at",
+      "request",
+      "origin",
+      "scope"
+    ],
+    "properties": {
+      "occurred_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "request": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "origin": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "scope": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  }
+}

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 
+use crate::evidence::{Fact, Resume, SelectionInput, Truth, WaitRule, truth};
 use crate::quire::{Artifact, Corpus, qualify};
 use crate::{Code, Finding};
 
@@ -101,6 +102,9 @@ struct Clock {
 pub struct Machine {
     /// Exact machine identity and revisions.
     pub pin: ModelPin,
+    pub(crate) owner: String,
+    pub(crate) repository: String,
+    pub(crate) guards: BTreeMap<String, BTreeSet<Fact>>,
     pub(crate) artifact: String,
     pub(crate) initial: String,
     pub(crate) states: BTreeSet<String>,
@@ -124,12 +128,20 @@ pub(crate) struct Row {
     pub(crate) emits: Vec<String>,
 }
 
-/// Owner-declared changes to outstanding obligations, keyed by transition row.
+/// Pinned owner policy for wait registration and outstanding obligations.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ObligationRules {
+pub struct Policy {
     /// Row changes for this machine. An omitted row retains all obligations.
     pub rows: BTreeMap<String, ObligationChange>,
+    /// Approved fixture or recorded evidence authority.
+    #[serde(default)]
+    pub evidence_owner: Option<String>,
+    /// Owner-declared wait and resume rules.
+    #[serde(default)]
+    pub waits: Vec<WaitRule>,
+    #[serde(skip)]
+    pub(crate) pin: Option<Artifact>,
 }
 
 /// Operations on the set of outstanding obligations.
@@ -140,54 +152,6 @@ pub struct ObligationChange {
     pub open: BTreeSet<String>,
     /// Obligations settled by this transition.
     pub settle: BTreeSet<String>,
-}
-
-/// Recorded three-valued evidence.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Truth {
-    /// Verified true.
-    True,
-    /// Verified false.
-    False,
-    /// Missing, stale or contradictory evidence.
-    #[default]
-    Unknown,
-}
-
-/// Attributable outcome of the original resume readback.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Resume {
-    /// The exact declared wait has a current registered resume.
-    Registered,
-    /// Verified absence of a live resume, including any required withdrawal.
-    Absent,
-    /// Evidence is missing or unqualified.
-    #[default]
-    Unknown,
-}
-
-/// Evidence snapshot consumed by the pure selector.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct SelectionInput {
-    /// Current lifecycle state.
-    pub state: String,
-    /// Machine-local actor.
-    pub actor: String,
-    /// Canonical event reference.
-    pub event: String,
-    /// Authority truth verified for the exact actor and original cut.
-    pub authority: Truth,
-    /// Truth of named guard clauses at the original cut.
-    pub guards: BTreeMap<String, Truth>,
-    /// Truth of the declared terminal predicate at the original revision.
-    pub terminal: Truth,
-    /// Original resume evidence.
-    pub resume: Resume,
-    /// Outstanding obligations in the pre-state.
-    pub obligations: BTreeSet<String>,
 }
 
 /// A selected or refused disposition.
@@ -239,7 +203,30 @@ impl Machine {
         let label = artifact.label();
         let declaration = |line, message| Finding::new(Code::Declaration, &label, line, message);
         let one = |error| vec![error];
-        let document = corpus.extract(artifact, "state_machine").map_err(one)?;
+        let document = corpus
+            .extract(artifact, "state_machine")
+            .map_err(|failure| {
+                let mut error = Finding::new(
+                    failure.code,
+                    &label,
+                    failure.line,
+                    format!("{}: {}", failure.artifact, failure.detail),
+                );
+                if let Some((owner, path)) = failure.artifact.split_once(':')
+                    && let Some(id) = std::path::Path::new(path)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                    && let Ok(source) = corpus.read(artifact)
+                    && let Some(row) = source
+                        .split("- id: ")
+                        .skip(1)
+                        .find(|fragment| fragment.contains(&qualify(owner, id)))
+                {
+                    error.row = row.lines().next().map(str::trim).map(str::to_string);
+                }
+                one(error)
+            })?;
+        let index = corpus.spec_index().map_err(one)?;
         let model = document
             .semantic
             .model
@@ -280,6 +267,9 @@ impl Machine {
                 revision: corpus.revision(artifact).map_err(one)?.into(),
                 common_revision: operating.common_revision,
             },
+            owner: resolve(&operating.owner),
+            repository: artifact.repository.clone(),
+            guards: BTreeMap::new(),
             artifact: label.clone(),
             initial: operating.initial_state,
             states: BTreeSet::new(),
@@ -330,11 +320,10 @@ impl Machine {
             .into_iter()
             .map(|clause| clause.id)
             .collect();
-        let mut guards = BTreeSet::new();
         for guard in operating.guards {
             let _disposition = guard.on_unknown;
             if !clauses.contains(&guard.clause)
-                || !guards.insert(guard.clause)
+                || machine.guards.contains_key(&guard.clause)
                 || guard.evidence.is_empty()
                 || guard.evidence.iter().any(|fact| {
                     !is_reference(&fact.fact)
@@ -349,6 +338,19 @@ impl Machine {
                     0,
                     "guard binding has an unknown or duplicate clause or invalid evidence",
                 ));
+            } else {
+                machine.guards.insert(
+                    guard.clause,
+                    guard
+                        .evidence
+                        .into_iter()
+                        .map(|evidence| Fact {
+                            fact: resolve(&evidence.fact),
+                            authority: resolve(&evidence.authority),
+                            freshness_rule: evidence.freshness_rule.as_deref().map(resolve),
+                        })
+                        .collect(),
+                );
             }
         }
         let mut clocks = BTreeSet::new();
@@ -412,7 +414,7 @@ impl Machine {
                 GuardMode::Clause => row
                     .guard
                     .as_ref()
-                    .is_some_and(|guard| guards.contains(guard)),
+                    .is_some_and(|guard| machine.guards.contains_key(guard)),
                 GuardMode::Unconditional => row.guard.is_none(),
             };
             if !machine.states.contains(&row.from)
@@ -432,6 +434,39 @@ impl Machine {
             {
                 findings.push(declaration(line, "transition has a bad state, actor, guard, effect or event inventory binding").at_row(&binding.id));
             }
+            for target in std::iter::once(&event).chain(&emits) {
+                if !index.get(target).is_some_and(|kinds| kinds == &["event"]) {
+                    findings.push(
+                        Finding::new(
+                            Code::Reference,
+                            &label,
+                            line,
+                            format!("event {target} has no unique pinned declaration"),
+                        )
+                        .at_row(&binding.id),
+                    );
+                }
+            }
+            let effects: BTreeSet<_> = binding
+                .permitted_effects
+                .iter()
+                .map(|effect| resolve(effect))
+                .collect();
+            for effect in &effects {
+                if !index.get(effect).is_some_and(|kinds| {
+                    kinds.len() == 1 && matches!(kinds[0].as_str(), "value_object" | "FR")
+                }) {
+                    findings.push(
+                        Finding::new(
+                            Code::Reference,
+                            &label,
+                            line,
+                            format!("effect {effect} has no unique pinned effect declaration"),
+                        )
+                        .at_row(&binding.id),
+                    );
+                }
+            }
             machine.rows.push(Row {
                 id: binding.id,
                 line,
@@ -440,11 +475,7 @@ impl Machine {
                 actor: binding.actor,
                 event,
                 guard: row.guard,
-                effects: binding
-                    .permitted_effects
-                    .iter()
-                    .map(|effect| resolve(effect))
-                    .collect(),
+                effects,
                 emits,
             });
         }
@@ -455,6 +486,21 @@ impl Machine {
         }
         if machine.rows.is_empty() {
             findings.push(declaration(0, "machine has no joined transitions"));
+        }
+        for event in machine.consumes.iter().chain(&machine.raises) {
+            if !machine
+                .rows
+                .iter()
+                .any(|row| row.event == *event || row.emits.contains(event))
+                && !index.get(event).is_some_and(|kinds| kinds == &["event"])
+            {
+                findings.push(Finding::new(
+                    Code::Reference,
+                    &label,
+                    0,
+                    format!("event {event} has no unique pinned declaration"),
+                ));
+            }
         }
         if findings.is_empty() {
             findings.extend(machine.graph_findings());
@@ -524,21 +570,45 @@ impl Machine {
         }
     }
 
-    /// Read a pinned set of obligation changes scoped to this machine's rows.
-    pub fn obligation_rules(
-        &self,
-        corpus: &Corpus,
-        artifact: &Artifact,
-    ) -> Result<ObligationRules, Finding> {
-        let rules: ObligationRules =
-            serde_json::from_str(&corpus.read(artifact)?).map_err(|error| {
-                Finding::new(
+    /// Read owner policy scoped to this machine and pin its exact input.
+    pub fn policy(&self, corpus: &Corpus, artifact: &Artifact) -> Result<Policy, Finding> {
+        let mut rules: Policy = serde_json::from_str(&corpus.read(artifact)?).map_err(|error| {
+            Finding::new(
+                Code::Declaration,
+                artifact.label(),
+                error.line(),
+                error.to_string(),
+            )
+        })?;
+        if artifact.repository != self.repository {
+            return Err(Finding::new(
+                Code::Authority,
+                artifact.label(),
+                0,
+                "policy is outside the owning machine repository",
+            ));
+        }
+        let mut pin = artifact.clone();
+        pin.revision = Some(corpus.revision(artifact)?.into());
+        rules.pin = Some(pin);
+        let mut waits = BTreeSet::new();
+        let mut scopes = BTreeSet::new();
+        for wait in &rules.waits {
+            if !waits.insert(&wait.id)
+                || !scopes.insert((&wait.state, &wait.event))
+                || !self.states.contains(&wait.state)
+                || !self.consumes.contains(&wait.event)
+                || !self.consumes.contains(&wait.resume_event)
+                || wait.owner.is_empty()
+            {
+                return Err(Finding::new(
                     Code::Declaration,
                     artifact.label(),
-                    error.line(),
-                    error.to_string(),
-                )
-            })?;
+                    0,
+                    "invalid or duplicate declared wait",
+                ));
+            }
+        }
         for (id, change) in &rules.rows {
             if !self.rows.iter().any(|row| row.id == *id)
                 || !change.open.is_disjoint(&change.settle)
@@ -564,7 +634,7 @@ impl Machine {
 
     /// Evaluate the given evidence without interacting with clocks or providers.
     #[implements("FR-021-AC-4")]
-    pub fn select(&self, input: &SelectionInput, rules: &ObligationRules) -> Outcome {
+    pub fn select(&self, input: &SelectionInput, rules: &Policy) -> Outcome {
         let mut outcome = Outcome {
             decision: Decision::Unknown,
             row: None,
@@ -573,13 +643,14 @@ impl Machine {
             emitted_events: Vec::new(),
             obligations: input.obligations.clone(),
         };
-        if !self.states.contains(&input.state)
-            || !self.actors.contains_key(&input.actor)
-            || input.authority == Truth::Unknown
-        {
+        let Some(authority) = self.actors.get(&input.actor) else {
+            return outcome;
+        };
+        let actor_truth = truth(input.evidence.authority.as_ref(), authority, &input.cut);
+        if !self.states.contains(&input.state) || actor_truth == Truth::Unknown {
             return outcome;
         }
-        if input.authority == Truth::False {
+        if actor_truth == Truth::False {
             outcome.decision = Decision::Blocked;
             return outcome;
         }
@@ -587,9 +658,10 @@ impl Machine {
         let mut selected = None;
         let mut ambiguous = false;
         for row in &applicable {
-            let truth = row.guard.as_ref().map_or(Truth::True, |guard| {
-                input.guards.get(guard).copied().unwrap_or_default()
-            });
+            let truth = row
+                .guard
+                .as_ref()
+                .map_or(Truth::True, |guard| input.guard(self, guard));
             match truth {
                 Truth::Unknown => return outcome,
                 Truth::False => (),
@@ -599,10 +671,13 @@ impl Machine {
         if ambiguous {
             outcome.decision = Decision::Ambiguous;
         } else if let Some(row) = selected {
+            let Some(effects) = input.expected_effects(self, row) else {
+                return outcome;
+            };
             outcome.decision = Decision::Move;
             outcome.row = Some(row.id.clone());
             outcome.state.clone_from(&row.to);
-            outcome.effects.clone_from(&row.effects);
+            outcome.effects = effects;
             outcome.emitted_events.clone_from(&row.emits);
             if let Some(change) = rules.rows.get(&row.id) {
                 outcome
@@ -612,15 +687,15 @@ impl Machine {
             }
         } else {
             let terminal = if self.terminal.contains(&input.state) && input.obligations.is_empty() {
-                input.terminal
+                truth(input.evidence.terminal.as_ref(), &self.owner, &input.cut)
             } else {
                 Truth::False
             };
-            outcome.decision = match (terminal, input.resume, applicable.is_empty()) {
-                (Truth::True, Resume::Absent, _) => Decision::Terminal,
-                (Truth::False, Resume::Registered, _) => Decision::Waiting,
-                (Truth::False, Resume::Absent, true) => Decision::NoApplicableTransition,
-                (Truth::False, Resume::Absent, false) => Decision::Blocked,
+            outcome.decision = match (terminal, input.resume(self, rules), applicable.is_empty()) {
+                (Truth::True, Some(Resume::Absent), _) => Decision::Terminal,
+                (Truth::False, Some(Resume::Registered { .. }), _) => Decision::Waiting,
+                (Truth::False, Some(Resume::Absent), true) => Decision::NoApplicableTransition,
+                (Truth::False, Some(Resume::Absent), false) => Decision::Blocked,
                 _ => Decision::Unknown,
             };
         }

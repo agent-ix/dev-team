@@ -7,7 +7,7 @@ struct Request {
     state: State,
 }
 
-fn allocate() {}
+pub(super) fn allocate() {}
 
 fn transition(request: &mut Request) {
     request.state = State::Requested;

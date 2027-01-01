@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ix_trace_rs::implements;
 use proc_macro2::Span;
+use quote::ToTokens;
 use serde::{Deserialize, Serialize};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
@@ -246,8 +247,12 @@ impl Scanner<'_> {
     }
 
     fn item(&mut self, name: &syn::Ident, visit: impl FnOnce(&mut Self)) {
+        self.within(&name.to_string(), visit);
+    }
+
+    fn within(&mut self, name: &str, visit: impl FnOnce(&mut Self)) {
         let qualified = if self.item.is_empty() {
-            name.to_string()
+            name.into()
         } else {
             format!("{}::{name}", self.item)
         };
@@ -288,6 +293,15 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
         self.item(&node.sig.ident, |scanner| {
             visit::visit_impl_item_fn(scanner, node)
         });
+    }
+
+    fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
+        let receiver = node.self_ty.to_token_stream();
+        let identity = node.trait_.as_ref().map_or_else(
+            || format!("<{receiver}>"),
+            |(_, path, _)| format!("<{receiver} as {}>", path.to_token_stream()),
+        );
+        self.within(&identity, |scanner| visit::visit_item_impl(scanner, node));
     }
 
     fn visit_item_enum(&mut self, node: &'ast syn::ItemEnum) {
@@ -444,10 +458,23 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
     }
 
     fn visit_use_tree(&mut self, node: &'ast UseTree) {
-        if matches!(node, UseTree::Glob(_))
-            || matches!(node, UseTree::Rename(alias) if self.protected(&alias.ident.to_string()))
-        {
-            self.uncovered(node.span(), "import can obscure a governed symbol");
+        match node {
+            UseTree::Glob(_) => {
+                self.uncovered(node.span(), "glob import can obscure a governed symbol")
+            }
+            UseTree::Rename(alias)
+                if self.protected(&alias.ident.to_string())
+                    || self.protected(&alias.rename.to_string()) =>
+            {
+                self.uncovered(
+                    node.span(),
+                    &format!(
+                        "renamed import {} as {} can obscure a governed symbol",
+                        alias.ident, alias.rename
+                    ),
+                );
+            }
+            _ => {}
         }
         visit::visit_use_tree(self, node);
     }

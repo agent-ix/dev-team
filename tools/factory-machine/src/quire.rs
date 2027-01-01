@@ -83,7 +83,18 @@ struct Provenance {
 pub(crate) struct Document {
     pub(crate) edges: Vec<Edge>,
     pub(crate) semantic: Semantic,
+    #[serde(skip)]
+    pub(crate) payload_binding: Option<PayloadBinding>,
 }
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PayloadBinding {
+    pub(crate) event: String,
+    pub(crate) version: String,
+}
+
+pub(crate) type CorpusIndex = BTreeMap<String, Vec<String>>;
 
 #[derive(Deserialize)]
 pub(crate) struct Edge {
@@ -405,6 +416,117 @@ impl Corpus {
             .collect())
     }
 
+    /// Check every specification file exposed to Quire against Git's selected
+    /// tree. Read identities from the same verified tree.
+    pub(crate) fn spec_index(&self) -> Result<CorpusIndex, Finding> {
+        let mut index: CorpusIndex = BTreeMap::new();
+        for repo in &self.repositories {
+            let tree = output(
+                Command::new("git").arg("-C").arg(&repo.root).args([
+                    "ls-tree",
+                    "-r",
+                    "-z",
+                    &repo.revision,
+                    "--",
+                    "spec",
+                ]),
+                &repo.identity,
+            )?;
+            let tree = String::from_utf8(tree).map_err(|error| input(&repo.identity, error))?;
+            let mut expected = BTreeMap::new();
+            for row in tree.split_terminator('\0') {
+                let (metadata, path) = row
+                    .split_once('\t')
+                    .ok_or_else(|| input(&repo.identity, "invalid Git tree entry"))?;
+                let mut fields = metadata.split_whitespace();
+                if !matches!(fields.next(), Some("100644" | "100755"))
+                    || fields.next() != Some("blob")
+                {
+                    return Err(input(
+                        &repo.identity,
+                        format!("spec/{path} must be a regular pinned file"),
+                    ));
+                }
+                let hash = fields
+                    .next()
+                    .ok_or_else(|| input(&repo.identity, "Git tree entry has no blob ID"))?;
+                expected.insert(PathBuf::from(path), hash);
+            }
+            let mut working = BTreeSet::new();
+            spec_paths(&repo.root, Path::new("spec"), &mut working)
+                .map_err(|error| input(&repo.identity, error))?;
+            if let Some(path) = working.iter().find(|path| !expected.contains_key(*path)) {
+                return Err(Finding::new(
+                    Code::Reference,
+                    format!("{}:{}", repo.identity, path.display()),
+                    0,
+                    "specification file is absent from the selected revision",
+                ));
+            }
+            if let Some(path) = expected.keys().find(|path| !working.contains(*path)) {
+                return Err(Finding::new(
+                    Code::Reference,
+                    format!("{}:{}", repo.identity, path.display()),
+                    0,
+                    "pinned specification file is absent from the working source",
+                ));
+            }
+            let files: Vec<_> = expected.iter().collect();
+            for batch in files.chunks(128) {
+                let hashes = output(
+                    Command::new("git")
+                        .arg("-C")
+                        .arg(&repo.root)
+                        .args(["hash-object", "--no-filters", "--"])
+                        .args(batch.iter().map(|(path, _)| path)),
+                    &repo.identity,
+                )?;
+                let hashes =
+                    String::from_utf8(hashes).map_err(|error| input(&repo.identity, error))?;
+                if hashes.lines().count() != batch.len() {
+                    return Err(input(
+                        &repo.identity,
+                        "Git returned an incomplete blob inventory",
+                    ));
+                }
+                for ((path, pinned), actual) in batch.iter().zip(hashes.lines()) {
+                    let label = format!("{}:{}", repo.identity, path.display());
+                    if **pinned != actual {
+                        return Err(Finding::new(
+                            Code::Reference,
+                            label,
+                            0,
+                            "specification bytes differ from the selected revision",
+                        ));
+                    }
+                    if !path
+                        .extension()
+                        .is_some_and(|ext| matches!(ext.to_str(), Some("md" | "markdown")))
+                    {
+                        continue;
+                    }
+                    let source = std::fs::read_to_string(repo.root.join(path))
+                        .map_err(|error| input(&label, error))?;
+                    let Some(front) = frontmatter(&source) else {
+                        continue;
+                    };
+                    let parsed: BTreeMap<String, Value> =
+                        yaml_serde::from_str(&front).map_err(|error| input(&label, error))?;
+                    if let (Some(id), Some(kind)) = (
+                        parsed.get("id").and_then(Value::as_str),
+                        parsed.get("type").and_then(Value::as_str),
+                    ) {
+                        index
+                            .entry(qualify(&repo.identity, id))
+                            .or_default()
+                            .push(kind.into());
+                    }
+                }
+            }
+        }
+        Ok(index)
+    }
+
     /// Return source text only when it matches the pinned Git blob.
     pub fn read(&self, artifact: &Artifact) -> Result<String, Finding> {
         let repo = self.repository(&artifact.repository)?;
@@ -465,21 +587,12 @@ impl Corpus {
         expected_type: &str,
     ) -> Result<Document, Finding> {
         let source = self.read(artifact)?;
-        let mut lines = source.lines();
-        if lines.next() != Some("---") {
-            return Err(input(artifact.label(), "missing artifact frontmatter"));
-        }
-        let mut front = String::new();
-        loop {
-            match lines.next() {
-                Some("---") => break,
-                Some(line) => {
-                    front.push_str(line);
-                    front.push('\n');
-                }
-                None => return Err(input(artifact.label(), "unterminated artifact frontmatter")),
-            }
-        }
+        let front = frontmatter(&source).ok_or_else(|| {
+            input(
+                artifact.label(),
+                "missing or unterminated artifact frontmatter",
+            )
+        })?;
         let fields: BTreeMap<String, Value> =
             yaml_serde::from_str(&front).map_err(|error| input(artifact.label(), error))?;
         if fields.get("id").and_then(Value::as_str) != Some(&artifact.id)
@@ -506,6 +619,7 @@ impl Corpus {
                 .root
                 .join(&artifact.path),
         );
+        self.spec_index()?;
         let mut document: Document =
             serde_json::from_slice(&output(&mut command, &artifact.label())?)
                 .map_err(|error| input(artifact.label(), error))?;
@@ -548,7 +662,13 @@ impl Corpus {
                 ));
             }
         }
+        self.spec_index()?;
         document.edges = authored;
+        document.payload_binding = fields
+            .get("factory_payload")
+            .map(|value| serde_json::from_value(value.clone()))
+            .transpose()
+            .map_err(|error| input(artifact.label(), error))?;
         Ok(document)
     }
 
@@ -556,4 +676,37 @@ impl Corpus {
     pub fn json<T: DeserializeOwned>(path: &Path) -> Result<T, Finding> {
         read_json(path)
     }
+}
+
+fn frontmatter(source: &str) -> Option<String> {
+    let mut lines = source.lines();
+    if lines.next()? != "---" {
+        return None;
+    }
+    let mut front = String::new();
+    for line in lines {
+        if line == "---" {
+            return Some(front);
+        }
+        front.push_str(line);
+        front.push('\n');
+    }
+    None
+}
+
+fn spec_paths(root: &Path, relative: &Path, files: &mut BTreeSet<PathBuf>) -> std::io::Result<()> {
+    let metadata = std::fs::symlink_metadata(root.join(relative))?;
+    if metadata.is_dir() {
+        for entry in std::fs::read_dir(root.join(relative))? {
+            spec_paths(root, &relative.join(entry?.file_name()), files)?;
+        }
+    } else if metadata.is_file() {
+        files.insert(relative.into());
+    } else {
+        return Err(std::io::Error::other(format!(
+            "unsupported specification path {}",
+            relative.display()
+        )));
+    }
+    Ok(())
 }

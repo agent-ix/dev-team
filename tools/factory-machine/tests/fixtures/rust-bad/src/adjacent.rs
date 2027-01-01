@@ -14,3 +14,9 @@ fn competing(request: &mut Request) {
     let effect = allocate;
     effect();
 }
+
+use crate::lifecycle::allocate as invoke;
+
+fn via_alias() {
+    invoke();
+}

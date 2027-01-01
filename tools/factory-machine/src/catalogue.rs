@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use ix_trace_rs::implements;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::model::{Machine, ModelPin};
 use crate::quire::{Artifact, Corpus, Field, qualify};
@@ -37,6 +38,12 @@ pub struct Entry {
     pub versions: BTreeSet<String>,
     /// Emitting authority classification in the catalogue.
     pub authority: String,
+    /// Catalogue producer role and subject kind.
+    pub subject: String,
+    /// Catalogue coordinate columns.
+    pub context: String,
+    /// Catalogue-declared causal root candidate.
+    pub root_eligible: bool,
     /// Line of the admitted catalogue entry.
     pub line: usize,
 }
@@ -67,8 +74,30 @@ pub struct Authority {
     pub actor_authority: String,
     /// Owner-approved consuming machine identities.
     pub consumers: BTreeSet<String>,
+    /// Typed owning declaration of this exact event version.
+    pub schema: Artifact,
     /// Pinned owner codec artifact.
     pub codec: Artifact,
+    /// Resolved case/context coordinates required by this owner binding.
+    pub coordinates: BTreeSet<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Codec {
+    event: String,
+    version: String,
+    schema: Artifact,
+    payload_schema: Value,
+}
+
+pub(crate) struct ApprovedEvent {
+    pub(crate) authority: Authority,
+    fields: Vec<Field>,
+    pub(crate) envelope_fields: Vec<Field>,
+    pub(crate) subject: String,
+    published_schema: Option<jsonschema::Validator>,
+    codec_schema: jsonschema::Validator,
 }
 
 /// One producer or consumer endpoint in the selected exchange.
@@ -124,6 +153,19 @@ impl Catalogue {
             active: BTreeMap::new(),
             retired: BTreeSet::new(),
         };
+        let roots = source
+            .split_once("\n### Causal roots\n")
+            .and_then(|(_, tail)| {
+                tail.split_once("\n### Logical payload types")
+                    .map(|(roots, _)| roots)
+            })
+            .ok_or_else(|| invalid(0, "missing causal-root table"))?;
+        let roots: BTreeSet<_> = roots
+            .lines()
+            .filter(|line| line.starts_with("| "))
+            .flat_map(|line| line.split(|character: char| !character.is_ascii_alphanumeric()))
+            .filter(|token| kind_id(token))
+            .collect();
         let start = source
             .find("\n## Catalogue\n")
             .ok_or_else(|| invalid(0, "missing Catalogue section"))?;
@@ -173,8 +215,20 @@ impl Catalogue {
                     head = false;
                 }
                 Event::End(TagEnd::TableRow) => {
-                    let [kind, _, _, _, _, _, _, _, _, owner, semantic, authority] =
-                        cells.as_slice()
+                    let [
+                        kind,
+                        _,
+                        subject,
+                        context,
+                        _,
+                        _,
+                        _,
+                        _,
+                        _,
+                        owner,
+                        semantic,
+                        authority,
+                    ] = cells.as_slice()
                     else {
                         return Err(invalid(line, "unexpected FR-1546 row shape"));
                     };
@@ -203,6 +257,9 @@ impl Catalogue {
                                 owner: format!("agent-ix/{owner}"),
                                 event: semantic.clone(),
                                 authority: authority.clone(),
+                                subject: subject.clone(),
+                                context: context.clone(),
+                                root_eligible: roots.contains(id),
                                 versions: BTreeSet::from(["1".into()]),
                                 line,
                             },
@@ -304,6 +361,241 @@ fn same_payload(endpoint: &[Field], owner: &BTreeMap<&str, &Field>) -> bool {
     })
 }
 
+const COORDINATES: [(&str, &str); 6] = [
+    ("P", "program_revision"),
+    ("C", "case_revision"),
+    ("A", "assignment_epoch"),
+    ("S", "session_generation"),
+    ("V", "provider_generation"),
+    ("I", "effect_intent_id"),
+];
+
+impl ApprovedEvent {
+    pub(crate) fn load(
+        corpus: &Corpus,
+        entry: &Entry,
+        version: &str,
+        source: &Artifact,
+    ) -> Result<Self, Finding> {
+        let issue = |code, detail: String| Finding::new(code, source.label(), entry.line, detail);
+        let authority: Authority = serde_json::from_str(&corpus.read(source)?)
+            .map_err(|error| issue(Code::Authority, error.to_string()))?;
+        if source.repository != entry.owner
+            || authority.event != entry.event
+            || authority.version != version
+            || authority.scope != entry.authority
+            || authority.issuer.is_empty()
+            || authority.schema.repository != entry.owner
+            || authority.codec.repository != entry.owner
+        {
+            return Err(issue(
+                Code::Authority,
+                "authority, schema and codec must bind the admitted owner, event and version"
+                    .into(),
+            ));
+        }
+        let id = entry.event.rsplit('/').next().unwrap_or(&entry.event);
+        let canonical_path = PathBuf::from(format!("spec/events/{id}.md"));
+        let schema = corpus.extract(&authority.schema, "event")?;
+        let matched = schema
+            .payload_binding
+            .as_ref()
+            .is_some_and(|binding| binding.event == entry.event && binding.version == version);
+        let single = entry.versions.len() == 1
+            && schema.payload_binding.is_none()
+            && authority.schema.id == id
+            && authority.schema.path == canonical_path;
+        if !matched && !single {
+            return Err(issue(
+                Code::Payload,
+                "owner event artifact does not declare the selected kind and version".into(),
+            ));
+        }
+        let envelope = corpus.extract(&corpus.envelope, "value_object")?;
+        let envelope_edges: Vec<_> = schema
+            .edges
+            .iter()
+            .filter(|edge| edge.kind == "uses_envelope")
+            .map(|edge| qualify(&authority.schema.repository, &edge.target))
+            .collect();
+        if envelope_edges != [corpus.envelope.semantic_id()]
+            || envelope.semantic.fields.is_empty()
+            || schema.semantic.fields.is_empty()
+            || payload(&schema.semantic.fields).is_none()
+        {
+            return Err(issue(
+                Code::Payload,
+                "owner schema has no unique typed payload or shared envelope".into(),
+            ));
+        }
+        let codec: Codec = serde_json::from_str(&corpus.read(&authority.codec)?)
+            .map_err(|error| issue(Code::Authority, error.to_string()))?;
+        if codec.event != entry.event
+            || codec.version != version
+            || codec.schema != authority.schema
+        {
+            return Err(issue(
+                Code::Authority,
+                "codec declaration disagrees with the exact typed owner schema or version".into(),
+            ));
+        }
+        let published_schema = published_schema(&corpus.read(&authority.schema)?)
+            .map_err(|detail| issue(Code::Payload, detail))?;
+        let mut required = BTreeSet::new();
+        let mut allowed = BTreeSet::new();
+        for coordinate in entry
+            .context
+            .split_whitespace()
+            .filter(|symbol| *symbol != "—")
+        {
+            let name = coordinate.trim_end_matches('?');
+            let Some((_, field)) = COORDINATES.iter().find(|(symbol, _)| *symbol == name) else {
+                return Err(issue(
+                    Code::Uncovered,
+                    format!("unrecognized catalogue coordinate {coordinate}"),
+                ));
+            };
+            allowed.insert(*field);
+            if !coordinate.ends_with('?') {
+                required.insert(*field);
+            }
+        }
+        let stated: BTreeSet<_> = authority.coordinates.iter().map(String::as_str).collect();
+        if !required.is_subset(&stated) || !stated.is_subset(&allowed) {
+            return Err(issue(
+                Code::Authority,
+                "owner coordinate profile violates catalogue required or allowed context".into(),
+            ));
+        }
+        let build = |schema: &Value| {
+            jsonschema::options()
+                .offline()
+                .should_validate_formats(true)
+                .build(schema)
+                .map_err(|error| issue(Code::Payload, error.to_string()))
+        };
+        Ok(Self {
+            authority,
+            fields: schema.semantic.fields,
+            envelope_fields: envelope.semantic.fields,
+            subject: entry.subject.clone(),
+            published_schema: published_schema.as_ref().map(build).transpose()?,
+            codec_schema: build(&codec.payload_schema)?,
+        })
+    }
+
+    pub(crate) fn check_payload(&self, payload: &Value) -> Result<(), String> {
+        if let Some(schema) = &self.published_schema {
+            schema
+                .validate(payload)
+                .map_err(|error| format!("owner schema: {error}"))?;
+        }
+        self.codec_schema
+            .validate(payload)
+            .map_err(|error| format!("owner codec: {error}"))?;
+        check_fields(&self.fields, payload)
+    }
+
+    pub(crate) fn check_envelope(&self, envelope: &Value) -> Result<(), String> {
+        check_fields(&self.envelope_fields, envelope)?;
+        for (_, coordinate) in COORDINATES {
+            if envelope.get(coordinate).is_some() != self.authority.coordinates.contains(coordinate)
+            {
+                return Err(format!(
+                    "incorrect presence for {coordinate} at the declared owner profile"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn published_schema(source: &str) -> Result<Option<Value>, String> {
+    let Some((_, tail)) = source.split_once("\n## Schema\n") else {
+        return Ok(None);
+    };
+    let (_, fenced) = tail
+        .split_once("```json\n")
+        .ok_or("Schema section has no JSON block")?;
+    let (body, _) = fenced
+        .split_once("\n```")
+        .ok_or("unterminated JSON schema")?;
+    serde_json::from_str(body)
+        .map(Some)
+        .map_err(|error| error.to_string())
+}
+
+fn check_fields(fields: &[Field], value: &Value) -> Result<(), String> {
+    let values = value.as_object().ok_or("expected a JSON object")?;
+    if let Some(name) = values
+        .keys()
+        .find(|name| !fields.iter().any(|field| field.name == **name))
+    {
+        return Err(format!("unrecognized field {name}"));
+    }
+    for field in fields {
+        let shape = &field.shape;
+        let count = &shape.multiplicity;
+        let Some(value) = values.get(&field.name) else {
+            if count.lower > 0 {
+                return Err(format!("required field {} is missing", field.name));
+            }
+            continue;
+        };
+        if value.is_null() && field.nullable == Some(true) {
+            continue;
+        }
+        let has_type =
+            |value: &Value| match (shape.target.kind.as_str(), shape.target.value.as_str()) {
+                ("KernelScalar", "JsonObject") | ("SemanticId", _) => value.is_object(),
+                ("KernelScalar", "Boolean") => value.is_boolean(),
+                ("KernelScalar", "Integer") => value.is_i64() || value.is_u64(),
+                ("KernelScalar", "Decimal") => value.is_number(),
+                ("KernelScalar", "String" | "Timestamp" | "Duration" | "UUID" | "Bytes") => {
+                    value.is_string()
+                }
+                _ => false,
+            };
+        let valid = if count.upper == Some(1) {
+            has_type(value)
+        } else {
+            value.as_array().is_some_and(|items| {
+                let length = items.len() as u64;
+                length >= count.lower
+                    && count.upper.is_none_or(|upper| length <= upper)
+                    && items.iter().all(has_type)
+                    && (!count.unique
+                        || items
+                            .iter()
+                            .enumerate()
+                            .all(|(index, item)| !items[..index].contains(item)))
+            })
+        };
+        if !valid {
+            return Err(format!(
+                "field {} has the wrong type or multiplicity",
+                field.name
+            ));
+        }
+        for constraint in &field.constraints {
+            match constraint.kind.as_str() {
+                "MinLengthConstraint"
+                    if value
+                        .as_str()
+                        .zip(constraint.value.get("value").and_then(Value::as_u64))
+                        .is_some_and(|(text, minimum)| text.chars().count() as u64 >= minimum) => {}
+                _ => {
+                    return Err(format!(
+                        "field {} has an unqualified {} constraint",
+                        field.name, constraint.kind
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Exchange {
     /// Check that exact machine rows agree with the owner catalogue and payload binding.
     #[implements("FR-021-AC-2")]
@@ -342,31 +634,10 @@ impl Exchange {
                 "event/version, bound machine revisions or endpoint rows disagree",
             ));
         }
-        let event_id = entry
-            .event
-            .rsplit('/')
-            .next()
-            .ok_or_else(|| error(Code::Catalogue, "invalid event identity"))?;
-        let artifact = Artifact {
-            repository: entry.owner.clone(),
-            path: PathBuf::from(format!("spec/events/{event_id}.md")),
-            id: event_id.into(),
-            revision: None,
-        };
-        let document = corpus.extract(&artifact, "event")?;
-        let envelope = corpus.extract(&corpus.envelope, "value_object")?;
-        let envelopes: Vec<_> = document
-            .edges
-            .iter()
-            .filter(|edge| edge.kind == "uses_envelope")
-            .map(|edge| qualify(&artifact.repository, &edge.target))
-            .collect();
-        let owner_fields = payload(&document.semantic.fields)
+        let approved = ApprovedEvent::load(corpus, entry, &produce.version, &self.authority)?;
+        let owner_fields = payload(&approved.fields)
             .ok_or_else(|| error(Code::Payload, "duplicate owner fields"))?;
-        if envelopes != [corpus.envelope.semantic_id()]
-            || envelope.semantic.fields.is_empty()
-            || owner_fields.is_empty()
-            || !same_payload(&produce.payload, &owner_fields)
+        if !same_payload(&produce.payload, &owner_fields)
             || !same_payload(&consume.payload, &owner_fields)
         {
             return Err(error(
@@ -374,8 +645,7 @@ impl Exchange {
                 "typed endpoint payload or envelope disagrees with pinned owner declaration",
             ));
         }
-        let authority: Authority = serde_json::from_str(&corpus.read(&self.authority)?)
-            .map_err(|failure| error(Code::Authority, &failure.to_string()))?;
+        let authority = approved.authority;
         let actor = producer
             .rows
             .iter()
@@ -400,7 +670,6 @@ impl Exchange {
                 "issuer or version-specific codec is outside the owner binding",
             ));
         }
-        corpus.read(&authority.codec)?;
         Ok(())
     }
 }
