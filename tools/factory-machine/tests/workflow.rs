@@ -298,6 +298,9 @@ fn exchange_resolves_the_real_catalogue_and_owner_event() {
     let mut incompatible = suite.exchange();
     incompatible["consumer"]["payload"][0]["type"]["target"]["value"] = json!("Boolean");
     diagnostic(&run(incompatible), "payload");
+    let mut constraint = suite.exchange();
+    constraint["consumer"]["payload"][0]["nullable"] = json!(true);
+    diagnostic(&run(constraint), "payload");
     let mut conflicting = suite.exchange();
     conflicting["consumer"]["issuer"] = json!("other-issuer");
     diagnostic(&run(conflicting), "authority");

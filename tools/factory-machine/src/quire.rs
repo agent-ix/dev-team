@@ -113,6 +113,28 @@ pub struct Field {
     /// Semantic type and cardinality.
     #[serde(rename = "type")]
     pub shape: FieldShape,
+    /// Whether this field carries object identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<bool>,
+    /// Whether null is a permitted value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nullable: Option<bool>,
+    /// Human description, excluded from wire compatibility.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Semantic constraints normalized by the pinned Quire engine.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<FieldConstraint>,
+}
+
+/// A constraint in the pinned Quire interface.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldConstraint {
+    /// Semantic kernel constraint kind.
+    pub kind: String,
+    /// Quire's normalized kind-specific value.
+    pub value: Value,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -123,8 +145,23 @@ pub struct FieldShape {
     pub target: FieldType,
     /// Requiredness and collection semantics.
     pub multiplicity: Multiplicity,
+    /// Unit of a quantity when declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Precision and scale of an exact decimal when declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimal: Option<DecimalPolicy>,
 }
 
+/// Quire's exact decimal precision and scale.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecimalPolicy {
+    /// Maximum number of digits.
+    pub precision: u64,
+    /// Number of fractional digits.
+    pub scale: u64,
+}
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 /// A Quire kernel scalar or resolved semantic type.

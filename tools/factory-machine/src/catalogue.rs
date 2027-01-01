@@ -288,6 +288,22 @@ fn payload(fields: &[Field]) -> Option<BTreeMap<&str, &Field>> {
     (map.len() == fields.len()).then_some(map)
 }
 
+fn same_payload(endpoint: &[Field], owner: &BTreeMap<&str, &Field>) -> bool {
+    if endpoint.len() != owner.len() {
+        return false;
+    }
+    payload(endpoint).is_some_and(|fields| {
+        fields.iter().all(|(name, field)| {
+            owner.get(name).is_some_and(|expected| {
+                field.shape == expected.shape
+                    && field.identity.unwrap_or(false) == expected.identity.unwrap_or(false)
+                    && field.nullable.unwrap_or(false) == expected.nullable.unwrap_or(false)
+                    && field.constraints == expected.constraints
+            })
+        })
+    })
+}
+
 impl Exchange {
     /// Check that exact machine rows agree with the owner catalogue and payload binding.
     #[implements("FR-021-AC-2")]
@@ -350,8 +366,8 @@ impl Exchange {
         if envelopes != [corpus.envelope.semantic_id()]
             || envelope.semantic.fields.is_empty()
             || owner_fields.is_empty()
-            || payload(&produce.payload).as_ref() != Some(&owner_fields)
-            || payload(&consume.payload).as_ref() != Some(&owner_fields)
+            || !same_payload(&produce.payload, &owner_fields)
+            || !same_payload(&consume.payload, &owner_fields)
         {
             return Err(error(
                 Code::Payload,
