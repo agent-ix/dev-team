@@ -28,32 +28,54 @@ row or location when available.
 The machine loader SHALL join every canonical transition to exactly one operating
 binding and vice versa, using the declared operation. It SHALL retain stable
 row IDs and source locations and check the closed vocabulary of states, actors,
-guards, effects, clocks and event inventories. It SHALL check graph reachability
+guards, effects, clocks and event inventories. Each referenced effect SHALL
+resolve to a unique declaration in the pinned owning corpus. Quire SHALL
+resolve references from verified corpus snapshots. It SHALL check graph reachability
 and declared nonterminal continuation. Guard feasibility requires separate evidence.
 
 The cross-reference checker SHALL admit kinds, versions and canonical owner
 declarations from the pinned FR-1546 catalogue before considering endpoint
 agreement. It SHALL verify the pinned owner's typed payload and shared envelope,
 explicit issuer and codec evidence, producer and consumer bindings, and the
-participating machine revisions. An external producer or consumer requires an
+participating machine revisions. Each admitted version SHALL resolve to its own
+owner-approved typed schema and codec binding at a declared revision. An external producer or consumer requires an
 explicit declaration.
 
 The generator and replay comparator SHALL use one pure FR-020 selector with
 explicit guard truth, terminal eligibility, resume status and obligation
-evidence. Generated cases SHALL reference the pinned model and originating rows.
-An independent reducer SHALL return outcomes using the generated case interface.
+evidence. The machine owner SHALL declare the evidence authority, applicable
+guards, resume and terminal rules, and any policy for obligations and effects.
+Offline qualification SHALL bind the recorded assertion to the permitted owner,
+fact or rule, concrete actor, event, case revision, native session generation,
+and immutable evidence cut. A qualified wait SHALL match the owner-declared
+wait, resume event and original registration. Missing, stale, unrelated or
+contradictory evidence yields unknown. Provider authentication is supplied by
+the owner through pinned recorded evidence.
+
+Generated cases SHALL reference the pinned model and originating rows. The
+conformance identity SHALL include the exact machine and common contract pins,
+owner policy artifact and revision, and the case recipe. An independent
+reducer SHALL return observations with that same identity.
 
 The Rust check SHALL discover protected state definitions, writes and effect
 calls within independently declared source roots and compare the discovered sites
 against the allowances. It SHALL report unsupported or unresolved coverage.
 
 The trace comparator SHALL retain each original occurrence by consumer scope and
-issuer-qualified event identity. It SHALL compare the original immutable envelope
-before selecting a move. Exact redelivery reuses its disposition or reconciliation
-without a new effect. Conflicting content preserves the original disposition and
-reports the conflict at the offending row. Trace comparison SHALL locate the first
-difference in the decision, resulting state, effects or outstanding obligations.
-Effects are data in this tool.
+issuer-qualified event identity. It SHALL refuse changed immutable content
+before version decoding when that identity is already known. Before selecting
+a novel occurrence it SHALL validate envelope fields, applicable context, the
+version-specific typed payload, and its attributable producer and evidence bindings.
+It SHALL refuse or leave an incomplete occurrence unknown before selection.
+
+For a move with permitted effects, the comparator SHALL compare the observed
+effects to an explicit owner-qualified expected effect set for the original cut.
+A required effect must be permitted by the selected row. Exact redelivery
+returns the original disposition. If an unresolved original intent exists, the
+comparator SHALL track its attributable reconciliation progress separately.
+Reconciliation SHALL retain the original intent, effect and provider and never
+issue another move or effect. The comparator SHALL locate the first difference
+in disposition, state, effects, outstanding obligations or reconciliation.
 
 ## Acceptance Criteria
 
