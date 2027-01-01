@@ -54,7 +54,8 @@ pub struct CreationReadback {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CreationDisposition {
     Absent,
-    Possible(BTreeSet<Record>),
+    /// Exact possibly created resources and their authenticated disposition issuers.
+    Possible(BTreeMap<Record, String>),
 }
 
 /// Original build binding. Admission adds an attempt without replacing the request.
@@ -154,6 +155,7 @@ pub struct CreationCleanup {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CreationDispositionReceipt {
     pub receipt: Record,
+    pub version: u32,
     pub scope: CreationCleanup,
     pub dispositions: Vec<ResourceDisposition>,
 }
@@ -337,7 +339,8 @@ pub struct Evidence {
     pub clock_due: Option<Duty>,
     pub cleanup_duty: Option<CleanupDuty>,
     pub creation_cleanup: Option<CreationCleanup>,
-    pub creation_disposition: Option<CreationDispositionReceipt>,
+    /// Original authenticated E207 readbacks, including the received occurrence.
+    pub creation_dispositions: Vec<CreationDispositionReceipt>,
     pub authorized_cleanup: Option<Cleanup>,
     pub cancellation: Option<Record>,
     pub authorized_build_cancellations: Option<BTreeMap<Record, Record>>,
@@ -496,9 +499,9 @@ fn creation_expired(
             };
             Ok(Decision::new(row, next).cite(&attempt.evidence))
         }
-        CreationDisposition::Possible(resources) => {
+        CreationDisposition::Possible(owners) => {
             next.phase = Phase::Releasing;
-            next.residue.clone_from(resources);
+            next.residue = owners.keys().cloned().collect();
             next.uncertain_creation = Some(attempt.clone());
             let row = if expired {
                 "m35_t35_reserved_2_1"
@@ -535,6 +538,74 @@ fn creation_cleanup<'a>(
         return Err(Refusal::Scope);
     }
     Ok(scope)
+}
+
+#[implements("FR-1596-AC-4")]
+fn creation_dispositions<'a>(
+    original: &CreationReadback,
+    scope: &CreationCleanup,
+    input: &Input<Event>,
+    received: &[ResourceDisposition],
+    complete: &[ResourceDisposition],
+    evidence: &'a Evidence,
+) -> Result<Vec<&'a Record>, Refusal> {
+    let CreationDisposition::Possible(owners) = &original.disposition else {
+        return Err(Refusal::Scope);
+    };
+    let ordered: BTreeMap<_, _> = complete
+        .iter()
+        .enumerate()
+        .map(|(position, item)| (item.resource(), (position, item)))
+        .collect();
+    let mut accounted = BTreeSet::new();
+    let mut occurrences = BTreeSet::new();
+    let mut receipts = Vec::new();
+    let mut received_original = false;
+    for readback in &evidence.creation_dispositions {
+        same(scope, &readback.scope)?;
+        let receipt = &readback.receipt;
+        if readback.version != 1 {
+            return Err(Refusal::Version);
+        }
+        if !occurrences.insert((&receipt.issuer, &receipt.id)) || readback.dispositions.is_empty() {
+            return Err(Refusal::Scope);
+        }
+        if receipt.issuer == input.occurrence.issuer && receipt.id == input.occurrence.id {
+            if input.version != readback.version {
+                return Err(Refusal::Version);
+            }
+            same(received, readback.dispositions.as_slice())?;
+            received_original = true;
+        }
+        let mut prior_position = None;
+        for item in &readback.dispositions {
+            let resource = item.resource();
+            let owner = owners.get(resource).ok_or(Refusal::Scope)?;
+            if owner != &receipt.issuer || owner.is_empty() {
+                return Err(Refusal::Authority);
+            }
+            if let ResourceDisposition::Removed { receipt, .. } = item
+                && &receipt.issuer != owner
+            {
+                return Err(Refusal::Authority);
+            }
+            let (position, expected) = ordered.get(resource).ok_or(Refusal::Scope)?;
+            same(item, *expected)?;
+            if prior_position.is_some_and(|prior| prior >= *position) || !accounted.insert(resource)
+            {
+                return Err(Refusal::Scope);
+            }
+            prior_position = Some(*position);
+        }
+        receipts.push(receipt);
+    }
+    if !received_original {
+        return Err(Refusal::Unknown);
+    }
+    if accounted.len() != scope.resources.len() {
+        return Err(Refusal::Scope);
+    }
+    Ok(receipts)
 }
 
 fn transition(
@@ -1060,18 +1131,13 @@ fn transition(
                 .cite(&request.occurrence)
                 .effect(Effect::DelegateCleanup(request.clone())));
         }
-        (Phase::Releasing, Event::ConfirmCleanup(resources)) => {
-            issuer(input, "ix-board/worktree", 1)?;
-            let recovery = state.uncertain_creation.is_some();
-            let (operation, expected) = if recovery {
+        (Phase::Releasing, Event::ConfirmCleanup(received)) => {
+            let original = state.uncertain_creation.as_ref();
+            let (operation, expected) = if original.is_some() {
                 let saved = need(state.creation_cleanup.as_ref())?;
-                let disposition = need(evidence.creation_disposition.as_ref())?;
-                same(saved, &disposition.scope)?;
-                same(&disposition.receipt.issuer, &input.occurrence.issuer)?;
-                same(&disposition.receipt.id, &input.occurrence.id)?;
-                same(resources, &disposition.dispositions)?;
                 (&saved.duty.operation, &saved.resources)
             } else {
+                issuer(input, "ix-board/worktree", 1)?;
                 let request = need(state.cleanup.as_ref())?;
                 (&request.occurrence, &request.resources)
             };
@@ -1082,14 +1148,18 @@ fn transition(
                     same(&duty.binding, &state.binding)?;
                 }
                 CleanupDuty::NoDuty(receipt) => {
-                    if recovery {
+                    if original.is_some() {
                         return Err(Refusal::Scope);
                     }
                     same(state.duty.as_ref(), None)?;
                     same(receipt.issuer.as_str(), "ix-board/M14")?;
                 }
             }
-            same(resources, need(evidence.resources.as_ref())?)?;
+            let complete = need(evidence.resources.as_ref())?;
+            if original.is_none() {
+                same(received, complete)?;
+            }
+            let resources = complete;
             if resources.is_empty()
                 || !resources
                     .iter()
@@ -1118,8 +1188,14 @@ fn transition(
             if let Some(duty) = &state.duty {
                 decision = decision.cite(&duty.obligation);
             }
-            if recovery {
-                decision = decision.cite(&need(evidence.creation_disposition.as_ref())?.receipt);
+            if let Some(original) = original {
+                let scope = need(state.creation_cleanup.as_ref())?;
+                decision = decision.cite(&scope.duty.deadline);
+                for receipt in
+                    creation_dispositions(original, scope, input, received, resources, evidence)?
+                {
+                    decision = decision.cite(receipt);
+                }
             }
             for resource in resources {
                 let receipt = match resource {

@@ -523,9 +523,13 @@ fn uncertain_creation_delegates_evidence_while_proved_absence_releases() {
     let original = record("ix-board/worktree", "original");
     let evidence = record("ix-board/worktree", "original-expiry");
     let possible = BTreeSet::from([record("git", "possibly-created-branch")]);
+    let owners = BTreeMap::from([(
+        record("git", "possibly-created-branch"),
+        "ix-build/M59".into(),
+    )]);
     for (disposition, phase, row) in [
         (
-            m35::CreationDisposition::Possible(possible.clone()),
+            m35::CreationDisposition::Possible(owners),
             m35::Phase::Releasing,
             "m35_t35_reserved_2_1",
         ),
@@ -1769,12 +1773,18 @@ fn uncertain_creation_settles_only_after_its_original_e084_and_e207() {
     let mut store = worktree_store(m35::Phase::Reserved);
     let attempt = record("ix-board/worktree", "original-creation");
     let checkout = record("git", "possible-checkout");
+    let branch = record("git", "possible-branch");
     let excluded = record("git", "source-checkout");
+    let m59 = "ix-build/M59/titan";
+    let branch_owner = "ix-board/worktree/titan";
     let original = m35::CreationReadback {
         attempt: attempt.clone(),
         evidence: record("ix-board/worktree", "creation-timed-out"),
         expiry: 10,
-        disposition: m35::CreationDisposition::Possible(BTreeSet::from([checkout.clone()])),
+        disposition: m35::CreationDisposition::Possible(BTreeMap::from([
+            (checkout.clone(), m59.into()),
+            (branch.clone(), branch_owner.into()),
+        ])),
     };
     store.case.state.creation = Some(attempt.clone());
     store.evidence.creation = Some(original.clone());
@@ -1796,24 +1806,27 @@ fn uncertain_creation_settles_only_after_its_original_e084_and_e207() {
     let scope = m35::CreationCleanup {
         duty: duty.clone(),
         original_readback: original.evidence,
-        resources: vec![checkout.clone()],
+        resources: vec![checkout.clone(), branch.clone()],
         exclusions: vec![excluded.clone()],
     };
-    let resources = vec![m35::ResourceDisposition::Preserved {
-        resource: checkout,
-        custody: record("named-preservation-owner", "owner-accepted"),
-    }];
-    store.evidence.resources = Some(resources.clone());
-    store.evidence.cleanup_duty = Some(m35::CleanupDuty::Required(Box::new(duty.clone())));
-    let confirm = |id| {
-        input(
-            "ix-board/worktree",
-            id,
-            m35::Event::ConfirmCleanup(resources.clone()),
-        )
+    let checkout_custody = record("named-preservation-owner", "checkout-accepted");
+    let branch_custody = record("named-preservation-owner", "branch-accepted");
+    let checkout_preserved = m35::ResourceDisposition::Preserved {
+        resource: checkout.clone(),
+        custody: checkout_custody.clone(),
     };
+    let branch_preserved = m35::ResourceDisposition::Preserved {
+        resource: branch.clone(),
+        custody: branch_custody.clone(),
+    };
+    store.evidence.resources = Some(vec![checkout_preserved.clone(), branch_preserved.clone()]);
+    store.evidence.cleanup_duty = Some(m35::CleanupDuty::Required(Box::new(duty.clone())));
+    let confirm = |owner, id, item| input(owner, id, m35::Event::ConfirmCleanup(vec![item]));
     assert_eq!(
-        m35::handle(&mut store, &confirm("without-duty")),
+        m35::handle(
+            &mut store,
+            &confirm(m59, "without-duty", checkout_preserved.clone())
+        ),
         Err(Refusal::Unknown)
     );
     store.evidence.obligation = Some(duty.clone());
@@ -1830,30 +1843,121 @@ fn uncertain_creation_settles_only_after_its_original_e084_and_e207() {
     let admitted = recorded(m35::handle(&mut store, &admit_duty("exact-E084")).unwrap());
     assert_eq!(admitted.row, "m35_t40_releasing_1_1");
     assert_eq!(admitted.state.creation_cleanup, Some(scope.clone()));
-    let mut wrong = scope.clone();
-    wrong.duty.operation = record("ix-board/worktree", "successor-creation");
-    store.evidence.creation_disposition = Some(m35::CreationDispositionReceipt {
-        receipt: record("ix-board/worktree", "foreign-E207"),
-        scope: wrong,
-        dispositions: resources.clone(),
-    });
-    assert_eq!(
-        m35::handle(&mut store, &confirm("foreign-E207")),
-        Err(Refusal::Scope)
-    );
-    store.evidence.creation_disposition = Some(m35::CreationDispositionReceipt {
-        receipt: record("ix-board/worktree", "exact-E207"),
+    let original_e207 = |owner, id, item| m35::CreationDispositionReceipt {
+        receipt: record(owner, id),
+        version: 1,
         scope: scope.clone(),
-        dispositions: resources.clone(),
-    });
-    let preserved = recorded(m35::handle(&mut store, &confirm("exact-E207")).unwrap());
+        dispositions: vec![item],
+    };
+    let branch_e207 = original_e207(branch_owner, "branch-E207", branch_preserved.clone());
+    for (field, issuer, refusal) in [
+        ("successor-creation", m59, Refusal::Scope),
+        ("foreign-E084", m59, Refusal::Scope),
+        ("foreign-deadline", m59, Refusal::Scope),
+        (
+            "foreign-E207",
+            "ix-build/M59/another-host",
+            Refusal::Authority,
+        ),
+        ("wrong-resource-owner", branch_owner, Refusal::Authority),
+        ("partial-E207", m59, Refusal::Scope),
+    ] {
+        let mut receipt = original_e207(issuer, field, checkout_preserved.clone());
+        match field {
+            "successor-creation" => receipt.scope.duty.operation.id = field.into(),
+            "foreign-E084" => receipt.scope.duty.obligation.id = field.into(),
+            "foreign-deadline" => receipt.scope.duty.deadline.id = field.into(),
+            _ => {}
+        }
+        store.evidence.creation_dispositions = vec![receipt];
+        if field != "partial-E207" {
+            store
+                .evidence
+                .creation_dispositions
+                .push(branch_e207.clone());
+        }
+        let event = confirm(issuer, field, checkout_preserved.clone());
+        assert_eq!(m35::handle(&mut store, &event), Err(refusal), "{field}");
+        assert_eq!(store.case.state, admitted.state, "{field}");
+    }
+    let checkout_e207 = original_e207(m59, "checkout-E207", checkout_preserved.clone());
+    store.evidence.creation_dispositions = vec![branch_e207.clone(), checkout_e207.clone()];
+    assert_eq!(
+        m35::handle(
+            &mut store,
+            &confirm(m59, "unread-E207", checkout_preserved.clone())
+        ),
+        Err(Refusal::Unknown)
+    );
+    let event = confirm(m59, "checkout-E207", checkout_preserved);
+    let preserved = recorded(m35::handle(&mut store, &event).unwrap());
     assert_eq!(preserved.row, "m35_t26_releasing_1_1");
     assert_eq!(preserved.state.phase, m35::Phase::Preserved);
-    assert_eq!(preserved.state.creation_cleanup, Some(scope));
+    assert_eq!(preserved.state.creation_cleanup, Some(scope.clone()));
     assert!(preserved.effects.is_empty());
     assert!(preserved.emits.is_empty());
-    assert_eq!(preserved.evidence[0], attempt);
-    assert_eq!(preserved.evidence[1], duty.obligation);
+    assert_eq!(
+        preserved.evidence,
+        vec![
+            attempt.clone(),
+            duty.obligation.clone(),
+            duty.deadline.clone(),
+            branch_e207.receipt,
+            checkout_e207.receipt,
+            checkout_custody,
+            branch_custody,
+        ]
+    );
+    assert_eq!(
+        m35::handle(&mut store, &event),
+        Ok(Delivery::Replayed(preserved))
+    );
+
+    store.case.state = admitted.state;
+    let removal = record(m59, "checkout-removal");
+    let branch_removal = record(branch_owner, "branch-removal");
+    let checkout_removed = m35::ResourceDisposition::Removed {
+        resource: checkout.clone(),
+        receipt: removal.clone(),
+    };
+    let branch_removed = m35::ResourceDisposition::Removed {
+        resource: branch,
+        receipt: branch_removal.clone(),
+    };
+    store.evidence.resources = Some(vec![checkout_removed.clone(), branch_removed.clone()]);
+    let checkout_e207 = original_e207(m59, "checkout-removed-E207", checkout_removed.clone());
+    let branch_e207 = original_e207(branch_owner, "branch-removed-E207", branch_removed);
+    store.evidence.creation_dispositions = vec![branch_e207.clone(), checkout_e207.clone()];
+    store.evidence.safe_removal = Some(m35::SafeRemoval {
+        binding: worktree(),
+        checkout,
+        no_live_holder: record(m59, "no-live-holder"),
+        clean_and_pushed: record(m59, "clean-and-pushed"),
+        path_policy: record(m59, "safe-path"),
+    });
+    let released = recorded(
+        m35::handle(
+            &mut store,
+            &confirm(m59, "checkout-removed-E207", checkout_removed),
+        )
+        .unwrap(),
+    );
+    assert_eq!(released.row, "m35_t25_releasing_1_1");
+    assert_eq!(released.state.phase, m35::Phase::Released);
+    assert!(released.effects.is_empty());
+    assert!(released.emits.is_empty());
+    assert_eq!(
+        released.evidence,
+        vec![
+            attempt,
+            duty.obligation,
+            duty.deadline,
+            branch_e207.receipt,
+            checkout_e207.receipt,
+            removal,
+            branch_removal
+        ]
+    );
 }
 
 #[test]
@@ -2522,7 +2626,10 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
                 disposition: if absent {
                     m35::CreationDisposition::Absent
                 } else {
-                    m35::CreationDisposition::Possible(BTreeSet::from([record("git", "uncertain")]))
+                    m35::CreationDisposition::Possible(BTreeMap::from([(
+                        record("git", "uncertain"),
+                        "ix-build/M59".into(),
+                    )]))
                 },
             };
             store.case.state.creation = Some(attempt);
