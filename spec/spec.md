@@ -68,6 +68,7 @@ views read the same report model that a future plugin or desktop view can read.
 | [FR-018](functional/FR-018-ix-build-host-lifecycle.md) | Control ix-build admission and host-tool updates |
 | [FR-019](functional/FR-019-role-turn-state-machine.md) | Govern role turns from verified process state |
 | [FR-020](functional/FR-020-factory-operating-contract.md) | Share identities, event records, selection, effect ordering and clock authority across factory machines |
+| [FR-021](functional/FR-021-factory-machine-tooling.md) | Check pinned factory machine contracts and conformance |
 | [FR-019](functional/FR-019-role-turn-state-machine.md) | Drive coordinator, code lead, coder and reviewer turns from verified process state |
 | [NFR-002](non-functional/NFR-002-scheduler-overhead-and-isolation.md) | Bounded overhead, probe failure isolation |
 | [NFR-001](non-functional/NFR-001-reproducible-measurement.md) | Reproducibility and read-only observation |

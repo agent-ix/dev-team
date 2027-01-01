@@ -1,0 +1,67 @@
+---
+id: FR-021
+title: Check pinned factory machine contracts and conformance
+type: FR
+relationships:
+  - target: ix://agent-ix/dev-team/FR-020
+    type: depends_on
+  - target: ix://agent-ix/dev-team/FR-1546
+    type: depends_on
+  - target: ix://agent-ix/spec-objects-business/FR-023
+    type: depends_on
+---
+# FR-021: Check pinned factory machine contracts and conformance
+
+## Description
+
+The factory machine tools SHALL provide an offline shared model for validation,
+event cross-reference, generated conformance cases, Rust boundary checks and
+recorded trace comparison. The owning repositories retain the machine and event
+declarations. Quire supplies their semantic extraction. The input identifies
+the source, tool and module versions, common contract and catalogue independently.
+A missing or unresolved governing input produces a diagnostic or an unknown
+outcome. A diagnostic identifies the governing artifact and the relevant source
+row or location when available.
+
+## Behavior
+
+The machine loader SHALL join every canonical transition to exactly one operating
+binding and vice versa, using the declared operation. It SHALL retain stable
+row IDs and source locations and check the closed vocabulary of states, actors,
+guards, effects, clocks and event inventories. It SHALL check graph reachability
+and declared nonterminal continuation. Guard feasibility requires separate evidence.
+
+The cross-reference checker SHALL admit kinds, versions and canonical owner
+declarations from the pinned FR-1546 catalogue before considering endpoint
+agreement. It SHALL verify the pinned owner's typed payload and shared envelope,
+explicit issuer and codec evidence, producer and consumer bindings, and the
+participating machine revisions. An external producer or consumer requires an
+explicit declaration.
+
+The generator and replay comparator SHALL use one pure FR-020 selector with
+explicit guard truth, terminal eligibility, resume status and obligation
+evidence. Generated cases SHALL reference the pinned model and originating rows,
+and an independent reducer SHALL be able to return comparable outcomes.
+
+The Rust check SHALL discover protected state definitions, writes and effect
+calls within independently declared source roots and compare the discovered sites
+against the allowances. It SHALL report unsupported or unresolved coverage.
+
+The trace comparator SHALL retain each original occurrence by consumer scope and
+issuer-qualified event identity. It SHALL compare the original immutable envelope
+before selecting a move. Exact redelivery reuses its disposition or reconciliation
+without a new effect. Conflicting content preserves the original disposition and
+reports the conflict at the offending row. Trace comparison SHALL locate the first
+difference in the decision, resulting state, effects or outstanding obligations.
+Effects are data in this tool.
+
+## Acceptance Criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| FR-021-AC-1 | Validate actual Quire machine extraction. Report malformed vocabulary, missing or duplicate bindings in either direction, broken references, unreachable states and stranded nonterminal states with attributable locations. | Test |
+| FR-021-AC-2 | Check an exchange across pinned repositories against the independent FR-1546 catalogue and typed owner event. Refuse bad references, payload, version, issuer, codec, model pins and agreement on an unallocated kind. | Test |
+| FR-021-AC-3 | Generate deterministic row-linked cases and completeness checks. An independent fixture reducer passes them; an omitted or incorrect transition fails them. | Test |
+| FR-021-AC-4 | Select all FR-020-AC-4 outcomes, including unknown alongside true, ambiguity, move, verified terminal, waiting, blocked and no applicable transition. Verify applicable authority and terminal and resume evidence. | Test |
+| FR-021-AC-5 | Discover unauthorized lifecycle writes, competing state types and undeclared effects outside allowed sites in scoped Rust fixtures. Report source locations, governing contract and uncovered syntax. | Test |
+| FR-021-AC-6 | Replay a matching recorded trace and report the first divergent comparison or identity conflict. Exact replay and changes to payload or version under the same identity cause zero new effects or transitions. | Test |
