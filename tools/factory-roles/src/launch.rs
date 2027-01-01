@@ -164,7 +164,10 @@ pub enum Event {
         grant: Record,
     },
     SessionStart(Native),
-    RegistrationReplaced(Record),
+    RegistrationChanged {
+        receipt: Record,
+        change: RegistrationChange,
+    },
     Relinked {
         native: Native,
         receipt: Record,
@@ -176,6 +179,13 @@ pub enum Event {
     CleanupRequested,
     CleanupUnresolved(Record),
     CleanupConfirmed(BTreeSet<Residue>),
+}
+
+/// Exact M16 cause of a competing registration.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RegistrationChange {
+    Replaced,
+    Claimed,
 }
 
 /// Authenticated owner reads used at the current compare cut.
@@ -463,7 +473,7 @@ fn transition(
         }
         (
             phase @ (Phase::Starting | Phase::Detected | Phase::Bound | Phase::Verified),
-            Event::RegistrationReplaced(receipt),
+            Event::RegistrationChanged { receipt, change },
         ) => {
             issuer(input, "ix-relay/M16", 1)?;
             same(receipt, need(evidence.registration.as_ref())?)?;
@@ -472,11 +482,16 @@ fn transition(
             if successor.generation == original.generation {
                 return Err(Refusal::Scope);
             }
-            let row = match phase {
-                Phase::Starting => "m25_t17_starting_1_1",
-                Phase::Detected => "m25_t17_detected_1_1",
-                Phase::Bound => "m25_t17_bound_1_1",
-                _ => "m25_t17_verified_1_1",
+            let row = match (phase, change) {
+                (Phase::Starting, RegistrationChange::Replaced) => "m25_t17_starting_1_1",
+                (Phase::Detected, RegistrationChange::Replaced) => "m25_t17_detected_1_1",
+                (Phase::Bound, RegistrationChange::Replaced) => "m25_t17_bound_1_1",
+                (Phase::Verified, RegistrationChange::Replaced) => "m25_t17_verified_1_1",
+                (Phase::Starting, RegistrationChange::Claimed) => "m25_t17_starting_2_1",
+                (Phase::Detected, RegistrationChange::Claimed) => "m25_t17_detected_2_1",
+                (Phase::Bound, RegistrationChange::Claimed) => "m25_t17_bound_2_1",
+                (Phase::Verified, RegistrationChange::Claimed) => "m25_t17_verified_2_1",
+                _ => return Err(Refusal::NoMove),
             };
             next.phase = Phase::Failed;
             next.residue = need(evidence.residue.as_ref())?.clone();

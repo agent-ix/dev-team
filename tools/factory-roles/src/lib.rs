@@ -68,6 +68,7 @@ pub struct Decision<S, F> {
     pub effects: Vec<F>,
     pub emits: Vec<&'static str>,
     pub evidence: Vec<Record>,
+    pub refusal: Option<Refusal>,
 }
 
 impl<S, F> Decision<S, F> {
@@ -78,6 +79,7 @@ impl<S, F> Decision<S, F> {
             effects: Vec::new(),
             emits: Vec::new(),
             evidence: Vec::new(),
+            refusal: None,
         }
     }
 
@@ -93,6 +95,11 @@ impl<S, F> Decision<S, F> {
 
     fn cite(mut self, record: &Record) -> Self {
         self.evidence.push(record.clone());
+        self
+    }
+
+    fn refuse(mut self, reason: Refusal) -> Self {
+        self.refusal = Some(reason);
         self
     }
 }

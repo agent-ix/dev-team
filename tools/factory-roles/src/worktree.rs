@@ -203,8 +203,10 @@ pub struct State {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Event {
     Reserve(Record),
+    ReservationRefused(Record),
     Created(Checkout),
     CreationExpired(CreationReadback),
+    CreationFailed(CreationReadback),
     CommitBinding(Record),
     Bound(CommittedBinding),
     Edit(Record),
@@ -212,6 +214,16 @@ pub enum Event {
     BuildAdmitted(Build),
     BuildEnded(BuildResult),
     Publish(Candidate),
+    ObserveRef(Candidate),
+    PullStatus {
+        candidate: Candidate,
+        readback: Record,
+        kind: PullStatus,
+    },
+    Correction {
+        receipt: Record,
+        kind: Correction,
+    },
     Freeze(Candidate),
     Supersede(Candidate),
     Refreeze(Candidate),
@@ -225,10 +237,15 @@ pub enum Event {
     CaseBlocked(Record),
     ActualMerge(Merge),
     ProtectedMerge(MergeDisposition),
+    AuthorityDisputed(Record),
     Obligation(Duty),
     DutyDue(Duty),
     RequestCleanup(Cleanup),
     ConfirmCleanup(Vec<ResourceDisposition>),
+    CleanupEvidence {
+        receipt: Record,
+        expired: bool,
+    },
 }
 
 /// Attributable M28 child outcome while the worktree stays in case custody.
@@ -236,6 +253,20 @@ pub enum Event {
 pub enum ChildDisposition {
     Unresolved,
     Closed,
+}
+
+/// Attributable repository status changes retained without advancing a freeze.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PullStatus {
+    Draft,
+    Status,
+}
+
+/// Review findings or governing-design changes on the frozen scope.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Correction {
+    Review,
+    Design,
 }
 
 /// Positive resource safety readbacks at the exact worktree generation.
@@ -261,6 +292,7 @@ pub struct Reservation {
 pub struct Evidence {
     pub current_binding: Option<Binding>,
     pub reservation: Option<Reservation>,
+    pub reservation_refusal: Option<Record>,
     pub checkout: Option<Checkout>,
     pub creation: Option<CreationReadback>,
     pub now: Option<u64>,
@@ -276,15 +308,22 @@ pub struct Evidence {
     pub terminal_build: Option<BuildResult>,
     pub current_candidate: Option<Candidate>,
     pub protected_freeze: Option<Record>,
+    pub pull_status: Option<(Record, PullStatus)>,
+    pub freeze_refusal: Option<Record>,
+    pub correction: Option<(Record, Correction)>,
     pub merge_readback: Option<Merge>,
     pub merge_disposition: Option<MergeDisposition>,
+    pub disputed_authority: Option<Record>,
     pub obligation: Option<Duty>,
     pub clock_due: Option<Duty>,
     pub cleanup_duty: Option<CleanupDuty>,
     pub authorized_cleanup: Option<Cleanup>,
+    pub cancellation: Option<Record>,
+    pub authorized_build_cancellations: Option<BTreeMap<Record, Record>>,
     pub dispute_clearance: Option<Record>,
     pub resources: Option<Vec<ResourceDisposition>>,
     pub safe_removal: Option<SafeRemoval>,
+    pub cleanup_evidence: Option<(Record, bool)>,
 }
 
 /// Requests Board or a resource owner can apply only after its protected compare.
@@ -296,6 +335,7 @@ pub enum Effect {
     InvestigateMerge(Merge),
     DelegateCleanup(Cleanup),
     SupersedeFreeze(Record),
+    DelegateBuildCancellation { original: Build, authority: Record },
 }
 
 fn edit_row(phase: Phase, rows: [&'static str; 6]) -> Result<&'static str, Refusal> {
@@ -415,22 +455,33 @@ fn creation_expired(
     state: &State,
     attempt: &CreationReadback,
     evidence: &Evidence,
+    expired: bool,
 ) -> Result<Decision<State, Effect>, Refusal> {
     same(attempt, need(evidence.creation.as_ref())?)?;
     same(&attempt.attempt, need(state.creation.as_ref())?)?;
-    if attempt.expiry == 0 || *need(evidence.now.as_ref())? < attempt.expiry {
+    if expired && (attempt.expiry == 0 || *need(evidence.now.as_ref())? < attempt.expiry) {
         return Err(Refusal::Stale);
     }
     let mut next = state.clone();
     match &attempt.disposition {
         CreationDisposition::Absent => {
             next.phase = Phase::Released;
-            Ok(Decision::new("m35_t05_reserved_2_1", next).cite(&attempt.evidence))
+            let row = if expired {
+                "m35_t05_reserved_2_1"
+            } else {
+                "m35_t05_reserved_1_1"
+            };
+            Ok(Decision::new(row, next).cite(&attempt.evidence))
         }
         CreationDisposition::Possible(resources) => {
             next.phase = Phase::Releasing;
             next.residue.clone_from(resources);
-            Ok(Decision::new("m35_t35_reserved_2_1", next)
+            let row = if expired {
+                "m35_t35_reserved_2_1"
+            } else {
+                "m35_t35_reserved_1_1"
+            };
+            Ok(Decision::new(row, next)
                 .cite(&attempt.evidence)
                 .effect(Effect::ReportCreationResidue(attempt.clone())))
         }
@@ -460,6 +511,15 @@ fn transition(
                 .cite(operation)
                 .effect(Effect::Reserve(reservation.clone())));
         }
+        (Phase::Requested, Event::ReservationRefused(receipt)) => {
+            issuer(input, "ix-board/worktree", 1)?;
+            same(receipt, need(evidence.reservation_refusal.as_ref())?)?;
+            same(state.creation.as_ref(), None)?;
+            next.phase = Phase::Released;
+            return Ok(Decision::new("m35_t03_requested_1_1", next)
+                .cite(receipt)
+                .refuse(Refusal::Scope));
+        }
         (Phase::Reserved, Event::Created(checkout)) => {
             issuer(input, "ix-board/worktree", 1)?;
             same(checkout, need(evidence.checkout.as_ref())?)?;
@@ -470,7 +530,11 @@ fn transition(
         }
         (Phase::Reserved, Event::CreationExpired(attempt)) => {
             issuer(input, "ix-board/worktree", 1)?;
-            return creation_expired(state, attempt, evidence);
+            return creation_expired(state, attempt, evidence, true);
+        }
+        (Phase::Reserved, Event::CreationFailed(attempt)) => {
+            issuer(input, "ix-board/worktree", 1)?;
+            return creation_expired(state, attempt, evidence, false);
         }
         (Phase::Created, Event::CommitBinding(binding_request)) => {
             issuer(input, "ix-board/worktree", 1)?;
@@ -580,9 +644,51 @@ fn transition(
                 ("m35_t12verifying_verifying_1_1", Phase::Verifying)
             }
         }
+        (phase, Event::ObserveRef(candidate)) => {
+            issuer(input, "ix-board/github", 1)?;
+            same(candidate, need(evidence.current_candidate.as_ref())?)?;
+            same(&candidate.repository, &state.binding.repository)?;
+            same(&candidate.tenant, &state.binding.tenant)?;
+            same(&candidate.branch, &state.binding.branch)?;
+            next.candidate = Some(candidate.clone());
+            match phase {
+                Phase::Editing => ("m35_t12editing_editing_2_1", Phase::Published),
+                Phase::Verifying => ("m35_t12verifying_verifying_2_1", Phase::Verifying),
+                Phase::Published => ("m35_t13_published_1_1", Phase::Published),
+                Phase::Revising => ("m35_t19_revising_1_1", Phase::Revising),
+                _ => return Err(Refusal::NoMove),
+            }
+        }
+        (
+            Phase::Published,
+            Event::PullStatus {
+                candidate,
+                readback,
+                kind,
+            },
+        ) => {
+            issuer(input, "ix-board/github", 1)?;
+            same(candidate, need(state.candidate.as_ref())?)?;
+            let proof = need(evidence.pull_status.as_ref())?;
+            same((readback, kind), (&proof.0, &proof.1))?;
+            let row = if *kind == PullStatus::Draft {
+                "m35_t14_published_1_1"
+            } else {
+                "m35_t14_published_2_1"
+            };
+            return Ok(Decision::new(row, next).cite(readback));
+        }
         (Phase::Published, Event::Freeze(candidate))
         | (Phase::Revising, Event::Refreeze(candidate)) => {
             issuer(input, "ix-board/M06", 1)?;
+            if state.phase == Phase::Published
+                && let Some(refusal) = &evidence.freeze_refusal
+            {
+                same(&refusal.id, &input.occurrence.id)?;
+                return Ok(Decision::new("m35_t16_published_1_1", next)
+                    .cite(refusal)
+                    .refuse(Refusal::Scope));
+            }
             same(candidate, need(evidence.current_candidate.as_ref())?)?;
             same(candidate, need(state.candidate.as_ref())?)?;
             same(
@@ -617,6 +723,23 @@ fn transition(
             return Ok(Decision::new("m35_t18_frozen_1_1", next)
                 .cite(prior)
                 .effect(Effect::SupersedeFreeze(prior.clone())));
+        }
+        (Phase::Frozen, Event::Correction { receipt, kind }) => {
+            let source = if *kind == Correction::Design {
+                "quoin/M02"
+            } else {
+                "ix-board/M45"
+            };
+            issuer(input, source, 1)?;
+            let protection = need(evidence.correction.as_ref())?;
+            same((receipt, kind), (&protection.0, &protection.1))?;
+            let row = if *kind == Correction::Review {
+                "m35_t17_frozen_1_1"
+            } else {
+                "m35_t17_frozen_2_1"
+            };
+            next.phase = Phase::Revising;
+            return Ok(Decision::new(row, next).cite(receipt));
         }
         (phase, Event::NewEditor(committed)) => {
             issuer(input, "ix-board/worktree", 1)?;
@@ -775,6 +898,17 @@ fn transition(
                 .cite(&disposition.reported)
                 .cite(&disposition.intent));
         }
+        (Phase::MergeObserved, Event::AuthorityDisputed(receipt)) => {
+            issuer(input, "ix-board/delivery", 1)?;
+            same(receipt, need(evidence.disputed_authority.as_ref())?)?;
+            let original = need(state.merge.as_ref())?;
+            same(original, need(evidence.merge_readback.as_ref())?)?;
+            next.phase = Phase::DeliveryDisputed;
+            return Ok(Decision::new("m35_t22_mergeobserved_1_1", next)
+                .cite(receipt)
+                .cite(&original.receipt)
+                .effect(Effect::InvestigateMerge(original.clone())));
+        }
         (
             phase @ (Phase::MergeObserved | Phase::Releasing | Phase::DeliveryDisputed),
             Event::Obligation(duty),
@@ -804,18 +938,60 @@ fn transition(
             }
             return Ok(Decision::new("m35_t28_releasing_1_1", next).cite(&duty.deadline));
         }
-        (phase @ (Phase::Delivered | Phase::DeliveryDisputed), Event::RequestCleanup(request)) => {
+        (phase, Event::RequestCleanup(request)) => {
             let authority = match &request.authority {
                 ReleaseAuthority::CaseRole(authority) => &authority.issuer,
                 ReleaseAuthority::BoardRelease(_) => "ix-board/release",
             };
             issuer(input, authority, 1)?;
+            same(&request.binding, &state.binding)?;
+            same(request, need(evidence.authorized_cleanup.as_ref())?)?;
+            if phase == Phase::MergeObserved
+                || (phase == Phase::DeliveryDisputed
+                    && (request.independent_disposition.is_none()
+                        || evidence.dispute_clearance.is_none()))
+            {
+                let row = if phase == Phase::MergeObserved {
+                    "m35_t38_mergeobserved_1_1"
+                } else {
+                    "m35_t38_deliverydisputed_1_1"
+                };
+                return Ok(Decision::new(row, next)
+                    .cite(&request.occurrence)
+                    .refuse(Refusal::Unknown));
+            }
             qualify_cleanup(state, request, evidence)?;
-            let row = if phase == Phase::Delivered {
-                "m35_t23_delivered_1_1"
-            } else {
-                "m35_t37_deliverydisputed_1_1"
+            let row = match phase {
+                Phase::Delivered => "m35_t23_delivered_1_1",
+                Phase::DeliveryDisputed => "m35_t37_deliverydisputed_1_1",
+                Phase::Reserved => "m35_t24_reserved_1_1",
+                Phase::Created => "m35_t24_created_1_1",
+                Phase::Bound => "m35_t24_bound_1_1",
+                Phase::Editing => "m35_t24_editing_1_1",
+                Phase::Verifying => "m35_t24_verifying_1_1",
+                Phase::Published => "m35_t24_published_1_1",
+                Phase::Frozen => "m35_t24_frozen_1_1",
+                Phase::Revising => "m35_t24_revising_1_1",
+                _ => return Err(Refusal::NoMove),
             };
+            if row.starts_with("m35_t24_") {
+                let causality = need(evidence.cancellation.as_ref())?;
+                next.phase = Phase::Releasing;
+                next.cleanup = Some(request.clone());
+                let mut decision = Decision::new(row, next)
+                    .cite(causality)
+                    .cite(&request.occurrence);
+                let cancellations = need(evidence.authorized_build_cancellations.as_ref())?;
+                for (request, authority) in cancellations {
+                    same(authority.issuer.as_str(), "ix-build/M36")?;
+                    let original = need(state.builds.get(request))?;
+                    decision.effects.push(Effect::DelegateBuildCancellation {
+                        original: original.clone(),
+                        authority: authority.clone(),
+                    });
+                }
+                return Ok(decision);
+            }
             next.phase = Phase::Releasing;
             next.cleanup = Some(request.clone());
             return Ok(Decision::new(row, next)
@@ -860,6 +1036,19 @@ fn transition(
             } else {
                 ("m35_t25_releasing_1_1", Phase::Released)
             }
+        }
+        (Phase::Releasing, Event::CleanupEvidence { receipt, expired }) => {
+            issuer(input, &receipt.issuer, 1)?;
+            let proof = need(evidence.cleanup_evidence.as_ref())?;
+            same((receipt, expired), (&proof.0, &proof.1))?;
+            let row = if *expired {
+                "m35_t27_releasing_2_1"
+            } else {
+                "m35_t27_releasing_1_1"
+            };
+            return Ok(Decision::new(row, next)
+                .cite(receipt)
+                .refuse(Refusal::Unknown));
         }
         _ => return Err(Refusal::NoMove),
     };

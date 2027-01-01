@@ -179,10 +179,12 @@ pub struct State {
     pub kind: Record,
     pub assessed: Principal,
     pub claim: Option<Claim>,
+    pub interrupted_claim: Option<Record>,
     pub cut: Option<Cut>,
     pub draft: Option<Draft>,
     pub review: Option<ReviewReadback>,
     pub actions: Vec<Action>,
+    pub related: BTreeMap<Record, CutTiming>,
     pub published: Option<Publication>,
 }
 
@@ -200,9 +202,56 @@ pub enum Event {
     },
     Publish(Publication),
     Overdue(Period),
-    RunEnded(Claim),
-    ScheduleReadback(Claim),
-    ImprovementReadback(Record),
+    RunEnded {
+        claim: Claim,
+        cause: RunEnd,
+    },
+    ScheduleReadback {
+        claim: Claim,
+        observation: RunObservation,
+    },
+    ScheduleChanged(Record),
+    SamePeriodDue(Period),
+    ImprovementReadback(ImprovementEvidence),
+}
+
+/// Whether M57 observed start or exclusive claim.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RunObservation {
+    Started,
+    Claimed,
+}
+
+/// M57 failure and Runtime native exit have different issuance authority.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RunEnd {
+    Failed,
+    AssessorExited,
+}
+
+/// M66's attributable observation kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ImprovementEvent {
+    Proposed,
+    Applied,
+    Measured,
+    Ended,
+}
+
+/// Position of an M66 observation relative to the sealed immutable cut.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CutTiming {
+    BeforeSeal,
+    AfterSeal,
+}
+
+/// Board-qualified M66 occurrence and its assessment scope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImprovementEvidence {
+    pub receipt: Record,
+    pub assessment: Record,
+    pub event: ImprovementEvent,
+    pub timing: CutTiming,
 }
 
 /// Exact M66 delegated improvement proposal with its original baseline.
@@ -227,9 +276,11 @@ pub struct Evidence {
     pub actions: Option<Vec<Action>>,
     pub publication: Option<Publication>,
     pub schedule_due: Option<Period>,
-    pub ended_claim: Option<Claim>,
+    pub ended_claim: Option<(Claim, RunEnd)>,
+    pub run_observation: Option<(Claim, RunObservation)>,
+    pub next_period_change: Option<Record>,
     pub improvement: Option<Improvement>,
-    pub improvement_readback: Option<Record>,
+    pub improvement_readback: Option<ImprovementEvidence>,
 }
 
 /// Publication and referral are separate from M68's acceptance record.
@@ -263,10 +314,12 @@ pub fn due(
                 kind: scheduled.kind.clone(),
                 assessed: scheduled.assessed.clone(),
                 claim: None,
+                interrupted_claim: None,
                 cut: None,
                 draft: None,
                 review: None,
                 actions: Vec::new(),
+                related: BTreeMap::new(),
                 published: None,
             },
         )
@@ -433,20 +486,31 @@ fn transition(
             if claim.assessor.identity == state.assessed.identity
                 || claim.assessor.session == state.assessed.session
             {
-                return Err(Refusal::Authority);
+                return Ok(Decision::new("m67_t03_due_1_1", next)
+                    .cite(&claim.claim)
+                    .refuse(Refusal::Authority));
             }
             next.claim = Some(claim.clone());
             next.phase = Phase::Collecting;
             return Ok(Decision::new("m67_t02_due_1_1", next).cite(&claim.claim));
         }
         (Phase::Collecting, Event::Seal(cut)) => {
+            same(state.interrupted_claim.as_ref(), None)?;
             issuer(input, &need(state.claim.as_ref())?.assessor.identity, 1)?;
-            qualify_cut(state, cut, evidence)?;
+            if let Err(reason) = qualify_cut(state, cut, evidence) {
+                let row = if reason == Refusal::Scope {
+                    "m67_t05_collecting_1_1"
+                } else {
+                    "m67_t06_collecting_1_1"
+                };
+                return Ok(Decision::new(row, next).cite(&cut.identity).refuse(reason));
+            }
             next.cut = Some(cut.clone());
             next.phase = Phase::Evaluating;
             return Ok(Decision::new("m67_t04_collecting_1_1", next).cite(&cut.identity));
         }
         (Phase::Evaluating, Event::Draft(draft)) => {
+            same(state.interrupted_claim.as_ref(), None)?;
             issuer(input, &need(state.claim.as_ref())?.assessor.identity, 1)?;
             same(draft, need(evidence.draft.as_ref())?)?;
             same(&draft.assessment, &state.assessment)?;
@@ -463,7 +527,9 @@ fn transition(
                             .any(|source| &source.observation == support)
                     })
                 {
-                    return Err(Refusal::Scope);
+                    return Ok(Decision::new("m67_t08_evaluating_1_1", next)
+                        .cite(&draft.record)
+                        .refuse(Refusal::Scope));
                 }
             }
             next.draft = Some(draft.clone());
@@ -481,7 +547,9 @@ fn transition(
         }
         (Phase::Reviewed, Event::Actions(supplied)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;
-            actions(state, supplied, evidence)?;
+            if let Err(reason) = actions(state, supplied, evidence) {
+                return Ok(Decision::new("m67_t13_reviewed_1_1", next).refuse(reason));
+            }
             next.actions.clone_from(supplied);
             ("m67_t12_reviewed_1_1", Phase::ActionsRecorded)
         }
@@ -506,31 +574,97 @@ fn transition(
                 .cite(&proposal.original)
                 .cite(&proposal.baseline));
         }
-        (phase @ (Phase::Collecting | Phase::Evaluating), Event::ImprovementReadback(receipt)) => {
+        (
+            phase @ (Phase::Collecting | Phase::Evaluating),
+            Event::ImprovementReadback(observation),
+        ) => {
             issuer(input, "ix-board/M66", 1)?;
-            same(receipt, need(evidence.improvement_readback.as_ref())?)?;
-            let row = if phase == Phase::Collecting {
-                "m67_t18_collecting_1_1"
-            } else {
-                "m67_t18_evaluating_1_1"
+            same(observation, need(evidence.improvement_readback.as_ref())?)?;
+            same(&observation.assessment, &state.assessment)?;
+            let row = match (phase, observation.event) {
+                (Phase::Collecting, ImprovementEvent::Proposed) => "m67_t18_collecting_1_1",
+                (Phase::Collecting, ImprovementEvent::Applied) => "m67_t18_collecting_2_1",
+                (Phase::Collecting, ImprovementEvent::Measured) => "m67_t18_collecting_3_1",
+                (Phase::Collecting, ImprovementEvent::Ended) => "m67_t18_collecting_4_1",
+                (Phase::Evaluating, ImprovementEvent::Proposed) => "m67_t18_evaluating_1_1",
+                (Phase::Evaluating, ImprovementEvent::Applied) => "m67_t18_evaluating_2_1",
+                (Phase::Evaluating, ImprovementEvent::Measured) => "m67_t18_evaluating_3_1",
+                (Phase::Evaluating, ImprovementEvent::Ended) => "m67_t18_evaluating_4_1",
+                _ => return Err(Refusal::NoMove),
             };
-            return Ok(Decision::new(row, next).cite(receipt));
+            let timing = if state.cut.is_some() {
+                CutTiming::AfterSeal
+            } else {
+                CutTiming::BeforeSeal
+            };
+            same(observation.timing, timing)?;
+            next.related
+                .insert(observation.receipt.clone(), observation.timing);
+            return Ok(Decision::new(row, next).cite(&observation.receipt));
         }
-        (phase, Event::ScheduleReadback(claim)) => {
-            issuer(input, "ix-board/M57", 1)?;
-            same(claim, need(evidence.exclusive_claim.as_ref())?)?;
+        (phase, Event::ScheduleReadback { claim, observation }) => {
+            let source = if *observation == RunObservation::Claimed {
+                "ix-board/M57"
+            } else {
+                "assessment/scheduled-worker"
+            };
+            issuer(input, source, 1)?;
+            let protected = need(evidence.run_observation.as_ref())?;
+            same((claim, observation), (&protected.0, &protected.1))?;
             same(&claim.period, &state.period)?;
             same(&claim.assessment, &state.assessment)?;
-            let row = match phase {
-                Phase::Due => "m67_t24_due_2_1",
-                Phase::Collecting => "m67_t24_collecting_2_1",
-                Phase::Evaluating => "m67_t24_evaluating_2_1",
-                Phase::Drafted => "m67_t24_drafted_2_1",
-                Phase::Reviewed => "m67_t24_reviewed_2_1",
-                Phase::ActionsRecorded => "m67_t24_actionsrecorded_2_1",
+            same(&claim.kind, &state.kind)?;
+            if claim.assessor.identity == state.assessed.identity
+                || claim.assessor.session == state.assessed.session
+            {
+                return Err(Refusal::Authority);
+            }
+            if let Some(prior) = &state.interrupted_claim {
+                if *observation == RunObservation::Claimed {
+                    if &claim.claim == prior {
+                        return Err(Refusal::Stale);
+                    }
+                    next.claim = Some(claim.clone());
+                    next.interrupted_claim = None;
+                }
+            } else if let Some(current) = &state.claim {
+                same(claim, current)?;
+            }
+            let row = match (phase, observation) {
+                (Phase::Due, RunObservation::Started) => "m67_t24_due_1_1",
+                (Phase::Collecting, RunObservation::Started) => "m67_t24_collecting_1_1",
+                (Phase::Evaluating, RunObservation::Started) => "m67_t24_evaluating_1_1",
+                (Phase::Drafted, RunObservation::Started) => "m67_t24_drafted_1_1",
+                (Phase::Reviewed, RunObservation::Started) => "m67_t24_reviewed_1_1",
+                (Phase::ActionsRecorded, RunObservation::Started) => "m67_t24_actionsrecorded_1_1",
+                (Phase::Due, RunObservation::Claimed) => "m67_t24_due_2_1",
+                (Phase::Collecting, RunObservation::Claimed) => "m67_t24_collecting_2_1",
+                (Phase::Evaluating, RunObservation::Claimed) => "m67_t24_evaluating_2_1",
+                (Phase::Drafted, RunObservation::Claimed) => "m67_t24_drafted_2_1",
+                (Phase::Reviewed, RunObservation::Claimed) => "m67_t24_reviewed_2_1",
+                (Phase::ActionsRecorded, RunObservation::Claimed) => "m67_t24_actionsrecorded_2_1",
                 _ => return Err(Refusal::NoMove),
             };
             return Ok(Decision::new(row, next).cite(&claim.claim));
+        }
+        (Phase::Due, Event::SamePeriodDue(period)) => {
+            issuer(input, "ix-board/M57", 1)?;
+            same(period, &state.period)?;
+            return Ok(Decision::new("m67_t20_due_1_1", next).cite(&period.deadline));
+        }
+        (phase, Event::ScheduleChanged(next_job)) => {
+            issuer(input, "assessment/job-owner", 1)?;
+            same(next_job, need(evidence.next_period_change.as_ref())?)?;
+            let row = match phase {
+                Phase::Due => "m67_t23_due_1_1",
+                Phase::Collecting => "m67_t23_collecting_1_1",
+                Phase::Evaluating => "m67_t23_evaluating_1_1",
+                Phase::Drafted => "m67_t23_drafted_1_1",
+                Phase::Reviewed => "m67_t23_reviewed_1_1",
+                Phase::ActionsRecorded => "m67_t23_actionsrecorded_1_1",
+                _ => return Err(Refusal::NoMove),
+            };
+            return Ok(Decision::new(row, next).cite(next_job));
         }
         (phase, Event::Publish(publication)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;
@@ -543,6 +677,14 @@ fn transition(
                 publication.cut.as_ref(),
                 state.cut.as_ref().map(|cut| &cut.identity),
             )?;
+            if phase == Phase::ActionsRecorded
+                && publication.incomplete_reason.is_some()
+                && publication.actions != state.actions
+            {
+                return Ok(Decision::new("m67_t16_actionsrecorded_1_1", next)
+                    .cite(&publication.record)
+                    .refuse(Refusal::Scope));
+            }
             same(&publication.actions, &state.actions)?;
             match publication.incomplete_reason.as_deref() {
                 None if phase == Phase::ActionsRecorded
@@ -604,16 +746,27 @@ fn transition(
             };
             return Ok(Decision::new(row, next).cite(&period.deadline));
         }
-        (phase, Event::RunEnded(claim)) => {
-            issuer(input, "ix-board/M57", 1)?;
+        (phase, Event::RunEnded { claim, cause }) => {
+            let source = match cause {
+                RunEnd::Failed => "assessment/scheduled-worker",
+                RunEnd::AssessorExited => "ix-runtime/M26",
+            };
+            issuer(input, source, 1)?;
             same(claim, need(state.claim.as_ref())?)?;
-            same(claim, need(evidence.ended_claim.as_ref())?)?;
-            let row = match phase {
-                Phase::Collecting => "m67_t19_collecting_1_1",
-                Phase::Evaluating => "m67_t19_evaluating_1_1",
-                Phase::Drafted => "m67_t19_drafted_1_1",
-                Phase::Reviewed => "m67_t19_reviewed_1_1",
-                Phase::ActionsRecorded => "m67_t19_actionsrecorded_1_1",
+            let observed = need(evidence.ended_claim.as_ref())?;
+            same((claim, cause), (&observed.0, &observed.1))?;
+            next.interrupted_claim = Some(claim.claim.clone());
+            let row = match (phase, cause) {
+                (Phase::Collecting, RunEnd::Failed) => "m67_t19_collecting_1_1",
+                (Phase::Evaluating, RunEnd::Failed) => "m67_t19_evaluating_1_1",
+                (Phase::Drafted, RunEnd::Failed) => "m67_t19_drafted_1_1",
+                (Phase::Reviewed, RunEnd::Failed) => "m67_t19_reviewed_1_1",
+                (Phase::ActionsRecorded, RunEnd::Failed) => "m67_t19_actionsrecorded_1_1",
+                (Phase::Collecting, RunEnd::AssessorExited) => "m67_t19_collecting_2_1",
+                (Phase::Evaluating, RunEnd::AssessorExited) => "m67_t19_evaluating_2_1",
+                (Phase::Drafted, RunEnd::AssessorExited) => "m67_t19_drafted_2_1",
+                (Phase::Reviewed, RunEnd::AssessorExited) => "m67_t19_reviewed_2_1",
+                (Phase::ActionsRecorded, RunEnd::AssessorExited) => "m67_t19_actionsrecorded_2_1",
                 _ => return Err(Refusal::NoMove),
             };
             return Ok(Decision::new(row, next).cite(&claim.claim));

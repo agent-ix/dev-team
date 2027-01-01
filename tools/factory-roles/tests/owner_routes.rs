@@ -611,10 +611,12 @@ fn assessment() -> AssessmentStore {
             kind,
             assessed: principal("assessed"),
             claim: Some(claim),
+            interrupted_claim: None,
             cut: Some(cut),
             draft: Some(draft),
             review: None,
             actions: Vec::new(),
+            related: BTreeMap::new(),
             published: None,
         },
         m67::Evidence {
@@ -1312,7 +1314,10 @@ fn assessment_rejects_stale_source_and_seals_only_attributable_coverage() {
     };
     store.evidence.sources = Some(cut.sources.clone());
     let event = input("assessor", "stale-evidence", m67::Event::Seal(cut.clone()));
-    assert_eq!(m67::handle(&mut store, &event), Err(Refusal::Unknown));
+    let refusal = recorded(m67::handle(&mut store, &event).unwrap());
+    assert_eq!(refusal.row, "m67_t06_collecting_1_1");
+    assert_eq!(refusal.refusal, Some(Refusal::Unknown));
+    assert!(refusal.effects.is_empty());
     assert!(store.case.state.cut.is_none());
     cut.sources.get_mut("measurement").unwrap().observed_at = 5;
     store.evidence.sources = Some(cut.sources.clone());
