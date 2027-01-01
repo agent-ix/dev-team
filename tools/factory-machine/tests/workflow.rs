@@ -244,6 +244,32 @@ fn validate_reads_real_quire_and_checks_both_sides_of_the_join() {
             .expect("validate")
     };
     success(&run(&suite.producer));
+    let mut historical: Value =
+        serde_json::from_slice(&std::fs::read(&suite.corpus).unwrap()).unwrap();
+    historical["repositories"][0]["revision"] = json!(CATALOGUE);
+    // This commit has no FR-021 in its tree, although the supplied working
+    // directory does. The authorized foreign references still resolve.
+    success(
+        &Command::new(env!("CARGO_BIN_EXE_factory-machine"))
+            .arg("--corpus")
+            .arg(suite.write("historical-corpus", &historical))
+            .arg("validate")
+            .arg(&suite.producer)
+            .output()
+            .expect("validate historical snapshot"),
+    );
+    let malformed = suite.write(
+        "unsafe-machine",
+        &json!({
+            "artifact":artifact("factory-fixture/launcher","spec/../spec/machine.md","M25")
+        }),
+    );
+    assert!(
+        diagnostic(&run(&malformed), "input")["detail"]
+            .as_str()
+            .unwrap()
+            .contains("unsafe")
+    );
     let bad = suite.machine("bad-reference", "FixtureBadReference");
     assert_eq!(diagnostic(&run(&bad), "declaration")["row"], "M26-T01");
     let graph = suite.machine("graph", "FixtureGraph");
@@ -275,6 +301,7 @@ fn validate_reads_real_quire_and_checks_both_sides_of_the_join() {
         .expect("pinned reference");
     let target = diagnostic(&report, "reference");
     assert_eq!(target["row"], "M25-T01");
+    assert!(target["line"].as_u64().is_some_and(|line| line > 0));
     assert!(
         target["detail"]
             .as_str()
@@ -339,8 +366,8 @@ fn exchange_resolves_the_real_catalogue_and_owner_event() {
             &format!("authority/e163-v{version}.json"),
             &format!("fixture-e163-v{version}"),
         );
-        let fields: Vec<_> = [("occurred_at","Timestamp"),(field,"String")].iter().map(|(name, kind)|
-            json!({"name":name,"type":{"target":{"kind":"KernelScalar","value":kind},"multiplicity":{"lower":1,"upper":1,"ordered":false,"unique":false}}})).collect();
+        let fields: Vec<_> = [("occurred_at","Timestamp",1),(field,"String",0)].iter().map(|(name, kind, lower)|
+            json!({"name":name,"type":{"target":{"kind":"KernelScalar","value":kind},"multiplicity":{"lower":lower,"upper":1,"ordered":false,"unique":false}}})).collect();
         let endpoint = |repo, machine, row| {
             json!({
                 "machine":suite.pin(repo,machine),"row":row,"event":"ix://agent-ix/ix-build/E163","version":version,
@@ -362,6 +389,59 @@ fn exchange_resolves_the_real_catalogue_and_owner_event() {
         wrong_codec[endpoint]["codec"] = older[endpoint]["codec"].clone();
     }
     diagnostic(&run(&producer, &consumer, wrong_codec), "authority");
+
+    let producer = suite.write("fallback-producer", &json!({"artifact":artifact(
+        "factory-fixture/launcher","spec/version-fallback-producer.md","VersionFallbackProducer")} ));
+    let consumer = suite.machine("version-fallback-consumer", "VersionFallbackConsumer");
+    let codec = artifact(
+        "agent-ix/dev-team",
+        &format!("{FIXTURES}/authority/unmarked-e318-codec.json"),
+        "unmarked-e318-codec",
+    );
+    let fields: Vec<_> = [
+        ("occurred_at", "Timestamp", 1, Some(1)),
+        ("run_id", "JsonObject", 1, Some(1)),
+        ("plan_id", "JsonObject", 1, Some(1)),
+        ("plan_revision", "JsonObject", 1, Some(1)),
+        ("subject", "JsonObject", 1, Some(1)),
+        ("subject_revision", "JsonObject", 1, Some(1)),
+        ("model_revision", "JsonObject", 1, Some(1)),
+        ("implementation_revision", "JsonObject", 1, Some(1)),
+        ("generator", "JsonObject", 1, Some(1)),
+        ("fixtures", "JsonObject", 1, Some(1)),
+        ("comparator_cut", "JsonObject", 1, Some(1)),
+        ("outcome", "String", 1, Some(1)),
+        ("row_results", "JsonObject", 0, None),
+        ("negative_controls", "JsonObject", 0, None),
+        ("coverage", "JsonObject", 1, Some(1)),
+        ("evidence", "JsonObject", 1, None),
+    ].into_iter().map(|(name, kind, lower, upper)| json!({"name":name,"type":{
+        "target":{"kind":"KernelScalar","value":kind},"multiplicity":{"lower":lower,"upper":upper,"ordered":false,"unique":false}
+    }})).collect();
+    let endpoint = |repo, machine, row| {
+        json!({
+            "machine":suite.pin(repo,machine),"row":row,"event":"ix://agent-ix/dev-team/E318","version":"1",
+            "issuer":"fixture-comparator","codec":codec,"payload":fields
+        })
+    };
+    let fallback = diagnostic(
+        &run(
+            &producer,
+            &consumer,
+            json!({
+                "producer":endpoint("launcher","VersionFallbackProducer","M36-T01"),
+                "consumer":endpoint("consumer","VersionFallbackConsumer","M43-T01"),
+                "authority":artifact("agent-ix/dev-team",&format!("{FIXTURES}/authority/unmarked-e318.json"),"unmarked-e318")
+            }),
+        ),
+        "payload",
+    );
+    assert!(
+        fallback["detail"]
+            .as_str()
+            .unwrap()
+            .contains("does not declare the selected kind and version")
+    );
 }
 
 fn independent_reducer(input: &SelectionInput) -> Outcome {
@@ -742,4 +822,70 @@ fn replay_admits_novel_envelopes_and_preserves_original_reconciliation() {
             .unwrap()
             .contains("outstanding obligations")
     );
+}
+
+#[test]
+#[ignore = "requires the pinned Docker Quire fixture workflow"]
+#[trace("FR-021-AC-6")]
+fn replay_rejects_reclassifying_a_novel_occurrence_between_admitted_versions() {
+    let suite = Workflow::new();
+    let owner = "factory-fixture/consumer";
+    let mut policy = artifact(owner, "version-policy.json", "fixture-version-policy");
+    let consumer = suite.write(
+        "versioned-consumer",
+        &json!({
+            "artifact":artifact(owner,"spec/build-consumer.md","M43Fixture"), "policy":policy
+        }),
+    );
+    policy["revision"] = json!(suite.revision);
+    let book: Value =
+        serde_json::from_str(include_str!("fixtures/consumer/version-evidence.json")).unwrap();
+    let authorities = ["1", "2"].map(|version| {
+        artifact(
+            "agent-ix/ix-build",
+            &format!("authority/e163-authority-v{version}.json"),
+            &format!("fixture-e163-v{version}"),
+        )
+    });
+    let row_at = |id: &str| {
+        let original = &book["cuts"][id];
+        json!({
+            "sequence":1,"consumer_scope":"fixture-case","evidence_cut":id,"delivery_attempt":"first",
+            "envelope":{
+                "event_id":original["cut"]["occurrence"],"event_kind":original["event_kind"],
+                "schema_version":original["schema_version"],"producer":"ix-build requester/queue",
+                "producer_identity":original["producer"],"subject_kind":"build_request","subject_id":original["subject"],
+                "subject_revision":original["subject_revision"],"occurred_at":original["occurred_at"],"observed_at":original["observed_at"],
+                "authority_reference":original["event_authority"],
+                "model_revision":{"kind":"model_revision","issuer":"ix://factory-fixture/consumer/M43Fixture","issued_id":suite.revision},
+                "correlation_id":"build-fixture","causation_event_id":original["causation"],
+                "evidence_references":[original["event_authority"]],"payload":original["payload"]
+            },
+            "observed":{"decision":"move","row":"M43-T01","state":"Received","effects":[],"emitted_events":[],"obligations":[]},
+            "new_move":"M43-T01","new_effects":[]
+        })
+    };
+    let run = |row| {
+        suite.command("replay").arg(&consumer).arg(suite.write("version-trace",&json!({
+        "model":suite.pin("consumer","M43Fixture"),"policy":policy,"stream":"fixture/build","consumer_scope":"fixture-case",
+        "evidence_source":artifact(owner,"version-evidence.json","fixture-version-evidence"),"event_authorities":authorities,
+        "initial_state":"Pending","initial_obligations":[],"rows":[row]
+    }))).output().expect("compare versioned first occurrence")
+    };
+    for id in ["build-cut", "build-cut-v2"] {
+        assert_eq!(success(&run(row_at(id)))["selected"], 1);
+    }
+    let mut changed = row_at("build-cut");
+    changed["envelope"]["schema_version"] = json!("2");
+    let report = diagnostic(&run(changed), "authority");
+    assert_eq!(report["line"], 1);
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("wire version differs from the pinned original cut")
+    );
+    let mut changed = row_at("build-cut");
+    changed["envelope"]["event_kind"] = json!(E010);
+    assert_eq!(diagnostic(&run(changed), "authority")["line"], 1);
 }

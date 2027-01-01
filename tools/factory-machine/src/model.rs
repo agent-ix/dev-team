@@ -219,7 +219,7 @@ impl Machine {
                     && let Some(id) = std::path::Path::new(path)
                         .file_stem()
                         .and_then(|stem| stem.to_str())
-                    && let Ok(source) = corpus.read(artifact)
+                    && let Ok(source) = corpus.read_pinned(artifact)
                     && let Some(row) = source
                         .split("- id: ")
                         .skip(1)

@@ -18,9 +18,9 @@ An artifact reference has `repository`, a repository-relative `path`, its
 declared `id`, and an optional full `revision` override. The corpus's shared
 artifacts are dev-team FR-020, FR-1546 and `factory-event-envelope`. The
 catalogue and owner binding records are read from their pinned Git blobs.
-For Quire extraction, the tool verifies the exposed specification trees
-against Git before and after extraction. Pin each member to the tree visible
-in its working directory.
+The tool materializes private, specification-only snapshots from the selected
+Git trees and passes those paths to Quire. A corpus member's working files
+can differ from its selected revision.
 
 A machine JSON has an `artifact` and an optional `policy` artifact owned by
 the machine repository. The policy declares obligation changes in `rows`
@@ -51,9 +51,10 @@ constructs complete invocations for every command.
   actor authority, consumers and applicable envelope coordinates. The codec
   must bind the same schema and version and supply its closed payload schema.
   Distinct typed version declarations can mark their canonical event and wire
-  version in `factory_payload`. For an owner-approved historical canonical
-  declaration, pin the exact schema revision and provide a corpus member at
-  that source revision for Quire. See the [published E141 example](tests/fixtures/authority/e141.json)
+  version in `factory_payload`. A multiversion schema requires an exact
+  version marker. Canonical event files can use either of the published
+  introductory wire-version statements. For a historical declaration, select
+  the corpus revision that contains its approved schema. See the [published E141 example](tests/fixtures/authority/e141.json)
   and the [versioned E163 fixtures](tests/fixtures/build/authority).
 - `cases` emits the machine, owner policy and recipe identity, row coverage,
   unexercised rows, and inputs and expected outcomes keyed by case ID. An
@@ -71,7 +72,8 @@ constructs complete invocations for every command.
   interprocedural effects require independent coverage.
 - `replay` reads one ordered stream at an exact consumer scope. The trace
   points to the machine's pinned policy, owner evidence book, and event-owner
-  version bindings. Before novel selection it checks the whole envelope,
+  version bindings. Before novel selection it joins the envelope kind and
+  wire version to the pinned original cut, then checks the whole envelope,
   payload, producer and original cut. Guard facts, actor authorization,
   terminal assertions and declared wait readbacks must match the recorded cut.
   A selected row with effect permissions needs an owner assertion of the

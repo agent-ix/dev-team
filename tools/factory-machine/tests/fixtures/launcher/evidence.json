@@ -280,7 +280,9 @@
         "scope": {
           "id": "fixture-scope"
         }
-      }
+      },
+      "event_kind": "ix://agent-ix/dev-team/E010",
+      "schema_version": "1"
     },
     "cut-complete": {
       "cut": {
@@ -546,7 +548,9 @@
         "scope": {
           "id": "fixture-scope"
         }
-      }
+      },
+      "event_kind": "ix://agent-ix/dev-team/E010",
+      "schema_version": "1"
     }
   },
   "reconciliation": {

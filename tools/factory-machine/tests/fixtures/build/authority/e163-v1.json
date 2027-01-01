@@ -9,8 +9,7 @@
   "payload_schema": {
     "type": "object",
     "required": [
-      "occurred_at",
-      "ticket"
+      "occurred_at"
     ],
     "properties": {
       "occurred_at": {

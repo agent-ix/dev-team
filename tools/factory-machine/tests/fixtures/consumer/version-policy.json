@@ -1,0 +1,9 @@
+{
+  "rows": {},
+  "evidence_owner": "ix://factory-fixture/consumer/receiver_request",
+  "evidence_source": {
+    "repository": "factory-fixture/consumer",
+    "path": "version-evidence.json",
+    "id": "fixture-version-evidence"
+  }
+}

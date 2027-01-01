@@ -1,5 +1,6 @@
 //! Pinned artifact loading through Quire's semantic interface.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
@@ -7,9 +8,10 @@ use std::process::Command;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+use crate::snapshot::{Snapshot, checked_artifact_path, pinned_git};
 use crate::{Code, Finding};
 
-/// An immutable Git repository input and the root to expose to Quire.
+/// An immutable Git repository input.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Repository {
@@ -66,6 +68,8 @@ pub struct Corpus {
     pub catalogue: Artifact,
     /// Expected shared event envelope artifact.
     pub envelope: Artifact,
+    #[serde(skip)]
+    snapshot: OnceCell<Snapshot>,
 }
 
 #[derive(Deserialize)]
@@ -272,11 +276,11 @@ pub(crate) fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, Finding> 
     })
 }
 
-fn input(source: impl Into<String>, reason: impl std::fmt::Display) -> Finding {
+pub(crate) fn input(source: impl Into<String>, reason: impl std::fmt::Display) -> Finding {
     Finding::new(Code::Input, source, 0, reason.to_string())
 }
 
-fn output(command: &mut Command, label: &str) -> Result<Vec<u8>, Finding> {
+pub(crate) fn output(command: &mut Command, label: &str) -> Result<Vec<u8>, Finding> {
     let result = command.output().map_err(|error| input(label, error))?;
     if !result.status.success() {
         return Err(input(
@@ -416,115 +420,16 @@ impl Corpus {
             .collect())
     }
 
-    /// Check every specification file exposed to Quire against Git's selected
-    /// tree. Read identities from the same verified tree.
-    pub(crate) fn spec_index(&self) -> Result<CorpusIndex, Finding> {
-        let mut index: CorpusIndex = BTreeMap::new();
-        for repo in &self.repositories {
-            let tree = output(
-                Command::new("git").arg("-C").arg(&repo.root).args([
-                    "ls-tree",
-                    "-r",
-                    "-z",
-                    &repo.revision,
-                    "--",
-                    "spec",
-                ]),
-                &repo.identity,
-            )?;
-            let tree = String::from_utf8(tree).map_err(|error| input(&repo.identity, error))?;
-            let mut expected = BTreeMap::new();
-            for row in tree.split_terminator('\0') {
-                let (metadata, path) = row
-                    .split_once('\t')
-                    .ok_or_else(|| input(&repo.identity, "invalid Git tree entry"))?;
-                let mut fields = metadata.split_whitespace();
-                if !matches!(fields.next(), Some("100644" | "100755"))
-                    || fields.next() != Some("blob")
-                {
-                    return Err(input(
-                        &repo.identity,
-                        format!("spec/{path} must be a regular pinned file"),
-                    ));
-                }
-                let hash = fields
-                    .next()
-                    .ok_or_else(|| input(&repo.identity, "Git tree entry has no blob ID"))?;
-                expected.insert(PathBuf::from(path), hash);
-            }
-            let mut working = BTreeSet::new();
-            spec_paths(&repo.root, Path::new("spec"), &mut working)
-                .map_err(|error| input(&repo.identity, error))?;
-            if let Some(path) = working.iter().find(|path| !expected.contains_key(*path)) {
-                return Err(Finding::new(
-                    Code::Reference,
-                    format!("{}:{}", repo.identity, path.display()),
-                    0,
-                    "specification file is absent from the selected revision",
-                ));
-            }
-            if let Some(path) = expected.keys().find(|path| !working.contains(*path)) {
-                return Err(Finding::new(
-                    Code::Reference,
-                    format!("{}:{}", repo.identity, path.display()),
-                    0,
-                    "pinned specification file is absent from the working source",
-                ));
-            }
-            let files: Vec<_> = expected.iter().collect();
-            for batch in files.chunks(128) {
-                let hashes = output(
-                    Command::new("git")
-                        .arg("-C")
-                        .arg(&repo.root)
-                        .args(["hash-object", "--no-filters", "--"])
-                        .args(batch.iter().map(|(path, _)| path)),
-                    &repo.identity,
-                )?;
-                let hashes =
-                    String::from_utf8(hashes).map_err(|error| input(&repo.identity, error))?;
-                if hashes.lines().count() != batch.len() {
-                    return Err(input(
-                        &repo.identity,
-                        "Git returned an incomplete blob inventory",
-                    ));
-                }
-                for ((path, pinned), actual) in batch.iter().zip(hashes.lines()) {
-                    let label = format!("{}:{}", repo.identity, path.display());
-                    if **pinned != actual {
-                        return Err(Finding::new(
-                            Code::Reference,
-                            label,
-                            0,
-                            "specification bytes differ from the selected revision",
-                        ));
-                    }
-                    if !path
-                        .extension()
-                        .is_some_and(|ext| matches!(ext.to_str(), Some("md" | "markdown")))
-                    {
-                        continue;
-                    }
-                    let source = std::fs::read_to_string(repo.root.join(path))
-                        .map_err(|error| input(&label, error))?;
-                    let Some(front) = frontmatter(&source) else {
-                        continue;
-                    };
-                    let parsed: BTreeMap<String, Value> =
-                        yaml_serde::from_str(&front).map_err(|error| input(&label, error))?;
-                    if let (Some(id), Some(kind)) = (
-                        parsed.get("id").and_then(Value::as_str),
-                        parsed.get("type").and_then(Value::as_str),
-                    ) {
-                        index
-                            .entry(qualify(&repo.identity, id))
-                            .or_default()
-                            .push(kind.into());
-                    }
-                }
-            }
+    fn snapshot(&self) -> Result<&Snapshot, Finding> {
+        if let Some(snapshot) = self.snapshot.get() {
+            return Ok(snapshot);
         }
-        Ok(index)
+        let snapshot = Snapshot::load(&self.repositories)?;
+        Ok(self.snapshot.get_or_init(|| snapshot))
+    }
+
+    pub(crate) fn spec_index(&self) -> Result<&CorpusIndex, Finding> {
+        Ok(&self.snapshot()?.index)
     }
 
     /// Return source text only when it matches the pinned Git blob.
@@ -564,20 +469,17 @@ impl Corpus {
 
     pub(crate) fn read_pinned(&self, artifact: &Artifact) -> Result<String, Finding> {
         let repo = self.repository(&artifact.repository)?;
-        if !relative_path(&artifact.path) {
+        if !checked_artifact_path(&artifact.path) {
             return Err(input(
                 artifact.label(),
-                "artifact path must be relative without traversal",
+                "unsafe or unrepresentable artifact path",
             ));
         }
         let prefix = output(
-            Command::new("git")
-                .arg("-C")
-                .arg(&repo.root)
-                .args(["rev-parse", "--show-prefix"]),
+            pinned_git(&repo.root).args(["rev-parse", "--show-prefix"]),
             &repo.identity,
         )?;
-        let prefix = String::from_utf8_lossy(&prefix);
+        let prefix = std::str::from_utf8(&prefix).map_err(|error| input(&repo.identity, error))?;
         let object = format!(
             "{}:{}{}",
             self.revision(artifact)?,
@@ -585,10 +487,7 @@ impl Corpus {
             artifact.path.display()
         );
         let pinned = output(
-            Command::new("git")
-                .arg("-C")
-                .arg(&repo.root)
-                .args(["show", &object]),
+            pinned_git(&repo.root).args(["cat-file", "blob", &object]),
             &artifact.label(),
         )?;
         String::from_utf8(pinned).map_err(|error| input(artifact.label(), error))
@@ -599,7 +498,34 @@ impl Corpus {
         artifact: &Artifact,
         expected_type: &str,
     ) -> Result<Document, Finding> {
-        let source = self.read(artifact)?;
+        if !checked_artifact_path(&artifact.path) || !artifact.path.starts_with("spec") {
+            return Err(input(
+                artifact.label(),
+                "unsafe or unrepresentable specification artifact path",
+            ));
+        }
+        let snapshot = self.snapshot()?;
+        let root = snapshot.roots.get(&artifact.repository).ok_or_else(|| {
+            input(
+                artifact.label(),
+                "repository is outside the selected corpus",
+            )
+        })?;
+        let path = root.join(&artifact.path);
+        let source = std::fs::read_to_string(&path).map_err(|error| {
+            Finding::new(
+                Code::Reference,
+                artifact.label(),
+                0,
+                format!("artifact is unavailable in the pinned specification snapshot: {error}"),
+            )
+        })?;
+        if artifact.revision.is_some() && self.read_pinned(artifact)? != source {
+            return Err(input(
+                artifact.label(),
+                "artifact revision does not match the selected corpus snapshot",
+            ));
+        }
         let front = frontmatter(&source).ok_or_else(|| {
             input(
                 artifact.label(),
@@ -622,20 +548,21 @@ impl Corpus {
             command.arg("--module").arg(&module.root);
         }
         for repo in &self.repositories {
-            command.args([
-                "--repo",
-                &format!("{}={}", repo.identity, repo.root.display()),
-            ]);
+            let root = snapshot.roots.get(&repo.identity).ok_or_else(|| {
+                input(
+                    &repo.identity,
+                    "repository is outside the selected snapshot",
+                )
+            })?;
+            command.args(["--repo", &format!("{}={}", repo.identity, root.display())]);
         }
-        command.arg(
-            self.repository(&artifact.repository)?
-                .root
-                .join(&artifact.path),
-        );
-        self.spec_index()?;
+        command.arg(path);
+        let extracted = output(&mut command, &artifact.label()).map_err(|mut failure| {
+            failure.detail = snapshot.diagnostic(failure.detail);
+            failure
+        })?;
         let mut document: Document =
-            serde_json::from_slice(&output(&mut command, &artifact.label())?)
-                .map_err(|error| input(artifact.label(), error))?;
+            serde_json::from_slice(&extracted).map_err(|error| input(artifact.label(), error))?;
         if let Some(finding) = document.semantic.diagnostics.iter().find(|entry| {
             entry
                 .get("severity")
@@ -645,8 +572,13 @@ impl Corpus {
             return Err(Finding::new(
                 Code::Declaration,
                 artifact.label(),
-                0,
-                finding.to_string(),
+                finding
+                    .pointer("/sourceSpan/startLine")
+                    .or_else(|| finding.get("line"))
+                    .and_then(Value::as_u64)
+                    .and_then(|line| usize::try_from(line).ok())
+                    .unwrap_or_default(),
+                snapshot.diagnostic(finding.to_string()),
             ));
         }
         // Quire can shorten an explicitly qualified edge to its final
@@ -675,7 +607,6 @@ impl Corpus {
                 ));
             }
         }
-        self.spec_index()?;
         document.edges = authored;
         document.payload_binding = fields
             .get("factory_payload")
@@ -691,7 +622,7 @@ impl Corpus {
     }
 }
 
-fn frontmatter(source: &str) -> Option<String> {
+pub(crate) fn frontmatter(source: &str) -> Option<String> {
     let mut lines = source.lines();
     if lines.next()? != "---" {
         return None;
@@ -705,21 +636,4 @@ fn frontmatter(source: &str) -> Option<String> {
         front.push('\n');
     }
     None
-}
-
-fn spec_paths(root: &Path, relative: &Path, files: &mut BTreeSet<PathBuf>) -> std::io::Result<()> {
-    let metadata = std::fs::symlink_metadata(root.join(relative))?;
-    if metadata.is_dir() {
-        for entry in std::fs::read_dir(root.join(relative))? {
-            spec_paths(root, &relative.join(entry?.file_name()), files)?;
-        }
-    } else if metadata.is_file() {
-        files.insert(relative.into());
-    } else {
-        return Err(std::io::Error::other(format!(
-            "unsupported specification path {}",
-            relative.display()
-        )));
-    }
-    Ok(())
 }

@@ -14,6 +14,7 @@ pub mod model;
 pub mod quire;
 /// Offline comparison of recorded occurrences.
 pub mod replay;
+mod snapshot;
 
 use serde::{Deserialize, Serialize};
 

@@ -403,15 +403,24 @@ impl ApprovedEvent {
         let id = entry.event.rsplit('/').next().unwrap_or(&entry.event);
         let canonical_path = PathBuf::from(format!("spec/events/{id}.md"));
         let schema = corpus.extract(&authority.schema, "event")?;
+        let owner_source = corpus.read_pinned(&authority.schema)?;
         let matched = schema
             .payload_binding
             .as_ref()
             .is_some_and(|binding| binding.event == entry.event && binding.version == version);
-        let pinned_artifact = (entry.versions.len() == 1 || authority.schema.revision.is_some())
-            && schema.payload_binding.is_none()
+        let canonical_matches = if schema.payload_binding.is_none()
             && authority.schema.id == id
-            && authority.schema.path == canonical_path;
-        if !matched && !pinned_artifact {
+            && authority.schema.path == canonical_path
+        {
+            match published_wire_version(&owner_source) {
+                Ok(Some(declared)) => declared == version,
+                Ok(None) => entry.versions.len() == 1,
+                Err(()) => false,
+            }
+        } else {
+            false
+        };
+        if !matched && !canonical_matches {
             return Err(issue(
                 Code::Payload,
                 "owner event artifact does not declare the selected kind and version".into(),
@@ -445,8 +454,8 @@ impl ApprovedEvent {
                 "codec declaration disagrees with the exact typed owner schema or version".into(),
             ));
         }
-        let published_schema = published_schema(&corpus.read(&authority.schema)?)
-            .map_err(|detail| issue(Code::Payload, detail))?;
+        let published_schema =
+            published_schema(&owner_source).map_err(|detail| issue(Code::Payload, detail))?;
         let mut required = BTreeSet::new();
         let mut allowed = BTreeSet::new();
         for coordinate in entry
@@ -514,6 +523,46 @@ impl ApprovedEvent {
         }
         Ok(())
     }
+}
+
+fn published_wire_version(source: &str) -> Result<Option<String>, ()> {
+    const PREFIXES: [&str; 2] = [
+        "Payload wire version is ",
+        "The schema below is payload version ",
+    ];
+    let (_, body) = source.split_once("\n---\n").ok_or(())?;
+    let introduction = body.split_once("\n## ").map_or(body, |(intro, _)| intro);
+    let mut found = None;
+    let mut depth = 0;
+    let mut paragraph = false;
+    for (event, span) in Parser::new(introduction).into_offset_iter() {
+        match event {
+            Event::Start(tag) => {
+                if depth == 0 {
+                    paragraph = matches!(tag, Tag::Paragraph);
+                }
+                depth += 1;
+            }
+            Event::End(_) => depth -= 1,
+            Event::Code(version) if paragraph && depth == 1 => {
+                let preceding = introduction.get(..span.start).ok_or(())?;
+                let sentence = preceding.rsplit(['\n', '.']).next().ok_or(())?.trim_start();
+                if PREFIXES.contains(&sentence) {
+                    let continuation = introduction.get(span.end..).ok_or(())?;
+                    if found.is_some()
+                        || !continuation.starts_with('.')
+                        || version.is_empty()
+                        || !version.bytes().all(|byte| byte.is_ascii_digit())
+                    {
+                        return Err(());
+                    }
+                    found = Some(version.into_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(found)
 }
 
 fn published_schema(source: &str) -> Result<Option<Value>, String> {
@@ -677,5 +726,23 @@ impl Exchange {
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ix_trace_rs::trace;
+
+    use super::published_wire_version;
+
+    #[test]
+    #[trace("FR-021-AC-2")]
+    fn canonical_version_reader_accepts_exact_statements_only() {
+        let published = include_str!("../../../spec/events/E318.md");
+        assert_eq!(published_wire_version(published), Ok(Some("2".into())));
+        let historical = "---\nid: E318\n---\n\nPayload wire version is `1`.\n";
+        assert_eq!(published_wire_version(historical), Ok(Some("1".into())));
+        let unmarked = "---\nid: E318\n---\n\n```text\nPayload wire version is `1`.\n```\n";
+        assert_eq!(published_wire_version(unmarked), Ok(None));
     }
 }

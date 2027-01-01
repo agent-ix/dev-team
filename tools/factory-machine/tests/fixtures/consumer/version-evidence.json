@@ -1,0 +1,195 @@
+{
+  "owner": "ix://factory-fixture/consumer/receiver_request",
+  "machine": "ix://factory-fixture/consumer/M43Fixture",
+  "stream": "fixture/build",
+  "consumer_scope": "fixture-case",
+  "initial_state": "Pending",
+  "initial_obligations": [],
+  "cuts": {
+    "build-cut": {
+      "cut": {
+        "id": "build-cut",
+        "occurrence": {
+          "kind": "event",
+          "issuer": "fixture-build",
+          "issued_id": "build-original"
+        },
+        "case": {
+          "kind": "case",
+          "issuer": "ix://factory-fixture/consumer/receiver_request",
+          "issued_id": "build-case"
+        },
+        "case_revision": "case-v1",
+        "session_generation": "session-v1",
+        "principal": {
+          "kind": "principal",
+          "issuer": "ix://factory-fixture/consumer/receiver_request",
+          "issued_id": "receiver"
+        }
+      },
+      "event_kind": "ix://agent-ix/ix-build/E163",
+      "schema_version": "1",
+      "actor": "receiver",
+      "producer": {
+        "kind": "principal",
+        "issuer": "fixture-build",
+        "issued_id": "queue"
+      },
+      "subject": {
+        "kind": "build_request",
+        "issuer": "fixture-build",
+        "issued_id": "build-request"
+      },
+      "subject_revision": {
+        "kind": "revision",
+        "issuer": "fixture-build",
+        "issued_id": "build-v1"
+      },
+      "occurred_at": {
+        "value": "2026-01-01T00:00:00Z",
+        "clock": "fixture-clock"
+      },
+      "observed_at": "2026-01-01T00:00:01Z",
+      "payload": {
+        "occurred_at": "2026-01-01T00:00:00Z"
+      },
+      "event_authority": {
+        "kind": "evidence",
+        "issuer": "fixture-build",
+        "issued_id": "original-auth"
+      },
+      "causation": {
+        "kind": "event",
+        "issuer": "fixture-source",
+        "issued_id": "request"
+      },
+      "coordinates": {},
+      "statements": {
+        "authority": {
+          "owner": "ix://factory-fixture/consumer/receiver_request",
+          "cut": {
+            "id": "build-cut",
+            "occurrence": {
+              "kind": "event",
+              "issuer": "fixture-build",
+              "issued_id": "build-original"
+            },
+            "case": {
+              "kind": "case",
+              "issuer": "ix://factory-fixture/consumer/receiver_request",
+              "issued_id": "build-case"
+            },
+            "case_revision": "case-v1",
+            "session_generation": "session-v1",
+            "principal": {
+              "kind": "principal",
+              "issuer": "ix://factory-fixture/consumer/receiver_request",
+              "issued_id": "receiver"
+            }
+          },
+          "record": {
+            "kind": "evidence",
+            "issuer": "ix://factory-fixture/consumer/receiver_request",
+            "issued_id": "actor-proof"
+          },
+          "value": "true"
+        },
+        "guards": {},
+        "effects": {}
+      }
+    },
+    "build-cut-v2": {
+      "cut": {
+        "id": "build-cut-v2",
+        "occurrence": {
+          "kind": "event",
+          "issuer": "fixture-build",
+          "issued_id": "build-original-v2"
+        },
+        "case": {
+          "kind": "case",
+          "issuer": "ix://factory-fixture/consumer/receiver_request",
+          "issued_id": "build-case"
+        },
+        "case_revision": "case-v1",
+        "session_generation": "session-v1",
+        "principal": {
+          "kind": "principal",
+          "issuer": "ix://factory-fixture/consumer/receiver_request",
+          "issued_id": "receiver"
+        }
+      },
+      "event_kind": "ix://agent-ix/ix-build/E163",
+      "schema_version": "2",
+      "actor": "receiver",
+      "producer": {
+        "kind": "principal",
+        "issuer": "fixture-build",
+        "issued_id": "queue"
+      },
+      "subject": {
+        "kind": "build_request",
+        "issuer": "fixture-build",
+        "issued_id": "build-request"
+      },
+      "subject_revision": {
+        "kind": "revision",
+        "issuer": "fixture-build",
+        "issued_id": "build-v1"
+      },
+      "occurred_at": {
+        "value": "2026-01-01T00:00:00Z",
+        "clock": "fixture-clock"
+      },
+      "observed_at": "2026-01-01T00:00:01Z",
+      "payload": {
+        "occurred_at": "2026-01-01T00:00:00Z"
+      },
+      "event_authority": {
+        "kind": "evidence",
+        "issuer": "fixture-build",
+        "issued_id": "original-auth"
+      },
+      "causation": {
+        "kind": "event",
+        "issuer": "fixture-source",
+        "issued_id": "request"
+      },
+      "coordinates": {},
+      "statements": {
+        "authority": {
+          "owner": "ix://factory-fixture/consumer/receiver_request",
+          "cut": {
+            "id": "build-cut-v2",
+            "occurrence": {
+              "kind": "event",
+              "issuer": "fixture-build",
+              "issued_id": "build-original-v2"
+            },
+            "case": {
+              "kind": "case",
+              "issuer": "ix://factory-fixture/consumer/receiver_request",
+              "issued_id": "build-case"
+            },
+            "case_revision": "case-v1",
+            "session_generation": "session-v1",
+            "principal": {
+              "kind": "principal",
+              "issuer": "ix://factory-fixture/consumer/receiver_request",
+              "issued_id": "receiver"
+            }
+          },
+          "record": {
+            "kind": "evidence",
+            "issuer": "ix://factory-fixture/consumer/receiver_request",
+            "issued_id": "actor-proof"
+          },
+          "value": "true"
+        },
+        "guards": {},
+        "effects": {}
+      }
+    }
+  },
+  "reconciliation": {}
+}

@@ -53,6 +53,8 @@ struct EvidenceBook {
 #[serde(deny_unknown_fields)]
 struct Original {
     cut: Cut,
+    event_kind: String,
+    schema_version: String,
     actor: String,
     producer: Identity,
     subject: Identity,
@@ -443,14 +445,6 @@ pub fn compare(
         })?;
         let value: Value = serde_json::from_str(raw)
             .map_err(|error| failure(Code::Payload, &format!("invalid novel envelope: {error}")))?;
-        let approved = approve(
-            catalogue,
-            corpus,
-            &trace.event_authorities,
-            &envelope,
-            &mut approved_events,
-        )
-        .map_err(|error| failure(error.code, &error.detail))?;
         let original = book
             .cuts
             .get(&record.evidence_cut)
@@ -461,6 +455,22 @@ pub fn compare(
                     "original-cut evidence is absent from the pinned owner book",
                 )
             })?;
+        if envelope.event_kind != original.event_kind
+            || envelope.schema_version != original.schema_version
+        {
+            return Err(failure(
+                Code::Authority,
+                "event kind or wire version differs from the pinned original cut",
+            ));
+        }
+        let approved = approve(
+            catalogue,
+            corpus,
+            &trace.event_authorities,
+            &envelope,
+            &mut approved_events,
+        )
+        .map_err(|error| failure(error.code, &error.detail))?;
         check_original(machine, catalogue, original, approved, &envelope, &value)
             .map_err(|(code, detail)| failure(code, &detail))?;
         let input = SelectionInput {
