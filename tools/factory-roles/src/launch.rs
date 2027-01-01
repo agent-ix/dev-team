@@ -1,0 +1,417 @@
+//! M25 role lane launch and original-resource custody.
+
+use std::collections::BTreeSet;
+
+use ix_trace_rs::implements;
+
+use crate::{Case, Decision, Delivery, Input, Owner, Record, Refusal, issuer, need, receive, same};
+
+/// Declared launcher profile and the exact role-private installation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Home {
+    pub location: String,
+    pub sessions: String,
+    pub board: String,
+    pub relay: String,
+    pub hooks: BTreeSet<String>,
+    pub generator: Record,
+}
+
+/// Exact program, role and protected assignment scope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Scope {
+    pub program: Record,
+    pub role: Record,
+    pub profile: Record,
+    pub lane: String,
+    pub assignment: Assignment,
+}
+
+/// Positive assignment or owner-verified joint absence.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Assignment {
+    Assigned {
+        order: Record,
+        epoch: String,
+        task_kind: Record,
+        case: Record,
+    },
+    Idle { absence: Record, infrastructure: Record },
+}
+
+/// The provider route selected by the protected claim.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Placement {
+    Local,
+    Hosted,
+}
+
+/// Exact provider binding. An existing attachment keeps the same binding.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Native {
+    pub thread: String,
+    pub pane: String,
+    pub process: String,
+    pub generation: String,
+    pub provider_generation: String,
+}
+
+/// The designated adapter's M26-delegated M33 claim.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Claim {
+    pub record: Record,
+    pub launch: String,
+    pub preparation: Record,
+    pub reservation: Option<Record>,
+    pub grant: Record,
+    pub operation: Record,
+    pub fence: Record,
+    pub native: Native,
+    pub placement: Placement,
+    pub expires: u64,
+}
+
+/// Phase-scoped deadline from the original launcher or Runtime authority.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Deadline {
+    pub record: Record,
+    pub launch: String,
+    pub phase: Phase,
+    pub expires: u64,
+}
+
+/// Exact resource and its competent owner.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Residue {
+    pub resource: Record,
+    pub owner: String,
+}
+
+/// M25 lifecycle phases.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Phase {
+    Declared,
+    Prepared,
+    Validating,
+    Starting,
+    Detected,
+    Bound,
+    Verified,
+    Active,
+    Failed,
+    Cleaning,
+    Cleaned,
+}
+
+/// Native launch or read-only attachment selected before admission.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Route {
+    Start,
+    Attach,
+}
+
+/// Protected launch state, including the original launch plan.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct State {
+    pub phase: Phase,
+    pub route: Route,
+    pub scope: Scope,
+    pub home: Home,
+    pub native: Option<Native>,
+    pub claim: Option<Record>,
+    pub residue: BTreeSet<Residue>,
+}
+
+/// Decoded transition inputs. Enter this route only with authenticated owner ingress.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Event {
+    HomePrepared(Home),
+    AssignedAdmission,
+    IdleAdmission,
+    SeatReserved(Record),
+    NativePrepared(Record),
+    Dispatch(Claim),
+    AttachAdmission(Native),
+    Attached(Native),
+    Bound(Native),
+    Registered { native: Native, home: Home, receipt: Record },
+    Activated { native: Native, grant: Record },
+    SessionStart(Native),
+    Deadline(Deadline),
+    CleanupRequested,
+    CleanupUnresolved(Record),
+    CleanupConfirmed(BTreeSet<Residue>),
+}
+
+/// Authenticated owner reads used at the current compare cut.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Evidence {
+    pub scope: Option<Scope>,
+    pub observed_home: Option<Home>,
+    pub preparation: Option<Record>,
+    pub seat: Option<Record>,
+    pub claim: Option<Claim>,
+    pub spent_claim: Option<Record>,
+    pub binding: Option<Native>,
+    pub active_grant: Option<Record>,
+    pub registration: Option<Record>,
+    pub deadline: Option<Deadline>,
+    pub now: Option<u64>,
+    pub residue: Option<BTreeSet<Residue>>,
+    pub dispositions: Option<BTreeSet<Residue>>,
+    pub cleanup_authority: Option<Record>,
+}
+
+/// Intents for the named owner, persisted before any invocation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Effect {
+    RequestAssignedSeat(Scope),
+    Start(Claim),
+    AskRuntimeToStop(Native),
+    RequestOwnerDisposition(Residue),
+    SubmitBoardResidue {
+        original: Record,
+        residue: BTreeSet<Residue>,
+    },
+}
+
+/// Process one managed invocation. A refusal leaves selection with the caller
+/// and cannot start or attach through the manual route.
+pub fn handle(
+    owner: &mut impl Owner<Event, State, Effect, Evidence>,
+    input: &Input<Event>,
+) -> Result<Delivery<State, Effect>, Refusal> {
+    receive(owner, input, transition)
+}
+
+#[implements("FR-1577-AC-1")]
+fn prepared(state: &State, supplied: &Home, evidence: &Evidence) -> Result<(), Refusal> {
+    same(supplied, &state.home)?;
+    same(supplied, need(evidence.observed_home.as_ref())?)?;
+    same(&state.scope, need(evidence.scope.as_ref())?)?;
+    if supplied.sessions == supplied.location || supplied.location.is_empty() {
+        return Err(Refusal::Scope);
+    }
+    Ok(())
+}
+
+#[implements("FR-1577-AC-2")]
+#[implements("FR-1577-AC-6")]
+fn dispatch(
+    subject: &str,
+    state: &State,
+    evidence: &Evidence,
+    claim: &Claim,
+) -> Result<(), Refusal> {
+    same(claim, need(evidence.claim.as_ref())?)?;
+    same(subject, claim.launch.as_str())?;
+    same(&state.scope, need(evidence.scope.as_ref())?)?;
+    same(&claim.preparation, need(evidence.preparation.as_ref())?)?;
+    match state.scope.assignment {
+        Assignment::Assigned { .. } => {
+            same(need(claim.reservation.as_ref())?, need(evidence.seat.as_ref())?)?;
+        }
+        Assignment::Idle { .. } => same(claim.reservation.as_ref(), None)?,
+    }
+    if !matches!(state.route, Route::Start)
+        || state.claim.is_some()
+        || evidence.spent_claim.is_some()
+        || *need(evidence.now.as_ref())? >= claim.expires
+    {
+        return Err(Refusal::Stale);
+    }
+    Ok(())
+}
+
+#[implements("FR-1577-AC-3")]
+#[implements("FR-1577-AC-7")]
+fn native_match(state: &State, native: &Native, evidence: &Evidence) -> Result<(), Refusal> {
+    same(native, need(state.native.as_ref())?)?;
+    same(native, need(evidence.binding.as_ref())?)?;
+    same(&state.scope, need(evidence.scope.as_ref())?)
+}
+
+#[implements("FR-1577-AC-4")]
+#[implements("FR-1577-AC-5")]
+fn uncertain(
+    subject: &str,
+    state: &State,
+    deadline: &Deadline,
+    evidence: &Evidence,
+) -> Result<Decision<State, Effect>, Refusal> {
+    same(deadline, need(evidence.deadline.as_ref())?)?;
+    same(subject, deadline.launch.as_str())?;
+    same(deadline.phase, state.phase)?;
+    if *need(evidence.now.as_ref())? < deadline.expires {
+        return Err(Refusal::Stale);
+    }
+    let mut next = state.clone();
+    next.phase = Phase::Failed;
+    next.residue = need(evidence.residue.as_ref())?.clone();
+    let row = match state.phase {
+        Phase::Declared => "m25_t04_declared_1_1",
+        Phase::Prepared => "m25_t25_prepared_1_1",
+        Phase::Validating => "m25_t25_validating_1_1",
+        Phase::Starting => "m25_t10_starting_1_1",
+        Phase::Detected => "m25_t25_detected_1_1",
+        Phase::Verified => "m25_t25_verified_1_1",
+        _ => return Err(Refusal::NoMove),
+    };
+    let mut decision = Decision::new(row, next).cite(&deadline.record);
+    if row.starts_with("m25_t25_") {
+        decision.effects.push(Effect::SubmitBoardResidue {
+            original: deadline.record.clone(),
+            residue: decision.state.residue.clone(),
+        });
+    }
+    Ok(decision)
+}
+
+fn transition(
+    case: &Case<State>,
+    input: &Input<Event>,
+    evidence: &Evidence,
+) -> Result<Decision<State, Effect>, Refusal> {
+    let state = &case.state;
+    let mut next = state.clone();
+    let idle = matches!(state.scope.assignment, Assignment::Idle { .. });
+    let (row, phase) = match (state.phase, &input.body) {
+        (Phase::Declared, Event::HomePrepared(home)) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            prepared(state, home, evidence)?;
+            ("m25_t03_declared_1_1", Phase::Prepared)
+        }
+        (Phase::Prepared, Event::AssignedAdmission) if !idle && state.route == Route::Start => {
+            issuer(input, "dev-team/launcher", 1)?;
+            prepared(state, &state.home, evidence)?;
+            return Ok(Decision::new(
+                "m25_t05_prepared_1_1",
+                State { phase: Phase::Validating, ..next },
+            )
+            .effect(Effect::RequestAssignedSeat(state.scope.clone())));
+        }
+        (Phase::Prepared, Event::IdleAdmission) if idle && state.route == Route::Start => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            prepared(state, &state.home, evidence)?;
+            ("m25_t32_prepared_1_1", Phase::Validating)
+        }
+        (Phase::Validating, Event::SeatReserved(seat)) if !idle && state.route == Route::Start => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            same(seat, need(evidence.seat.as_ref())?)?;
+            return Ok(Decision::new("m25_t27_validating_1_1", next).cite(seat));
+        }
+        (Phase::Validating, Event::NativePrepared(preparation)) if state.route == Route::Start => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            same(preparation, need(evidence.preparation.as_ref())?)?;
+            prepared(state, &state.home, evidence)?;
+            return Ok(Decision::new("m25_t27_validating_2_1", next).cite(preparation));
+        }
+        (Phase::Validating, Event::Dispatch(claim)) => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            dispatch(&case.subject, state, evidence, claim)?;
+            let row = match (idle, claim.placement) {
+                (false, Placement::Local) => "m25_t06_validating_1_1",
+                (false, Placement::Hosted) => "m25_t06_validating_2_1",
+                (true, Placement::Local) => "m25_t33_validating_1_1",
+                (true, Placement::Hosted) => "m25_t33_validating_2_1",
+            };
+            next.phase = Phase::Starting;
+            next.native = Some(claim.native.clone());
+            next.claim = Some(claim.record.clone());
+            return Ok(Decision::new(row, next).effect(Effect::Start(claim.clone()))
+                .cite(&claim.record).cite(&claim.grant).cite(&claim.preparation));
+        }
+        (Phase::Prepared, Event::AttachAdmission(native)) if !idle && state.route == Route::Attach => {
+            issuer(input, "dev-team/launcher", 1)?;
+            prepared(state, &state.home, evidence)?;
+            same(native, need(evidence.binding.as_ref())?)?;
+            need(evidence.active_grant.as_ref())?;
+            next.native = Some(native.clone());
+            ("m25_t28_prepared_1_1", Phase::Validating)
+        }
+        (Phase::Validating, Event::Attached(native)) if state.route == Route::Attach => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            native_match(state, native, evidence)?;
+            ("m25_t29_validating_1_1", Phase::Detected)
+        }
+        (Phase::Starting, Event::SessionStart(native)) => {
+            issuer(input, "ix-relay/session-start", 1)?;
+            same(native, need(state.native.as_ref())?)?;
+            same(need(state.claim.as_ref())?, need(evidence.spent_claim.as_ref())?)?;
+            ("m25_t09_starting_1_1", Phase::Detected)
+        }
+        (Phase::Detected, Event::Bound(native)) => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            native_match(state, native, evidence)?;
+            let row = match (state.route, idle) {
+                (Route::Attach, _) => "m25_t30_detected_1_1",
+                (Route::Start, true) => "m25_t34_detected_1_1",
+                (Route::Start, false) => "m25_t11_detected_1_1",
+            };
+            (row, Phase::Bound)
+        }
+        (Phase::Bound, Event::Registered { native, home, receipt }) => {
+            issuer(input, "ix-relay/M16", 1)?;
+            native_match(state, native, evidence)?;
+            prepared(state, home, evidence)?;
+            same(receipt, need(evidence.registration.as_ref())?)?;
+            next.phase = Phase::Verified;
+            return Ok(Decision::new("m25_t13_bound_1_1", next).cite(receipt));
+        }
+        (Phase::Verified, Event::Activated { native, grant }) => {
+            issuer(input, "ix-runtime/M26", 1)?;
+            native_match(state, native, evidence)?;
+            same(grant, need(evidence.active_grant.as_ref())?)?;
+            if idle {
+                same(need(state.claim.as_ref())?, need(evidence.spent_claim.as_ref())?)?;
+            }
+            let row = match (state.route, idle) {
+                (Route::Attach, _) => "m25_t31_verified_1_1",
+                (Route::Start, true) => "m25_t35_verified_1_1",
+                (Route::Start, false) => "m25_t15_verified_1_1",
+            };
+            next.phase = Phase::Active;
+            return Ok(Decision::new(row, next).cite(grant));
+        }
+        (_, Event::Deadline(deadline)) => {
+            issuer(input, &deadline.record.issuer, 1)?;
+            return uncertain(&case.subject, state, deadline, evidence);
+        }
+        (Phase::Failed, Event::CleanupRequested) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            let authorization = need(evidence.cleanup_authority.as_ref())?;
+            next.phase = Phase::Cleaning;
+            let mut decision = Decision::new(
+                if state.native.is_some() { "m25_t19_failed_1_1" } else { "m25_t19_failed_2_1" },
+                next,
+            ).cite(authorization);
+            if state.route == Route::Start
+                && let Some(native) = &state.native
+            {
+                decision.effects.push(Effect::AskRuntimeToStop(native.clone()));
+            }
+            decision.effects.extend(state.residue.iter().cloned().map(Effect::RequestOwnerDisposition));
+            return Ok(decision);
+        }
+        (Phase::Cleaning, Event::CleanupUnresolved(receipt)) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            same(receipt, need(evidence.cleanup_authority.as_ref())?)?;
+            return Ok(Decision::new("m25_t21_cleaning_1_1", next)
+                .cite(receipt)
+                .effect(Effect::SubmitBoardResidue {
+                    original: receipt.clone(),
+                    residue: state.residue.clone(),
+                }));
+        }
+        (Phase::Cleaning, Event::CleanupConfirmed(resources)) => {
+            issuer(input, "dev-team/launcher", 1)?;
+            same(resources, &state.residue)?;
+            same(resources, need(evidence.dispositions.as_ref())?)?;
+            next.residue.clear();
+            ("m25_t20_cleaning_1_1", Phase::Cleaned)
+        }
+        _ => return Err(Refusal::NoMove),
+    };
+    next.phase = phase;
+    Ok(Decision::new(row, next))
+}
