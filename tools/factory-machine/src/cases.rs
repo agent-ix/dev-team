@@ -98,9 +98,7 @@ pub fn generate(machine: &Machine, rules: &ObligationRules) -> Manifest {
             let mut unknown = base.clone();
             unknown.guards.insert((*guard).into(), Truth::Unknown);
             add(&format!("unknown/{guard}"), unknown);
-            for other in
-                guards.range((std::ops::Bound::Excluded(guard), std::ops::Bound::Unbounded))
-            {
+            for other in guards.iter().filter(|other| *other > guard) {
                 let mut overlap = true_input.clone();
                 overlap.guards.insert((*other).into(), Truth::True);
                 add(&format!("overlap/{guard}/{other}"), overlap);

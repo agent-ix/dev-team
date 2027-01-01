@@ -1,7 +1,7 @@
 //! Offline CLI for the factory's shared machine checks.
 
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -56,7 +56,7 @@ fn one(error: Finding) -> Vec<Finding> {
     vec![error]
 }
 
-fn load(corpus: &Corpus, path: &PathBuf) -> Result<(Machine, ObligationRules), Vec<Finding>> {
+fn load(corpus: &Corpus, path: &Path) -> Result<(Machine, ObligationRules), Vec<Finding>> {
     let input: MachineInput = Corpus::json(path).map_err(one)?;
     let machine = Machine::load(corpus, &input.artifact)?;
     let rules = input

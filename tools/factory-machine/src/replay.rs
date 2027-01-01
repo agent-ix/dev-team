@@ -132,7 +132,7 @@ pub fn compare(
     let mut occurrences = BTreeMap::<(&str, Identity), (&str, Outcome)>::new();
     let mut previous_sequence: Option<u64> = None;
     for (index, record) in trace.rows.iter().enumerate() {
-        let failure = |code, detail| {
+        let failure = |code, detail: &str| {
             Finding::new(
                 code,
                 &trace.stream,

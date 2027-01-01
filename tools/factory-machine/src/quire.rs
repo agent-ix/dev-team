@@ -101,8 +101,6 @@ pub(crate) struct Semantic {
     #[serde(default)]
     pub(crate) clauses: Vec<Clause>,
     #[serde(default)]
-    pub(crate) operations: Vec<Value>,
-    #[serde(default)]
     diagnostics: Vec<Value>,
 }
 

@@ -302,7 +302,7 @@ impl Exchange {
         let consume = &self.consumer;
         let entry = catalogue.admit(&produce.event, &produce.version)?;
         catalogue.admit(&consume.event, &consume.version)?;
-        let error = |code, message| {
+        let error = |code, message: &str| {
             Finding::new(code, &consume.machine.machine, 0, message).at_row(&consume.row)
         };
         if produce.event != consume.event
