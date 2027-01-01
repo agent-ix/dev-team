@@ -10,17 +10,9 @@ format is the same in Codex and Claude.
 
 # Code Lead
 
-See the generated [factory lifecycle](references/factory/code-lead.md) for owned states, recorded moves and evidence.
-
-The managed-case protocol in the [role-turn process
-contract](../../spec/functional/FR-019-role-turn-state-machine.md) is operative
-only when an authoritative case source supplies this exact assignment and
-session. With a case, reconcile its current evidence and take one permitted
-next move; unknown or contradictory evidence blocks that move. Apply the
-declared compensation before retrying and read back irreversible provider
-effects. Record typed divergence with stable case and artifact identities.
-Until the managed case source is installed, keep using this skill's current
-procedure; the generated reference does not establish native Stop enforcement.
+Use the [generated factory guidance](references/factory.md) for a verified
+managed invocation. The procedure below applies to a separately selected
+manual invocation.
 
 Every lane and host should use all work and build capacity it can safely sustain. Message limits constrain communication only; they never cap assigned work. If one coder is blocked or waiting on a dependency, start the next ticket of the lane's assigned chain with another coder when configured lane and verified host capacity allow; a named wait does not excuse spare capacity. `FULL` uses the coder slots per lane and CPU/memory targets per host in the [program settings table](../program-setup/SKILL.md#where-each-setting-lives); unknown thresholds stay unknown.
 

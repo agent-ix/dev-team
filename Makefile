@@ -1,5 +1,5 @@
 IX_BOARD ?= ix-board
-KB_LIFECYCLE_ROOT ?= ../kb
+FACTORY_OWNER_REPOS ?= ..
 
 .PHONY: check-skills check-lifecycle-skills check-release-skills
 
@@ -11,7 +11,7 @@ check-skills:
 	python3 -m unittest tests.test_role_agents
 
 check-lifecycle-skills:
-	$(PYTHON) "$(KB_LIFECYCLE_ROOT)/scripts/export_lifecycle_execution.py" --check --role-specs spec/roles --skills skills/code-lead/references/factory
+	cargo run --manifest-path tools/factory-roles/Cargo.toml --locked -- --check "$(CURDIR)" "$(FACTORY_OWNER_REPOS)"
 
 check-release-skills: check-lifecycle-skills check-skills
 

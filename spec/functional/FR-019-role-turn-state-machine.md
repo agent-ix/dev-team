@@ -1,6 +1,6 @@
 ---
 id: FR-019
-title: Drive coordinator, code lead, coder and reviewer turns from verified process state
+title: Drive planner, coordinator, code lead, coder and reviewer turns from verified process state
 type: FR
 relationships:
   - target: ix://agent-ix/dev-team/US-002
@@ -16,7 +16,7 @@ relationships:
 
 ## Description
 
-The coordinator, code lead, coder and reviewer SHALL take each turn from the
+The planner, coordinator, code lead, coder and reviewer SHALL take each turn from the
 current state of the exact assigned process case. The case lifecycle is the
 source of allowed moves. A role skill SHALL expose the role's owned states,
 permitted moves, required evidence and the procedure for producing the next
@@ -159,10 +159,13 @@ weaken a qualified control; unknown evidence cannot qualify a type.
 
 | Role | Lifecycle | Turn state and next move source |
 |---|---|---|
+| Planner | Board M01–M05 | Current governed intake, design, program, plan or grant case at its pinned revision. |
 | Coordinator | `SM-CODE-FACTORY-COORDINATOR` | Pinned program and coordinator case; current inventory, emitted actions, decisions and live resume evidence. |
 | Code lead | `SM-CODE-FACTORY-CHANGE` | Assigned change case; current ticket readiness, lane reservation, exact PR head, review/disposition evidence and merge authority. |
 | Coder | `SM-CODE-FACTORY-CHANGE` | Assigned change case owned by the coder; current worktree, native session generation, exact pushed head and required check receipts. |
 | Reviewer | `SM-CODE-FACTORY-REVIEW` | Assigned review case; exact current head, reviewer assignment, required method and attributed review artifact. |
+
+The planner, coordinator, code lead, coder and reviewer each load the generated `references/factory.md` from their installed role skill. The launcher selects only the reference for the exact declared and verified native profile. Managed guidance uses Runtime M29 and M30, with Board and other owners supplying the protected lifecycle moves and receipts. An observed receipt grants no executable capability. Managed launch or attach refusal ends that invocation. Native managed Stop requires the exact allowing Runtime decision.
 
 The reviewer is complete only for the assigned head and requested method after
 its typed review record is read back. A later head is a separate review state
@@ -255,7 +258,7 @@ coordinator decision through the configured relay and continue eligible work.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-019-AC-1 | Each of the four generated role references identifies its lifecycle, owned states, permitted moves and evidence source. For one immutable case revision and evidence snapshot, selection returns `unknown` with no side effect for any unknown potentially applicable guard; the sole move for exactly one true guard; and `ambiguous` with no side effect for multiple true guards. A verified terminal predicate with all obligations settled and no unknown guard yields `terminal` after any live resume is withdrawn by an authorized move, read back and re-evaluated on a fresh revision. A nonterminal registered resume yields `waiting`. No matching transition with neither terminal nor wait yields `no_applicable_transition`; matching transitions with only false guards and neither terminal nor wait yield `blocked`. | Inspection plus transition-selection tests |
+| FR-019-AC-1 | Each of the five generated role references identifies its lifecycle, owned states, executable moves, observed receipts and evidence sources. The renderer verifies each binding against an immutable governing owner revision, exact lifecycle row, role capability and command or event producer. Missing command authority leaves that binding unavailable. Installed references reproduce byte for byte from the same inputs. For one immutable case revision and evidence snapshot, selection returns `unknown` with no side effect for any unknown potentially applicable guard; the sole move for exactly one true guard; and `ambiguous` with no side effect for multiple true guards. A verified terminal predicate with all obligations settled and no unknown guard yields `terminal` after any live resume is withdrawn by an authorized move, read back and re-evaluated on a fresh revision. A nonterminal registered resume yields `waiting`. No matching transition with neither terminal nor wait yields `no_applicable_transition`; matching transitions with only false guards and neither terminal nor wait yield `blocked`. | Inspection plus transition-selection tests |
 | FR-019-AC-2 | A role with unavailable or contradictory state evidence reports `unknown` and performs no guarded side effect or state advance. | Managed case-controller integration test |
 | FR-019-AC-3 | Refusal, timeout, crash and illegal-stop outcomes each produce the compensation in the table for the original attempt, revision and session generation before retry or reassignment. | Managed case-controller fault-injection test |
 | FR-019-AC-4 | State, authority, scope, evidence, effect and timing divergences are recorded with stable case and artifact identities. One observation retains every supported type; routing uses the stated precedence without erasing classifications; required reconciliation for every type runs even when a stronger qualified control also applies. Enforcement is evaluated independently per qualified type and applies the strongest qualified control. | Typed overlapping-divergence fixtures and live source qualification |

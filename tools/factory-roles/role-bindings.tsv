@@ -1,0 +1,59 @@
+# role	move	owner source	row	binding kind	receipt
+planner	Clarify intake	M01	m01_t03	move	E011
+planner	Accept intake	M01	m01_t10	move	E012
+planner	Fold intake	M01	m01_t09	move	E013
+planner	Dispose of intake	M01	m01_t08	move	E014
+planner	Declare specification	M02	declare	move	E015
+planner	Submit specification for design review	M02	submit_specified	move	E017
+planner	Activate program	M03	m03_t05	move	E023
+planner	Read retired program	M03	m03_t17_01	observed	E025
+planner	Add plan item	M04	m04_t02	move	E026
+planner	Set plan order	M04	m04_t03	move	E027
+planner	Set plan constraints	M04	m04_t04_03	move	E028
+planner	Change plan hold	M04	m04_t09	move	E030
+planner	Read committed successor plan	M04	m04_t13_01	observed	E031
+planner	Approve grant	M05	m05_t03	move	E033
+planner	Read ended grant	M05	m05_t13_01	observed	E037
+coordinator	Begin pass	M07	Begin	move	E051
+coordinator	Record progress	M07	RecordProgress	move	E052
+coordinator	Register pass wait	M07	RecordWait	move	E053
+coordinator	Read pass resume	M07	RecordResume	observed	E054
+coordinator	Settle pass	M07	Settle	move	E055
+coordinator	Pause lane	M09	PauseEnabled	move	E060
+coordinator	Resume lane	M09	ResumePaused	move	E061
+coordinator	Request lane drain	M09	RequestOperatorDrain	move	E062
+coordinator	Read lane retirement	M09	Retire	observed	E064
+coordinator	Request assignment reservation	M12	m12_t02	move	E072
+coordinator	Request transfer	M12	m12_t23c	move	E076
+coordinator	Claim due intervention	M14	m14_t04	move	E086
+code-lead	Read native uptake and adoption	M12	m12_t15n	observed	E075
+code-lead	Dispatch assigned coder	M28	op_m28_t03_01	move	E155
+code-lead	Read verified change start	M06	m06_t07	observed	E040
+code-lead	Freeze candidate for review	M06	m06_t13	move	E041
+code-lead	Register build wait	M24	op_m24_t01_build_input	move	E122
+code-lead	Request review	M45	m45_t001	move	E190
+code-lead	Read recorded review	M45	m45_t006	observed	E191
+code-lead	Request verification of correction	M46	m46_t027	move	E194
+code-lead	Refreeze candidate	M06	m06_t23	move	E043
+code-lead	Request exact merge check	M47	m47_t001	move	E198
+code-lead	Request authorized pinned merge	M47	m47_t018	move	E201
+code-lead	Request authorized tracker closure	M48	m48_t14	move	E205
+code-lead	Request scoped cleanup	M49	m49_t10_cleanup	move	E207
+code-lead	Read assignment release	M49	m49_t16_ticket	observed	E208
+code-lead	Block with owner and resume trigger	M06	m06_t33_02	move	E044
+code-lead	Escalate to decision owner	M06	m06_t38_02	move	E046
+code-lead	Read applied owner decision	M06	m06_t40_02	observed	E047
+code-lead	Read return to coordinator	M06	m06_t46_01	observed	E049
+code-lead	Cancel with case authority	M06	m06_t49_02	move	E048
+coder	Read Board-committed worktree binding	M35	m35_t06_created_1_1	observed	E184
+coder	Submit exact verification request	M36	M36_T01_Submitted_Submitted_E403_build_requester	move	E163
+coder	Register build wait	M24	op_m24_t01_build_input	move	E122
+coder	Read build wake	M24	op_m24_t15_01	observed	E126
+coder	Propose finding correction	M46	m46_t001	move	E193
+coder	Report original outcome	M28	op_m28_t12_02	observed	E156
+coder	Request a named block	M06	m06_t33_02	move	E044
+reviewer	Begin assigned examination	M45	m45_t003	move	E190
+reviewer	Submit exact-head assessment	M45	m45_t004	move	E191
+reviewer	Submit finding-bearing assessment	M45	m45_t005	move	E191
+reviewer	Record verified finding disposition	M46	m46_t032	move	E195
+reviewer	Read provider-confirmed supersession	M45	m45_t051	observed	E196
