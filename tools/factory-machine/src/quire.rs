@@ -469,8 +469,9 @@ impl Corpus {
                 .root
                 .join(&artifact.path),
         );
-        let document: Document = serde_json::from_slice(&output(&mut command, &artifact.label())?)
-            .map_err(|error| input(artifact.label(), error))?;
+        let mut document: Document =
+            serde_json::from_slice(&output(&mut command, &artifact.label())?)
+                .map_err(|error| input(artifact.label(), error))?;
         if let Some(finding) = document.semantic.diagnostics.iter().find(|entry| {
             entry
                 .get("severity")
@@ -484,6 +485,33 @@ impl Corpus {
                 finding.to_string(),
             ));
         }
+        // Quire can shorten an explicitly qualified edge to its final
+        // component. Keep the authored reference for resolution.
+        let authored = fields
+            .get("relationships")
+            .map_or_else(
+                || Ok(Vec::<Edge>::new()),
+                |value| serde_json::from_value(value.clone()),
+            )
+            .map_err(|error| input(artifact.label(), error))?;
+        for edge in authored
+            .iter()
+            .filter(|edge| matches!(edge.kind.as_str(), "consumes" | "raises" | "uses_envelope"))
+        {
+            let short = edge.target.rsplit('/').next().unwrap_or(&edge.target);
+            if !document.edges.iter().any(|extracted| {
+                extracted.kind == edge.kind
+                    && (extracted.target == edge.target || extracted.target == short)
+            }) {
+                return Err(Finding::new(
+                    Code::Reference,
+                    artifact.label(),
+                    0,
+                    format!("Quire omitted {} {}", edge.kind, edge.target),
+                ));
+            }
+        }
+        document.edges = authored;
         Ok(document)
     }
 

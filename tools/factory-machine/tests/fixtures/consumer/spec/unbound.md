@@ -34,7 +34,6 @@ operating_contract:
 ### hold
 
 Wait for another event.
-; /^| Pending | Received | receive | | |$/a| Pending | Pending | hold | | |
 ### receive
 
 Accept the correlated fixture event.
@@ -51,3 +50,4 @@ Accept the correlated fixture event.
 | From | To | Trigger | Guard | Emits |
 |---|---|---|---|---|
 | Pending | Received | receive | | |
+| Pending | Pending | hold | | |
