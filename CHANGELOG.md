@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.1
 
 - The Communication section of the coordinator, code lead, team planner, coder
   and reviewer skills states that its rules are mandatory for every message to another agent.
