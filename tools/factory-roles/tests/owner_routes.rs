@@ -839,8 +839,36 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         .command
         .as_mut()
         .unwrap()
+        .receipt = "ix://agent-ix/ix-runtime/E041".into();
+    assert_eq!(
+        guidance::selected_move(&mut owner, &turn, &operations),
+        Err(Refusal::Scope)
+    );
+    owner
+        .selection
+        .as_mut()
+        .unwrap()
+        .command
+        .as_mut()
+        .unwrap()
         .receipt = "ix://agent-ix/ix-board/E041".into();
     assert!(guidance::selected_move(&mut owner, &turn, &operations).is_ok());
+    let coder = Turn {
+        role: Role::Coder,
+        ..turn.clone()
+    };
+    owner.turn = coder.clone();
+    owner.selection.as_mut().unwrap().turn = coder.clone();
+    assert_eq!(
+        guidance::selected_move(&mut owner, &coder, &operations),
+        Err(Refusal::NoMove)
+    );
+    owner.selection.as_mut().unwrap().row = "m35_t06_created_1_1".into();
+    assert_eq!(
+        guidance::selected_move(&mut owner, &coder, &operations),
+        Err(Refusal::NoMove)
+    );
+    owner.turn = turn.clone();
     let request = record("native/stop", "E209");
     assert_eq!(
         guidance::allow_stop(&mut owner, &turn, &request),
@@ -872,18 +900,6 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
     let repos = std::env::var_os("FACTORY_OWNER_REPOS").expect("owner repositories");
     let repos = Path::new(&repos);
     let rows = renderer::table_rows(&root, repos, "M25").unwrap();
-    for (machine, rust) in [
-        ("M25", include_str!("../src/launch.rs")),
-        ("M35", include_str!("../src/worktree.rs")),
-        ("M67", include_str!("../src/assessment.rs")),
-    ] {
-        for row in renderer::table_rows(&root, repos, machine).unwrap().keys() {
-            assert!(
-                rust.contains(&format!("\"{row}\"")),
-                "{machine} row {row} has no named Rust route"
-            );
-        }
-    }
     for (row, idle, placement) in [
         ("m25_t06_validating_1_1", false, m25::Placement::Local),
         ("m25_t06_validating_2_1", false, m25::Placement::Hosted),
@@ -909,18 +925,61 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
     let second = renderer::render(&root, repos).unwrap();
     assert_eq!(first, second);
     assert_eq!(first.len(), 5);
-    let code_lead = &first[Path::new(Role::CodeLead.installed())];
-    let reviewer = &first[Path::new(Role::Reviewer.installed())];
-    assert!(
-        code_lead
-            .lines()
-            .any(|line| line.contains("E040 | Observe only"))
-    );
-    assert!(
-        reviewer
-            .lines()
-            .any(|line| line.contains("E196 | Observe only"))
-    );
+    let actual: BTreeSet<_> = qualified_guide_rows(&first)
+        .into_iter()
+        .map(|row| {
+            format!(
+                "{}\t{}\t{}\t{}",
+                row.role, row.operation, row.receipt, row.mode
+            )
+        })
+        .collect();
+    let independently_expected: BTreeSet<_> = include_str!("qualified-guides.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(actual, independently_expected);
+}
+
+struct QualifiedGuideRow<'a> {
+    role: &'static str,
+    operation: &'a str,
+    source: &'a str,
+    receipt: &'a str,
+    mode: &'static str,
+}
+
+fn qualified_guide_rows(
+    guides: &BTreeMap<std::path::PathBuf, String>,
+) -> Vec<QualifiedGuideRow<'_>> {
+    let mut rows = Vec::new();
+    for role in Role::ALL {
+        for line in guides[Path::new(role.installed())].lines() {
+            let fields: Vec<_> = line.trim_matches('|').split('|').map(str::trim).collect();
+            let [_, reference, _, receipt, mode] = fields.as_slice() else {
+                continue;
+            };
+            let mode = match *mode {
+                "Observe only" => "observation",
+                "Use only the current authorized owner command" => "command",
+                _ => continue,
+            };
+            let (operation, url) = reference
+                .strip_prefix('[')
+                .unwrap()
+                .split_once("](")
+                .unwrap();
+            rows.push(QualifiedGuideRow {
+                role: role.name(),
+                operation,
+                source: url.strip_suffix(')').unwrap(),
+                receipt,
+                mode,
+            });
+        }
+    }
+    rows
 }
 
 #[test]
@@ -1010,7 +1069,7 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
     use factory_machine::Code;
     use factory_machine::model::{Machine, Policy};
     use factory_machine::quire::{Artifact, Corpus};
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let owners = std::path::PathBuf::from(
@@ -1090,26 +1149,11 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
         })
         .collect();
     let scenarios = [
-        (
-            "M25",
-            "role-lane-launch/machine_m25.md",
-            "m25_t06_validating_1_1",
-            "FR-1577-AC-2",
-        ),
-        (
-            "M35",
-            "worktree-candidate/machine_m35.md",
-            "m35_t21_mergeobserved_1_1",
-            "FR-1596-AC-3",
-        ),
-        (
-            "M67",
-            "assessment/machine_m67.md",
-            "m67_t09_drafted_1_1",
-            "FR-1622-AC-2",
-        ),
+        ("M25", "role-lane-launch/machine_m25.md", LAUNCH_ROWS),
+        ("M35", "worktree-candidate/machine_m35.md", WORKTREE_ROWS),
+        ("M67", "assessment/machine_m67.md", ASSESSMENT_ROWS),
     ];
-    for (machine, path, row, criterion) in scenarios {
+    for (machine, path, required) in scenarios {
         let artifact = Artifact {
             repository: "agent-ix/dev-team".into(),
             path: format!("spec/machines/{path}").into(),
@@ -1121,12 +1165,14 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
         match Machine::load(&corpus, &artifact) {
             Ok(model) => {
                 let manifest = factory_machine::cases::generate(&model, &Policy::default());
-                assert!(
-                    manifest
-                        .cases
-                        .iter()
-                        .any(|case| case.expected.row.as_deref() == Some(row))
-                );
+                for row in required {
+                    assert!(
+                        manifest
+                            .cases
+                            .iter()
+                            .any(|case| case.expected.row.as_deref() == Some(row))
+                    );
+                }
             }
             Err(findings) => {
                 assert!(
@@ -1144,138 +1190,78 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                 );
             }
         }
-        let path = snapshot_roots[0].1.join(&artifact.path);
-        let mut command = Command::new(&corpus.quire);
-        command.args(["--diagnostics-format", "json", "extract", "--semantic"]);
-        for module in &corpus.modules {
-            command.arg("--module").arg(&module.root);
-        }
-        for (identity, directory) in &snapshot_roots {
-            command
-                .arg("--repo")
-                .arg(format!("{identity}={}", directory.display()));
-        }
-        let output = command.arg(path).output().unwrap();
-        assert!(
-            output.status.success(),
-            "{machine}: {}",
-            String::from_utf8_lossy(&output.stderr)
+        let extracted = extract_owner(
+            &corpus,
+            &snapshot_roots,
+            &snapshot_roots[0].1.join(&artifact.path),
         );
-        let extracted: Value = serde_json::from_slice(&output.stdout).unwrap();
-        let operating = extracted["semantic"]["record"]["operating_contract"]["transitions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|binding| binding["id"] == row)
-            .unwrap();
-        let reference = format!("ix://agent-ix/dev-team/{criterion}");
-        assert!(
-            operating["permitted_effects"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|effect| effect.as_str() == Some(&reference))
-        );
-        let expected = extracted["semantic"]["model"]["transitions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|transition| transition["trigger"] == operating["operation"])
-            .unwrap();
-        let actual = match machine {
-            "M25" => {
-                let (mut store, claim) = launch(false, m25::Placement::Local);
-                let event = input(
-                    "ix-runtime/M26",
-                    "dispatch",
-                    m25::Event::Dispatch(Box::new(claim.clone())),
-                );
-                let decision = recorded(m25::handle(&mut store, &event).unwrap());
-                assert_eq!(decision.effects, vec![m25::Effect::Start(claim)]);
-                (
-                    decision.row,
-                    format!("{:?}", decision.state.phase),
-                    decision.emits,
-                    decision.effects.len(),
-                )
-            }
-            "M35" => {
-                let mut store = worktree_store(m35::Phase::MergeObserved);
-                let actual = m35::Merge {
-                    receipt: record("ix-board/github", "provider-merge"),
-                    candidate: candidate(),
-                    commit: "merged".into(),
-                };
-                let disposition = m35::MergeDisposition {
-                    commit: record("ix-board/M31", "commit"),
-                    reported: record("ix-board/M29", "E161"),
-                    intent: record("ix-board/M31", "intent"),
-                    binding: worktree(),
-                    merged: actual.clone(),
-                };
-                store.case.state.merge = Some(actual.clone());
-                store.evidence.merge_readback = Some(actual);
-                store.evidence.merge_disposition = Some(disposition.clone());
-                let event = input(
-                    "ix-board/delivery",
-                    "protected",
-                    m35::Event::ProtectedMerge(disposition),
-                );
-                let decision = recorded(m35::handle(&mut store, &event).unwrap());
-                assert!(decision.effects.is_empty());
-                (
-                    decision.row,
-                    format!("{:?}", decision.state.phase),
-                    decision.emits,
-                    decision.effects.len(),
-                )
-            }
-            _ => {
-                let mut store = assessment();
-                let draft = store.case.state.draft.as_ref().unwrap();
-                store.evidence.review = Some(m67::ReviewReadback {
-                    outcome: m67::Review::Accepted {
-                        draft: draft.record.clone(),
-                    },
-                    outer_draft: draft.record.clone(),
-                    cut: draft.cut.clone(),
-                    receipt: record("reviewer", "review"),
-                    reviewer: Some(principal("reviewer")),
-                    exemption: None,
-                });
-                store.evidence.review_grant =
-                    Some(review_grant(&store.case.state, principal("reviewer")));
-                let event = input(
-                    "reviewer",
-                    "review",
-                    m67::Event::Review(m67::Review::Accepted {
-                        draft: draft.record.clone(),
-                    }),
-                );
-                let decision = recorded(m67::handle(&mut store, &event).unwrap());
-                assert!(decision.effects.is_empty());
-                (
-                    decision.row,
-                    format!("{:?}", decision.state.phase),
-                    decision.emits,
-                    decision.effects.len(),
-                )
-            }
-        };
-        let expected_effects = usize::from(machine == "M25");
-        let check = |actual_row: &str, state: &str, events: &[&str], effects: usize| {
-            row == actual_row
-                && expected["to"] == state
-                && operating["emitted_events"] == json!(events)
-                && effects == expected_effects
-        };
-        assert!(
-            check(actual.0, &actual.1, &actual.2, actual.3),
-            "{machine}: {actual:?}"
-        );
-        assert!(!check(actual.0, "wrong-target", &actual.2, actual.3));
-        assert!(!check(actual.0, &actual.1, &actual.2, actual.3 + 1));
+        verify_extracted_matrix(machine, &extracted, required);
     }
+    let guides = renderer::render(&root, &owners).unwrap();
+    let mut source_cache = BTreeMap::new();
+    for binding in qualified_guide_rows(&guides) {
+        let source = binding.source.strip_prefix("https://github.com/").unwrap();
+        let (identity, artifact) = source.split_once("/blob/").unwrap();
+        let (revision, path) = artifact.split_once('/').unwrap();
+        let pinned = corpus
+            .repositories
+            .iter()
+            .find(|repo| repo.identity == identity)
+            .unwrap();
+        assert_eq!(revision, pinned.revision);
+        let directory = &snapshot_roots
+            .iter()
+            .find(|(member, _)| *member == identity)
+            .unwrap()
+            .1;
+        let extracted = source_cache
+            .entry(binding.source)
+            .or_insert_with(|| extract_owner(&corpus, &snapshot_roots, &directory.join(path)));
+        let operation = binding.operation.split_once(" / ").unwrap().1;
+        let actual = extracted["semantic"]["record"]["operating_contract"]["transitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["operation"] == operation)
+            .unwrap();
+        assert!(
+            actual["event"] == binding.receipt
+                || actual["emitted_events"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|event| event == binding.receipt),
+            "{} {} {}",
+            binding.role,
+            operation,
+            binding.receipt
+        );
+    }
+}
+
+fn extract_owner(
+    corpus: &factory_machine::quire::Corpus,
+    snapshot_roots: &[(String, std::path::PathBuf)],
+    path: &Path,
+) -> serde_json::Value {
+    let mut command = std::process::Command::new(&corpus.quire);
+    command.args(["--diagnostics-format", "json", "extract", "--semantic"]);
+    for module in &corpus.modules {
+        command.arg("--module").arg(&module.root);
+    }
+    for (identity, directory) in snapshot_roots {
+        command
+            .arg("--repo")
+            .arg(format!("{identity}={}", directory.display()));
+    }
+    let output = command.arg(path).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}: {}",
+        path.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
 }
 
 #[test]
@@ -2191,4 +2177,452 @@ fn absent_or_contradictory_governing_cut_prevents_selection_and_effects() {
         assert_eq!(port.selected_reads, 0);
         assert_eq!(port.current, original);
     }
+}
+
+const LAUNCH_ROWS: &[&str] = &[
+    "m25_t03_declared_1_1",
+    "m25_t06_validating_1_1",
+    "m25_t06_validating_2_1",
+    "m25_t33_validating_1_1",
+    "m25_t33_validating_2_1",
+    "m25_t13_bound_1_1",
+    "m25_t25_validating_1_1",
+];
+const WORKTREE_ROWS: &[&str] = &[
+    "m35_t05_reserved_2_1",
+    "m35_t35_reserved_2_1",
+    "m35_t10editing_verifying_1_1",
+    "m35_t21_mergeobserved_1_1",
+    "m35_t41_created_1_1",
+];
+const ASSESSMENT_ROWS: &[&str] = &[
+    "m67_t06_collecting_1_1",
+    "m67_t09_drafted_1_1",
+    "m67_t10_drafted_1_1",
+    "m67_t17_due_1_1",
+];
+
+struct PinnedRow<'a> {
+    id: &'a str,
+    from: &'a str,
+    to: &'a str,
+    emitted: Vec<&'a str>,
+}
+
+fn verify_extracted_matrix(machine: &str, artifact: &serde_json::Value, required: &[&str]) {
+    let authored = artifact["semantic"]["record"]["operating_contract"]["transitions"]
+        .as_array()
+        .unwrap();
+    let quire_rows = artifact["semantic"]["model"]["transitions"]
+        .as_array()
+        .unwrap();
+    let mut exercised = BTreeSet::new();
+    for operation in authored {
+        let id = operation["id"].as_str().unwrap();
+        if !required.contains(&id) {
+            continue;
+        }
+        let graph = quire_rows
+            .iter()
+            .find(|graph| graph["trigger"] == operation["operation"])
+            .unwrap();
+        let pinned = PinnedRow {
+            id,
+            from: graph["from"].as_str().unwrap(),
+            to: graph["to"].as_str().unwrap(),
+            emitted: operation["emitted_events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|event| event.as_str().unwrap().rsplit('/').next().unwrap())
+                .collect(),
+        };
+        match machine {
+            "M25" => replay_launch_case(&pinned),
+            "M35" => replay_worktree_case(&pinned),
+            "M67" => replay_assessment_case(&pinned),
+            _ => panic!("unexpected case source {machine}"),
+        }
+        assert!(exercised.insert(id), "duplicate pinned row {id}");
+    }
+    assert_eq!(exercised, required.iter().copied().collect());
+    eprintln!(
+        "{machine}: {} of {} table rows have independently typed fixtures in this matrix",
+        exercised.len(),
+        authored.len()
+    );
+}
+
+struct ExactOutcome<F> {
+    effects: Vec<F>,
+    evidence: Vec<Record>,
+    refusal: Option<Refusal>,
+    unrelated_effect: F,
+}
+
+fn replay_extracted_case<E, S, F, Q, P>(
+    pinned: &PinnedRow<'_>,
+    mut store: Store<E, S, F, Q>,
+    event: Input<E>,
+    drive: fn(&mut Store<E, S, F, Q>, &Input<E>) -> Result<Delivery<S, F>, Refusal>,
+    phase: fn(&S) -> P,
+    expected: ExactOutcome<F>,
+) where
+    E: Clone + Eq + std::fmt::Debug,
+    S: Clone + Eq + std::fmt::Debug,
+    F: Clone + Eq + std::fmt::Debug,
+    P: std::fmt::Debug,
+{
+    let previous = store.case.state.clone();
+    assert_eq!(
+        format!("{:?}", phase(&previous)),
+        pinned.from,
+        "{}",
+        pinned.id
+    );
+    store.unavailable = true;
+    assert_eq!(drive(&mut store, &event), Err(Refusal::Unknown));
+    assert_eq!(store.case.state, previous);
+    assert!(store.receipts.is_empty());
+    store.unavailable = false;
+    let mut stale = event.clone();
+    stale.revision = "stale".into();
+    assert_eq!(drive(&mut store, &stale), Err(Refusal::Stale));
+    assert_eq!(store.case.state, previous);
+    assert!(store.receipts.is_empty());
+    let decision = recorded(drive(&mut store, &event).unwrap());
+    let matches = |actual: &Decision<S, F>, phase: &str, effects: &[F]| {
+        actual.row == pinned.id
+            && phase == pinned.to
+            && actual.emits == pinned.emitted
+            && actual.effects == effects
+            && actual.evidence == expected.evidence
+            && actual.refusal == expected.refusal
+    };
+    assert!(
+        matches(
+            &decision,
+            &format!("{:?}", phase(&decision.state)),
+            &expected.effects
+        ),
+        "{}: {decision:?}",
+        pinned.id
+    );
+    assert!(!matches(&decision, "wrong-target", &expected.effects));
+    let mut wrong_effect = decision.clone();
+    wrong_effect.effects.push(expected.unrelated_effect);
+    assert!(!matches(&wrong_effect, pinned.to, &expected.effects));
+    let mut wrong_event = decision.clone();
+    wrong_event.emits.push("unallocated-test-event");
+    assert!(!matches(&wrong_event, pinned.to, &expected.effects));
+    assert_eq!(
+        drive(&mut store, &event),
+        Ok(Delivery::Replayed(decision.clone()))
+    );
+    assert_eq!(drive(&mut store, &stale), Err(Refusal::Conflict));
+    assert_eq!(store.case.state, decision.state);
+    assert_eq!(store.receipts.len(), 1);
+}
+
+fn replay_launch_case(pinned: &PinnedRow<'_>) {
+    use m25::{Effect, Event, Phase, Placement};
+    let idle = pinned.id.starts_with("m25_t33_");
+    let placement = if pinned.id.ends_with("_2_1") {
+        Placement::Hosted
+    } else {
+        Placement::Local
+    };
+    let (mut store, claim) = launch(idle, placement);
+    let (event, effects, evidence) = match pinned.id {
+        "m25_t03_declared_1_1" => {
+            store.case.state.phase = Phase::Declared;
+            (
+                input("dev-team/launcher", "prepared", Event::HomePrepared(home())),
+                vec![],
+                vec![],
+            )
+        }
+        "m25_t13_bound_1_1" => {
+            store.case.state.phase = Phase::Bound;
+            store.case.state.native = Some(native());
+            store.evidence.binding = Some(native());
+            let receipt = record("ix-relay/M16", "E113");
+            store.evidence.registration = Some(receipt.clone());
+            let clock = verification_fixture(&mut store, &receipt);
+            store.case.state.verification = Some(m25::Verification::Armed(clock.clone()));
+            (
+                input(
+                    "ix-relay/M16",
+                    "E113",
+                    Event::Registered {
+                        native: native(),
+                        home: home(),
+                        receipt: receipt.clone(),
+                    },
+                ),
+                vec![],
+                vec![receipt, clock.deadline.record, clock.attempt],
+            )
+        }
+        "m25_t25_validating_1_1" => {
+            let deadline = m25::Deadline {
+                record: record("dev-team/launcher", "launch-expiry"),
+                launch: "scope".into(),
+                phase: Phase::Validating,
+                expires: 30,
+            };
+            store.evidence.deadline = Some(deadline.clone());
+            store.evidence.now = Some(30);
+            let residue = BTreeSet::from([m25::Residue {
+                resource: record("ix-runtime/M27", "original-seat"),
+                owner: "ix-runtime/M27".into(),
+            }]);
+            store.evidence.residue = Some(residue.clone());
+            (
+                input(
+                    "dev-team/launcher",
+                    "E381",
+                    Event::Deadline(deadline.clone()),
+                ),
+                vec![Effect::SubmitBoardResidue {
+                    original: deadline.record.clone(),
+                    residue,
+                }],
+                vec![deadline.record],
+            )
+        }
+        _ => (
+            input(
+                "ix-runtime/M26",
+                "dispatch",
+                Event::Dispatch(Box::new(claim.clone())),
+            ),
+            vec![Effect::Start(claim.clone())],
+            vec![claim.record, claim.grant, claim.preparation],
+        ),
+    };
+    replay_extracted_case(
+        pinned,
+        store,
+        event,
+        m25::handle,
+        |state| state.phase,
+        ExactOutcome {
+            effects,
+            evidence,
+            refusal: None,
+            unrelated_effect: Effect::RequestAssignedSeat(launch_scope(false)),
+        },
+    );
+}
+
+fn replay_worktree_case(pinned: &PinnedRow<'_>) {
+    use m35::{Effect, Event, Phase};
+    let phase = match pinned.id {
+        "m35_t21_mergeobserved_1_1" => Phase::MergeObserved,
+        "m35_t41_created_1_1" => Phase::Created,
+        "m35_t10editing_verifying_1_1" => Phase::Verifying,
+        _ => Phase::Reserved,
+    };
+    let mut store = worktree_store(phase);
+    let (event, effects, evidence) = match phase {
+        Phase::MergeObserved => {
+            let actual = m35::Merge {
+                receipt: record("ix-board/github", "provider-merge"),
+                candidate: candidate(),
+                commit: "merged".into(),
+            };
+            let disposition = m35::MergeDisposition {
+                commit: record("ix-board/M31", "commit"),
+                reported: record("ix-board/M29", "E161"),
+                intent: record("ix-board/M31", "intent"),
+                binding: worktree(),
+                merged: actual.clone(),
+            };
+            store.case.state.merge = Some(actual.clone());
+            store.evidence.merge_readback = Some(actual);
+            store.evidence.merge_disposition = Some(disposition.clone());
+            (
+                input(
+                    "ix-board/delivery",
+                    "protected",
+                    Event::ProtectedMerge(disposition.clone()),
+                ),
+                vec![],
+                vec![
+                    disposition.merged.receipt,
+                    disposition.commit,
+                    disposition.reported,
+                    disposition.intent,
+                ],
+            )
+        }
+        Phase::Created => {
+            let original = record("ix-board/worktree", "binding-request");
+            store.evidence.binding_request = Some(original.clone());
+            store.evidence.verified_editor = Some(store.case.state.binding.editor.clone());
+            (
+                input(
+                    "ix-board/worktree",
+                    "binding",
+                    Event::CommitBinding(original.clone()),
+                ),
+                vec![Effect::CommitBinding(original.clone())],
+                vec![original],
+            )
+        }
+        Phase::Verifying => {
+            let build = m35::Build {
+                request: record("ix-build/M36", "original-request"),
+                owner: "fixture".into(),
+                operation: record("ix-build/M36", "original-operation"),
+                worktree: worktree(),
+                source: "original-source".into(),
+                execution: None,
+            };
+            let terminal = m35::BuildResult {
+                build: build.clone(),
+                receipt: record("ix-build/result", "E165"),
+                outcome: m35::BuildOutcome::DidNotRun(record(
+                    "ix-build/result",
+                    "proved-no-execution",
+                )),
+            };
+            store
+                .case
+                .state
+                .builds
+                .insert(build.request.clone(), build.clone());
+            store.case.state.resume_after_build = Some(Phase::Editing);
+            store.evidence.original_build = Some(build.clone());
+            store.evidence.terminal_build = Some(terminal.clone());
+            (
+                input(
+                    "ix-build/result",
+                    "E165",
+                    Event::BuildEnded(terminal.clone()),
+                ),
+                vec![],
+                vec![build.request, terminal.receipt],
+            )
+        }
+        _ => {
+            let attempt = record("ix-board/worktree", "original-creation");
+            let absent = pinned.id == "m35_t05_reserved_2_1";
+            let readback = m35::CreationReadback {
+                attempt: attempt.clone(),
+                evidence: record("ix-board/worktree", "creation-expiry"),
+                expiry: 10,
+                disposition: if absent {
+                    m35::CreationDisposition::Absent
+                } else {
+                    m35::CreationDisposition::Possible(BTreeSet::from([record("git", "uncertain")]))
+                },
+            };
+            store.case.state.creation = Some(attempt);
+            store.evidence.creation = Some(readback.clone());
+            store.evidence.now = Some(10);
+            let effects = if absent {
+                vec![]
+            } else {
+                vec![Effect::ReportCreationResidue(readback.clone())]
+            };
+            (
+                input(
+                    "ix-board/worktree",
+                    "expiry",
+                    Event::CreationExpired(readback.clone()),
+                ),
+                effects,
+                vec![readback.evidence],
+            )
+        }
+    };
+    replay_extracted_case(
+        pinned,
+        store,
+        event,
+        m35::handle,
+        |state| state.phase,
+        ExactOutcome {
+            effects,
+            evidence,
+            refusal: None,
+            unrelated_effect: Effect::CommitBinding(record(
+                "ix-board/worktree",
+                "unrelated-binding",
+            )),
+        },
+    );
+}
+
+fn replay_assessment_case(pinned: &PinnedRow<'_>) {
+    use m67::{Event, Phase, Review};
+    let mut store = assessment();
+    let (event, evidence, refusal) = match pinned.id {
+        "m67_t17_due_1_1" => {
+            store.case.state.phase = Phase::Due;
+            let period = store.case.state.period.clone();
+            store.evidence.schedule_due = Some(period.clone());
+            (
+                input("ix-board/M57", "overdue", Event::Overdue(period.clone())),
+                vec![period.deadline],
+                None,
+            )
+        }
+        "m67_t06_collecting_1_1" => {
+            store.case.state.phase = Phase::Collecting;
+            let cut = store.case.state.cut.take().unwrap();
+            (
+                input("assessor", "coverage-unavailable", Event::Seal(cut.clone())),
+                vec![cut.identity],
+                Some(Refusal::Unknown),
+            )
+        }
+        _ => {
+            let draft = store.case.state.draft.as_ref().unwrap().clone();
+            let outcome = if pinned.id == "m67_t09_drafted_1_1" {
+                Review::Accepted {
+                    draft: draft.record.clone(),
+                }
+            } else {
+                Review::ChangesRequested {
+                    draft: draft.record.clone(),
+                }
+            };
+            let reviewer = principal("reviewer");
+            let receipt = record("reviewer", "review");
+            let grant = review_grant(&store.case.state, reviewer.clone());
+            store.evidence.review = Some(m67::ReviewReadback {
+                outcome: outcome.clone(),
+                outer_draft: draft.record,
+                cut: draft.cut.clone(),
+                receipt: receipt.clone(),
+                reviewer: Some(reviewer),
+                exemption: None,
+            });
+            store.evidence.review_grant = Some(grant.clone());
+            (
+                input("reviewer", "review", Event::Review(outcome)),
+                vec![receipt, draft.cut, grant.reviewer.grant, grant.role_binding],
+                None,
+            )
+        }
+    };
+    replay_extracted_case(
+        pinned,
+        store,
+        event,
+        m67::handle,
+        |state| state.phase,
+        ExactOutcome {
+            effects: vec![],
+            evidence,
+            refusal,
+            unrelated_effect: m67::Effect::OfferToDutyOwner(record(
+                "ix-board/M68",
+                "unrelated-artifact",
+            )),
+        },
+    );
 }
