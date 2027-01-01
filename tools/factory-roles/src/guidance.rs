@@ -19,7 +19,11 @@ pub enum Role {
 impl Role {
     /// All generated roles in installation order.
     pub const ALL: [Self; 5] = [
-        Self::Planner, Self::Coordinator, Self::CodeLead, Self::Coder, Self::Reviewer,
+        Self::Planner,
+        Self::Coordinator,
+        Self::CodeLead,
+        Self::Coder,
+        Self::Reviewer,
     ];
 
     /// The role's registered name in the binding manifest.
@@ -99,7 +103,10 @@ pub trait TurnOwner {
 
 /// Choose a generated guide from authenticated runtime scope.
 #[implements("FR-019-AC-1")]
-pub fn installed_guide(owner: &mut impl TurnOwner, expected: &Turn) -> Result<&'static str, Refusal> {
+pub fn installed_guide(
+    owner: &mut impl TurnOwner,
+    expected: &Turn,
+) -> Result<&'static str, Refusal> {
     same(expected, &owner.current()?)?;
     Ok(expected.role.installed())
 }
@@ -131,8 +138,10 @@ pub fn allow_stop(
     same(&result.request, request)?;
     same(result.decision.issuer.as_str(), "ix-runtime/M30")?;
     match result.disposition {
-        StopDisposition::AllowComplete | StopDisposition::AllowWait
-        | StopDisposition::AllowHandoff | StopDisposition::AllowException => Ok(result.disposition),
+        StopDisposition::AllowComplete
+        | StopDisposition::AllowWait
+        | StopDisposition::AllowHandoff
+        | StopDisposition::AllowException => Ok(result.disposition),
         _ => Err(Refusal::NoMove),
     }
 }
@@ -154,11 +163,20 @@ pub(crate) struct Binding {
 }
 
 pub(crate) fn bindings() -> impl Iterator<Item = Binding> {
-    include_str!("../role-bindings.tsv").lines().filter_map(|line| {
-        let fields: Vec<_> = line.split('\t').collect();
-        let [role, label, owner, row, kind, receipt] = fields.as_slice() else {
-            return None;
-        };
-        Some(Binding { role, label, owner, row, kind, receipt })
-    })
+    include_str!("../role-bindings.tsv")
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<_> = line.split('\t').collect();
+            let [role, label, owner, row, kind, receipt] = fields.as_slice() else {
+                return None;
+            };
+            Some(Binding {
+                role,
+                label,
+                owner,
+                row,
+                kind,
+                receipt,
+            })
+        })
 }

@@ -104,6 +104,13 @@ pub struct Receipt<E, S, F> {
     pub result: Result<Decision<S, F>, Refusal>,
 }
 
+/// Result of the owning store's atomic occurrence and revision comparison.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Persisted<E, S, F> {
+    Inserted(Receipt<E, S, F>),
+    Existing(Receipt<E, S, F>),
+}
+
 /// Trusted owner-side storage port. An implementation authenticates its ingress
 /// and reads the case and its evidence at the same immutable cut. Persist
 /// compares the current revision and occurrence together and stores original
@@ -121,7 +128,7 @@ pub trait Owner<E, S, F, Q> {
 
     /// Compare and persist the original receipt and any effect intents. A race
     /// returns the same original receipt or a typed stale/conflicting result.
-    fn persist(&mut self, receipt: Receipt<E, S, F>) -> Result<Receipt<E, S, F>, Refusal>;
+    fn persist(&mut self, receipt: Receipt<E, S, F>) -> Result<Persisted<E, S, F>, Refusal>;
 }
 
 /// The first acceptance of an occurrence and an exact replay are distinguishable
@@ -149,14 +156,19 @@ fn receive<E: Clone + Eq, S, F, Q>(
         return Err(Refusal::Stale);
     }
     let result = select(&case, input, &proof);
-    let receipt = owner.persist(Receipt {
+    let persisted = owner.persist(Receipt {
         original: input.clone(),
         result,
     })?;
-    if receipt.original != *input {
-        return Err(Refusal::Conflict);
+    match persisted {
+        Persisted::Inserted(receipt) if receipt.original == *input => {
+            receipt.result.map(Delivery::Recorded)
+        }
+        Persisted::Existing(receipt) if receipt.original == *input => {
+            receipt.result.map(Delivery::Replayed)
+        }
+        _ => Err(Refusal::Conflict),
     }
-    receipt.result.map(Delivery::Recorded)
 }
 
 fn same<T: PartialEq>(expected: T, actual: T) -> Result<(), Refusal> {

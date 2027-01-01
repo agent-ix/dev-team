@@ -265,11 +265,7 @@ fn qualify_delivery(
 }
 
 #[implements("FR-1596-AC-4")]
-fn qualify_cleanup(
-    state: &State,
-    request: &Cleanup,
-    evidence: &Evidence,
-) -> Result<(), Refusal> {
+fn qualify_cleanup(state: &State, request: &Cleanup, evidence: &Evidence) -> Result<(), Refusal> {
     same(&request.binding, &state.binding)?;
     same(request, need(evidence.authorized_cleanup.as_ref())?)?;
     if state.phase == Phase::DeliveryDisputed
@@ -278,9 +274,11 @@ fn qualify_cleanup(
         return Err(Refusal::Authority);
     }
     let mut unique = BTreeSet::new();
-    if request.resources.iter().any(|resource| {
-        !unique.insert(resource) || request.exclusions.contains(resource)
-    }) {
+    if request
+        .resources
+        .iter()
+        .any(|resource| !unique.insert(resource) || request.exclusions.contains(resource))
+    {
         return Err(Refusal::Scope);
     }
     Ok(())
@@ -333,7 +331,8 @@ fn transition(
             next.phase = Phase::Reserved;
             next.creation = Some(operation.clone());
             return Ok(Decision::new("m35_t02_requested_1_1", next)
-                .cite(operation).effect(Effect::Reserve(reservation.clone())));
+                .cite(operation)
+                .effect(Effect::Reserve(reservation.clone())));
         }
         (Phase::Reserved, Event::Created(checkout)) => {
             issuer(input, "ix-board/worktree", 1)?;
@@ -350,15 +349,26 @@ fn transition(
         (Phase::Created, Event::CommitBinding(binding_request)) => {
             issuer(input, "ix-board/worktree", 1)?;
             same(binding_request, need(evidence.binding_commit.as_ref())?)?;
-            same(&state.binding.editor, need(evidence.verified_editor.as_ref())?)?;
+            same(
+                &state.binding.editor,
+                need(evidence.verified_editor.as_ref())?,
+            )?;
             return Ok(Decision::new("m35_t41_created_1_1", next)
-                .cite(binding_request).effect(Effect::CommitBinding(binding_request.clone())).emit("E184"));
+                .cite(binding_request)
+                .effect(Effect::CommitBinding(binding_request.clone()))
+                .emit("E184"));
         }
         (Phase::Created, Event::Bound(committed)) => {
             issuer(input, "ix-board/worktree", 1)?;
             same(committed, need(evidence.binding_commit.as_ref())?)?;
-            same(&state.binding.editor, need(evidence.verified_editor.as_ref())?)?;
-            same(&state.binding.specification, need(evidence.approved_specification.as_ref())?)?;
+            same(
+                &state.binding.editor,
+                need(evidence.verified_editor.as_ref())?,
+            )?;
+            same(
+                &state.binding.specification,
+                need(evidence.approved_specification.as_ref())?,
+            )?;
             next.phase = Phase::Bound;
             return Ok(Decision::new("m35_t06_created_1_1", next).cite(committed));
         }
@@ -367,11 +377,18 @@ fn transition(
             same(start, need(evidence.case_started.as_ref())?)?;
             ("m35_t07_bound_1_1", Phase::Editing)
         }
-        (phase @ (Phase::Editing | Phase::Published | Phase::Revising | Phase::Verifying), Event::Queue(build)) => {
+        (
+            phase @ (Phase::Editing | Phase::Published | Phase::Revising | Phase::Verifying),
+            Event::Queue(build),
+        ) => {
             issuer(input, "ix-build/M36", 2)?;
             qualify_build(state, build, evidence)?;
             same(build.execution.as_ref(), None)?;
-            if next.builds.insert(build.request.clone(), build.clone()).is_some() {
+            if next
+                .builds
+                .insert(build.request.clone(), build.clone())
+                .is_some()
+            {
                 return Err(Refusal::Conflict);
             }
             if phase != Phase::Verifying {
@@ -426,31 +443,48 @@ fn transition(
                 ("m35_t12verifying_verifying_1_1", Phase::Verifying)
             }
         }
-        (Phase::Published, Event::Freeze(candidate)) | (Phase::Revising, Event::Refreeze(candidate)) => {
+        (Phase::Published, Event::Freeze(candidate))
+        | (Phase::Revising, Event::Refreeze(candidate)) => {
             issuer(input, "ix-board/M06", 1)?;
             same(candidate, need(evidence.current_candidate.as_ref())?)?;
             same(candidate, need(state.candidate.as_ref())?)?;
-            same(&state.binding.specification, need(evidence.approved_specification.as_ref())?)?;
+            same(
+                &state.binding.specification,
+                need(evidence.approved_specification.as_ref())?,
+            )?;
             if !state.builds.is_empty() {
                 return Err(Refusal::Unknown);
             }
             next.phase = Phase::Frozen;
-            let row = if state.phase == Phase::Published { "m35_t15_published_1_1" } else { "m35_t20_revising_1_1" };
+            let row = if state.phase == Phase::Published {
+                "m35_t15_published_1_1"
+            } else {
+                "m35_t20_revising_1_1"
+            };
             return Ok(Decision::new(row, next).cite(need(evidence.protected_freeze.as_ref())?));
         }
         (Phase::Frozen, Event::Supersede(candidate)) => {
             issuer(input, "ix-board/github", 1)?;
             same(candidate, need(evidence.current_candidate.as_ref())?)?;
             let prior = need(state.candidate.as_ref())?;
-            same((&candidate.tenant, &candidate.repository, &candidate.pull),
-                 (&prior.tenant, &prior.repository, &prior.pull))?;
+            same(
+                (&candidate.tenant, &candidate.repository, &candidate.pull),
+                (&prior.tenant, &prior.repository, &prior.pull),
+            )?;
             if prior.head == candidate.head {
                 return Err(Refusal::NoMove);
             }
             next.candidate = Some(candidate.clone());
             ("m35_t18_frozen_1_1", Phase::Revising)
         }
-        (phase @ (Phase::Published | Phase::Frozen | Phase::Revising | Phase::MergeObserved | Phase::DeliveryDisputed), Event::ActualMerge(merged)) => {
+        (
+            phase @ (Phase::Published
+            | Phase::Frozen
+            | Phase::Revising
+            | Phase::MergeObserved
+            | Phase::DeliveryDisputed),
+            Event::ActualMerge(merged),
+        ) => {
             issuer(input, "ix-board/github", 1)?;
             same(merged, need(evidence.merge_readback.as_ref())?)?;
             let candidate = need(state.candidate.as_ref())?;
@@ -481,7 +515,8 @@ fn transition(
                 _ => "m35_t22_revising_1_1",
             };
             next.phase = Phase::DeliveryDisputed;
-            return Ok(Decision::new(row, next).cite(&merged.receipt)
+            return Ok(Decision::new(row, next)
+                .cite(&merged.receipt)
                 .effect(Effect::InvestigateMerge(merged.clone())));
         }
         (Phase::MergeObserved, Event::ProtectedMerge(disposition)) => {
@@ -489,10 +524,15 @@ fn transition(
             qualify_delivery(state, disposition, evidence)?;
             next.phase = Phase::Delivered;
             return Ok(Decision::new("m35_t21_mergeobserved_1_1", next)
-                .cite(&disposition.merged.receipt).cite(&disposition.commit)
-                .cite(&disposition.reported).cite(&disposition.intent));
+                .cite(&disposition.merged.receipt)
+                .cite(&disposition.commit)
+                .cite(&disposition.reported)
+                .cite(&disposition.intent));
         }
-        (phase @ (Phase::MergeObserved | Phase::Releasing | Phase::DeliveryDisputed), Event::Obligation(duty)) => {
+        (
+            phase @ (Phase::MergeObserved | Phase::Releasing | Phase::DeliveryDisputed),
+            Event::Obligation(duty),
+        ) => {
             issuer(input, "ix-board/M14", 1)?;
             same(duty, need(evidence.obligation.as_ref())?)?;
             same(&duty.binding, &state.binding)?;
@@ -512,30 +552,48 @@ fn transition(
                 next.phase = Phase::DeliveryDisputed;
                 return Ok(Decision::new("m35_t22_mergeobserved_2_1", next)
                     .cite(&duty.deadline)
-                    .effect(Effect::InvestigateMerge(need(state.merge.as_ref())?.clone())));
+                    .effect(Effect::InvestigateMerge(
+                        need(state.merge.as_ref())?.clone(),
+                    )));
             }
             return Ok(Decision::new("m35_t28_releasing_1_1", next).cite(&duty.deadline));
         }
         (phase @ (Phase::Delivered | Phase::DeliveryDisputed), Event::RequestCleanup(request)) => {
             let authority = match &request.authority {
-                ReleaseAuthority::CaseRole(authority) | ReleaseAuthority::Dispute(authority) => &authority.issuer,
+                ReleaseAuthority::CaseRole(authority) | ReleaseAuthority::Dispute(authority) => {
+                    &authority.issuer
+                }
                 ReleaseAuthority::BoardRelease(_) => "ix-board/release",
             };
             issuer(input, authority, 1)?;
             qualify_cleanup(state, request, evidence)?;
-            let row = if phase == Phase::Delivered { "m35_t23_delivered_1_1" } else { "m35_t37_deliverydisputed_1_1" };
+            let row = if phase == Phase::Delivered {
+                "m35_t23_delivered_1_1"
+            } else {
+                "m35_t37_deliverydisputed_1_1"
+            };
             next.phase = Phase::Releasing;
             next.cleanup = Some(request.clone());
-            return Ok(Decision::new(row, next).cite(&request.occurrence).effect(Effect::DelegateCleanup(request.clone())));
+            return Ok(Decision::new(row, next)
+                .cite(&request.occurrence)
+                .effect(Effect::DelegateCleanup(request.clone())));
         }
         (Phase::Releasing, Event::ConfirmCleanup(resources)) => {
             issuer(input, "ix-board/worktree", 1)?;
             let request = need(state.cleanup.as_ref())?;
             same(resources, need(evidence.resources.as_ref())?)?;
-            if resources.is_empty() || !resources.iter().map(ResourceDisposition::resource).eq(&request.resources) {
+            if resources.is_empty()
+                || !resources
+                    .iter()
+                    .map(ResourceDisposition::resource)
+                    .eq(&request.resources)
+            {
                 return Err(Refusal::Scope);
             }
-            if resources.iter().any(|item| matches!(item, ResourceDisposition::Preserved { .. })) {
+            if resources
+                .iter()
+                .any(|item| matches!(item, ResourceDisposition::Preserved { .. }))
+            {
                 ("m35_t26_releasing_1_1", Phase::Preserved)
             } else {
                 ("m35_t25_releasing_1_1", Phase::Released)

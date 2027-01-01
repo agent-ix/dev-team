@@ -36,7 +36,10 @@ pub enum Assignment {
         task_kind: Record,
         case: Record,
     },
-    Idle { absence: Record, infrastructure: Record },
+    Idle {
+        absence: Record,
+        infrastructure: Record,
+    },
 }
 
 /// The provider route selected by the protected claim.
@@ -134,8 +137,15 @@ pub enum Event {
     AttachAdmission(Native),
     Attached(Native),
     Bound(Native),
-    Registered { native: Native, home: Home, receipt: Record },
-    Activated { native: Native, grant: Record },
+    Registered {
+        native: Native,
+        home: Home,
+        receipt: Record,
+    },
+    Activated {
+        native: Native,
+        grant: Record,
+    },
     SessionStart(Native),
     Deadline(Deadline),
     CleanupRequested,
@@ -209,7 +219,10 @@ fn dispatch(
     same(&claim.preparation, need(evidence.preparation.as_ref())?)?;
     match state.scope.assignment {
         Assignment::Assigned { .. } => {
-            same(need(claim.reservation.as_ref())?, need(evidence.seat.as_ref())?)?;
+            same(
+                need(claim.reservation.as_ref())?,
+                need(evidence.seat.as_ref())?,
+            )?;
         }
         Assignment::Idle { .. } => same(claim.reservation.as_ref(), None)?,
     }
@@ -286,7 +299,10 @@ fn transition(
             prepared(state, &state.home, evidence)?;
             return Ok(Decision::new(
                 "m25_t05_prepared_1_1",
-                State { phase: Phase::Validating, ..next },
+                State {
+                    phase: Phase::Validating,
+                    ..next
+                },
             )
             .effect(Effect::RequestAssignedSeat(state.scope.clone())));
         }
@@ -318,10 +334,15 @@ fn transition(
             next.phase = Phase::Starting;
             next.native = Some(claim.native.clone());
             next.claim = Some(claim.record.clone());
-            return Ok(Decision::new(row, next).effect(Effect::Start(claim.clone()))
-                .cite(&claim.record).cite(&claim.grant).cite(&claim.preparation));
+            return Ok(Decision::new(row, next)
+                .effect(Effect::Start(claim.clone()))
+                .cite(&claim.record)
+                .cite(&claim.grant)
+                .cite(&claim.preparation));
         }
-        (Phase::Prepared, Event::AttachAdmission(native)) if !idle && state.route == Route::Attach => {
+        (Phase::Prepared, Event::AttachAdmission(native))
+            if !idle && state.route == Route::Attach =>
+        {
             issuer(input, "dev-team/launcher", 1)?;
             prepared(state, &state.home, evidence)?;
             same(native, need(evidence.binding.as_ref())?)?;
@@ -337,7 +358,10 @@ fn transition(
         (Phase::Starting, Event::SessionStart(native)) => {
             issuer(input, "ix-relay/session-start", 1)?;
             same(native, need(state.native.as_ref())?)?;
-            same(need(state.claim.as_ref())?, need(evidence.spent_claim.as_ref())?)?;
+            same(
+                need(state.claim.as_ref())?,
+                need(evidence.spent_claim.as_ref())?,
+            )?;
             ("m25_t09_starting_1_1", Phase::Detected)
         }
         (Phase::Detected, Event::Bound(native)) => {
@@ -350,7 +374,14 @@ fn transition(
             };
             (row, Phase::Bound)
         }
-        (Phase::Bound, Event::Registered { native, home, receipt }) => {
+        (
+            Phase::Bound,
+            Event::Registered {
+                native,
+                home,
+                receipt,
+            },
+        ) => {
             issuer(input, "ix-relay/M16", 1)?;
             native_match(state, native, evidence)?;
             prepared(state, home, evidence)?;
@@ -363,7 +394,10 @@ fn transition(
             native_match(state, native, evidence)?;
             same(grant, need(evidence.active_grant.as_ref())?)?;
             if idle {
-                same(need(state.claim.as_ref())?, need(evidence.spent_claim.as_ref())?)?;
+                same(
+                    need(state.claim.as_ref())?,
+                    need(evidence.spent_claim.as_ref())?,
+                )?;
             }
             let row = match (state.route, idle) {
                 (Route::Attach, _) => "m25_t31_verified_1_1",
@@ -382,15 +416,28 @@ fn transition(
             let authorization = need(evidence.cleanup_authority.as_ref())?;
             next.phase = Phase::Cleaning;
             let mut decision = Decision::new(
-                if state.native.is_some() { "m25_t19_failed_1_1" } else { "m25_t19_failed_2_1" },
+                if state.native.is_some() {
+                    "m25_t19_failed_1_1"
+                } else {
+                    "m25_t19_failed_2_1"
+                },
                 next,
-            ).cite(authorization);
+            )
+            .cite(authorization);
             if state.route == Route::Start
                 && let Some(native) = &state.native
             {
-                decision.effects.push(Effect::AskRuntimeToStop(native.clone()));
+                decision
+                    .effects
+                    .push(Effect::AskRuntimeToStop(native.clone()));
             }
-            decision.effects.extend(state.residue.iter().cloned().map(Effect::RequestOwnerDisposition));
+            decision.effects.extend(
+                state
+                    .residue
+                    .iter()
+                    .cloned()
+                    .map(Effect::RequestOwnerDisposition),
+            );
             return Ok(decision);
         }
         (Phase::Cleaning, Event::CleanupUnresolved(receipt)) => {

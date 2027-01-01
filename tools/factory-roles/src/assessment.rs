@@ -84,9 +84,18 @@ pub struct Draft {
 /// reference, while the owner record provides the cut and exemption reason.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Review {
-    Accepted { draft: Record },
-    ChangesRequested { draft: Record },
-    NotRequired { draft: Record, kind: Record, policy: Record, rule: String },
+    Accepted {
+        draft: Record,
+    },
+    ChangesRequested {
+        draft: Record,
+    },
+    NotRequired {
+        draft: Record,
+        kind: Record,
+        policy: Record,
+        rule: String,
+    },
 }
 
 /// Exact E490 owner readback.
@@ -217,13 +226,19 @@ fn qualify_cut(state: &State, cut: &Cut, evidence: &Evidence) -> Result<(), Refu
     let policies = need(evidence.source_policy.as_ref())?;
     if policies.is_empty()
         || cut.sources.keys().any(|key| !policies.contains_key(key))
-        || cut.gaps.iter().any(|(key, reason)| !policies.contains_key(key) || reason.is_empty())
+        || cut
+            .gaps
+            .iter()
+            .any(|(key, reason)| !policies.contains_key(key) || reason.is_empty())
     {
         return Err(Refusal::Unknown);
     }
     for (key, policy) in policies {
         let source = need(cut.sources.get(key))?;
-        let age = cut.collected_at.checked_sub(source.observed_at).ok_or(Refusal::Stale)?;
+        let age = cut
+            .collected_at
+            .checked_sub(source.observed_at)
+            .ok_or(Refusal::Stale)?;
         if policy.maximum_age == 0
             || policy.denominator == 0
             || age > policy.maximum_age
@@ -278,7 +293,12 @@ fn review(
                 Ok(("m67_t10_drafted_1_1", Phase::Evaluating))
             }
         }
-        Review::NotRequired { draft: inner, kind, policy, rule } => {
+        Review::NotRequired {
+            draft: inner,
+            kind,
+            policy,
+            rule,
+        } => {
             issuer(input, "ix-board/assessment-controller", 1)?;
             let exemption = need(proof.exemption.as_ref())?;
             same(proof.reviewer.as_ref(), None)?;
@@ -311,8 +331,12 @@ fn actions(state: &State, supplied: &[Action], evidence: &Evidence) -> Result<()
             return Err(Refusal::Conflict);
         }
         match &action.disposition {
-            ActionDisposition::Owned { responsible, .. } if responsible.is_empty() => return Err(Refusal::Unknown),
-            ActionDisposition::NoAction(reason) if reason.is_empty() => return Err(Refusal::Unknown),
+            ActionDisposition::Owned { responsible, .. } if responsible.is_empty() => {
+                return Err(Refusal::Unknown);
+            }
+            ActionDisposition::NoAction(reason) if reason.is_empty() => {
+                return Err(Refusal::Unknown);
+            }
             _ => {}
         }
     }
@@ -340,7 +364,9 @@ fn transition(
             if claim.period.start >= claim.period.end || claim.period.end > claim.period.due {
                 return Err(Refusal::Scope);
             }
-            if claim.assessor.identity == state.assessed.identity || claim.assessor.session == state.assessed.session {
+            if claim.assessor.identity == state.assessed.identity
+                || claim.assessor.session == state.assessed.session
+            {
                 return Err(Refusal::Authority);
             }
             next.claim = Some(claim.clone());
@@ -365,7 +391,11 @@ fn transition(
                 if !findings.insert(&finding.id)
                     || finding.support.is_empty()
                     || finding.uncertainty.is_empty()
-                    || finding.support.iter().any(|support| !cut.sources.values().any(|source| &source.observation == support))
+                    || finding.support.iter().any(|support| {
+                        !cut.sources
+                            .values()
+                            .any(|source| &source.observation == support)
+                    })
                 {
                     return Err(Refusal::Scope);
                 }
@@ -379,7 +409,9 @@ fn transition(
             let proof = need(evidence.review.as_ref())?;
             next.review = Some(proof.clone());
             next.phase = phase;
-            return Ok(Decision::new(row, next).cite(&proof.receipt).cite(&proof.cut));
+            return Ok(Decision::new(row, next)
+                .cite(&proof.receipt)
+                .cite(&proof.cut));
         }
         (Phase::Reviewed, Event::Actions(supplied)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;
@@ -390,11 +422,19 @@ fn transition(
         (phase, Event::Publish(publication)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;
             same(publication, need(evidence.publication.as_ref())?)?;
-            same(publication.draft.as_ref(), state.draft.as_ref().map(|draft| &draft.record))?;
-            same(publication.cut.as_ref(), state.cut.as_ref().map(|cut| &cut.identity))?;
+            same(
+                publication.draft.as_ref(),
+                state.draft.as_ref().map(|draft| &draft.record),
+            )?;
+            same(
+                publication.cut.as_ref(),
+                state.cut.as_ref().map(|cut| &cut.identity),
+            )?;
             same(&publication.actions, &state.actions)?;
             match publication.incomplete_reason.as_deref() {
-                None if phase == Phase::ActionsRecorded && publication.unresolved_owners.is_empty() => {
+                None if phase == Phase::ActionsRecorded
+                    && publication.unresolved_owners.is_empty() =>
+                {
                     need(state.review.as_ref())?;
                     next.phase = Phase::Completed;
                     next.published = Some(publication.clone());
@@ -407,7 +447,8 @@ fn transition(
                     if publication.unresolved_owners.values().any(String::is_empty) {
                         return Err(Refusal::Unknown);
                     }
-                    let accounted: BTreeSet<_> = state.actions.iter().map(|action| &action.finding).collect();
+                    let accounted: BTreeSet<_> =
+                        state.actions.iter().map(|action| &action.finding).collect();
                     if let Some(draft) = &state.draft {
                         for finding in &draft.findings {
                             if !accounted.contains(&finding.id)
@@ -428,7 +469,8 @@ fn transition(
                     };
                     next.phase = Phase::Incomplete;
                     next.published = Some(publication.clone());
-                    return Ok(Decision::new(row, next).cite(&publication.record)
+                    return Ok(Decision::new(row, next)
+                        .cite(&publication.record)
                         .effect(Effect::Publish(publication.clone())));
                 }
                 _ => return Err(Refusal::NoMove),

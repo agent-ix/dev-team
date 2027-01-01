@@ -4,6 +4,7 @@
       "name": "code-lead",
       "version": "0.12.2",
       "files": [
+        "references/factory.md",
         "SKILL.md",
         "references/briefs.md",
         "references/churn.md",
@@ -13,10 +14,6 @@
         "references/gate-log.md",
         "references/lead-records.md",
         "references/halt.md",
-        "references/factory/code-lead.md",
-        "references/factory/coder.md",
-        "references/factory/coordinator.md",
-        "references/factory/reviewer.md",
         "scripts/team-gate",
         "tests/team-gate-test.sh"
       ]
@@ -32,6 +29,7 @@
       "name": "coder",
       "version": "0.6.1",
       "files": [
+        "references/factory.md",
         "SKILL.md"
       ]
     },
@@ -39,6 +37,7 @@
       "name": "coordinator",
       "version": "0.5.1",
       "files": [
+        "references/factory.md",
         "SKILL.md",
         "references/coordinator-check.md",
         "references/standing-orders.md",
@@ -103,6 +102,7 @@
       "name": "reviewer",
       "version": "0.6.1",
       "files": [
+        "references/factory.md",
         "SKILL.md"
       ]
     },
@@ -131,6 +131,7 @@
       "name": "team-planner",
       "version": "0.10.2",
       "files": [
+        "references/factory.md",
         "SKILL.md",
         "references/backlog-to-waves.md",
         "references/order-audit.md",

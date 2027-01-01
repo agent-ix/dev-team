@@ -17,17 +17,9 @@ reporting cadence.
 
 # Coder
 
-See the generated [factory lifecycle](../code-lead/references/factory/coder.md) for owned states, recorded moves and evidence.
-
-The managed-case protocol in the [role-turn process
-contract](../../spec/functional/FR-019-role-turn-state-machine.md) is operative
-only when an authoritative case source supplies this exact assignment,
-worktree and session. With a case, reconcile its current evidence and take one
-permitted next move; unknown or contradictory evidence blocks that move. Apply
-the declared compensation before retrying and read back irreversible provider
-effects. Record typed divergence with stable case and artifact identities.
-Until the managed case source is installed, keep using this skill's current
-procedure; the generated reference does not establish native Stop enforcement.
+Use the [generated factory guidance](references/factory.md) for a verified
+managed invocation. The procedure below applies to a separately selected
+manual invocation.
 
 If this plugin is not initialized or an Agent IX command fails, read [the dev-team setup guide](https://github.com/agent-ix/dev-team/blob/main/setup.md) for its prerequisites and local diagnosis.
 
