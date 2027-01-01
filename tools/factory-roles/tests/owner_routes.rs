@@ -1882,7 +1882,7 @@ fn e490_cannot_change_its_original_outcome_or_borrow_another_review_grant() {
         m67::handle(&mut store, &event("missing-grant")),
         Err(Refusal::Unknown)
     );
-    let exact = review_grant(&store.case.state, reviewer);
+    let exact = review_grant(&store.case.state, reviewer.clone());
     let mut wrong = exact.clone();
     wrong.reviewer.session.revision = "other-generation".into();
     store.evidence.review_grant = Some(wrong);
