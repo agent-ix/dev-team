@@ -6,8 +6,8 @@ use factory_roles::guidance::{self, Role, Selection, Stop, StopDisposition, Turn
 use factory_roles::launch as m25;
 use factory_roles::worktree as m35;
 use factory_roles::{
-    Case, Decision, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Record, Refusal,
-    renderer,
+    Admission, Case, Decision, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Record,
+    Refusal, renderer,
 };
 use ix_trace_rs::trace;
 
@@ -16,6 +16,7 @@ struct Store<E, S, F, Q> {
     evidence: Q,
     receipts: Vec<Receipt<E, S, F>>,
     race_receipt: Option<Receipt<E, S, F>>,
+    unavailable: bool,
 }
 
 impl<E, S, F, Q> Store<E, S, F, Q> {
@@ -29,6 +30,7 @@ impl<E, S, F, Q> Store<E, S, F, Q> {
             evidence,
             receipts: Vec::new(),
             race_receipt: None,
+            unavailable: false,
         }
     }
 }
@@ -49,6 +51,9 @@ impl<E: Clone, S: Clone, F: Clone, Q: Clone> Owner<E, S, F, Q> for Store<E, S, F
     }
 
     fn read(&mut self, _: &Input<E>) -> Result<(Case<S>, Q), Refusal> {
+        if self.unavailable {
+            return Err(Refusal::Unknown);
+        }
         Ok((self.case.clone(), self.evidence.clone()))
     }
 
@@ -1999,4 +2004,191 @@ fn completion_requires_each_original_action_owner_readback() {
             m67::Effect::OfferToDutyOwner(publication.record)
         ]
     );
+}
+
+struct Ingress<E, S, F> {
+    approved: E,
+    original: Option<Receipt<E, S, F>>,
+}
+
+impl<E: Clone, S: Clone, F: Clone> Admission<E, S, F, E> for Ingress<E, S, F> {
+    fn original(
+        &mut self,
+        subject: &str,
+        occurrence: &Occurrence,
+    ) -> Result<Option<Receipt<E, S, F>>, Refusal> {
+        Ok(self
+            .original
+            .as_ref()
+            .filter(|receipt| {
+                receipt.original.subject == subject && &receipt.original.occurrence == occurrence
+            })
+            .cloned())
+    }
+
+    fn qualify(&mut self, _: &Input<E>) -> Result<E, Refusal> {
+        Ok(self.approved.clone())
+    }
+
+    fn insert(&mut self, receipt: Receipt<E, S, F>) -> Result<Persisted<E, S, F>, Refusal> {
+        if self.original.is_some() {
+            return Err(Refusal::Conflict);
+        }
+        self.original = Some(receipt.clone());
+        Ok(Persisted::Inserted(receipt))
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-1", "FR-1596-AC-1", "FR-1622-AC-1")]
+fn original_admission_and_redelivery_use_the_protected_source_once() {
+    let declaration = m25::Declaration {
+        scope: launch_scope(false),
+        home: home(),
+        route: m25::Route::Start,
+        preparation_bound: 20,
+    };
+    let event = input("dev-team/launcher", "E380", declaration.clone());
+    let mut launcher = Ingress {
+        approved: declaration.clone(),
+        original: None,
+    };
+    let admitted = recorded(m25::declare(&mut launcher, &event).unwrap());
+    assert_eq!(admitted.row, "M25-T01");
+    assert_eq!(admitted.state.as_ref().unwrap().phase, m25::Phase::Declared);
+    assert_eq!(admitted.state.as_ref().unwrap().native, None);
+    assert_eq!(
+        admitted.evidence,
+        vec![
+            declaration.scope.role.clone(),
+            declaration.scope.profile.clone(),
+            declaration.scope.program.clone()
+        ]
+    );
+    assert!(admitted.effects.is_empty());
+    assert!(admitted.emits.is_empty());
+    assert_eq!(
+        m25::declare(&mut launcher, &event),
+        Ok(Delivery::Replayed(admitted.clone()))
+    );
+    let mut variant = event.clone();
+    variant.body.home.relay = "/fixture/wrong-pin".into();
+    assert_eq!(
+        m25::declare(&mut launcher, &variant),
+        Err(Refusal::Conflict)
+    );
+    let mut denied = Ingress {
+        approved: declaration.clone(),
+        original: None,
+    };
+    let rejection = recorded(m25::declare(&mut denied, &variant).unwrap());
+    assert_eq!(rejection.row, "M25-T02");
+    assert_eq!(rejection.state, None);
+    assert_eq!(rejection.refusal, Some(Refusal::Scope));
+    assert_eq!(rejection.emits, vec!["E381"]);
+    assert!(rejection.effects.is_empty());
+
+    let mut launch = Store::new(
+        admitted.state.unwrap(),
+        m25::Evidence {
+            scope: Some(declaration.scope),
+            observed_home: Some(declaration.home.clone()),
+            ..Default::default()
+        },
+    );
+    let prepared = input(
+        "dev-team/launcher",
+        "home",
+        m25::Event::HomePrepared(declaration.home),
+    );
+    let prepared = recorded(m25::handle(&mut launch, &prepared).unwrap());
+    assert_eq!(prepared.row, "m25_t03_declared_1_1");
+    assert_eq!(prepared.state.phase, m25::Phase::Prepared);
+    assert!(prepared.state.native.is_none());
+    assert!(prepared.effects.is_empty());
+    assert!(prepared.emits.is_empty());
+
+    let original = worktree();
+    let event = input("ix-board/worktree-manager", "E400", original.clone());
+    let mut board = Ingress {
+        approved: original,
+        original: None,
+    };
+    let requested = recorded(m35::request_worktree(&mut board, &event).unwrap());
+    assert_eq!(requested.row, "M35-T01");
+    assert_eq!(requested.state.phase, m35::Phase::Requested);
+    assert!(requested.effects.is_empty());
+    assert!(requested.emits.is_empty());
+    assert_eq!(
+        m35::request_worktree(&mut board, &event),
+        Ok(Delivery::Replayed(requested))
+    );
+
+    let source = assessment().case.state;
+    let declared = m67::Schedule {
+        period: source.period,
+        kind: source.kind,
+        assessment: source.assessment,
+        assessed: source.assessed,
+    };
+    let event = input("ix-board/M57", "E244", declared.clone());
+    let mut scheduler = Ingress {
+        approved: declared,
+        original: None,
+    };
+    let due = recorded(m67::due(&mut scheduler, &event).unwrap());
+    assert_eq!(due.row, "M67-T01");
+    assert_eq!(due.state.phase, m67::Phase::Due);
+    assert!(due.effects.is_empty());
+    assert!(due.emits.is_empty());
+    assert_eq!(
+        m67::due(&mut scheduler, &event),
+        Ok(Delivery::Replayed(due))
+    );
+}
+
+#[test]
+#[trace("FR-019-AC-2")]
+fn absent_or_contradictory_governing_cut_prevents_selection_and_effects() {
+    struct GoverningCase {
+        current: Result<Turn, Refusal>,
+        selected_reads: usize,
+    }
+    impl TurnOwner for GoverningCase {
+        fn current(&mut self) -> Result<Turn, Refusal> {
+            self.current.clone()
+        }
+        fn selected(&mut self) -> Result<Option<Selection>, Refusal> {
+            self.selected_reads += 1;
+            Ok(None)
+        }
+        fn stop(&mut self, _: &Record) -> Result<Option<Stop>, Refusal> {
+            Ok(None)
+        }
+    }
+    let expected = Turn {
+        role: Role::CodeLead,
+        profile: record("ix-runtime/profile", "lead"),
+        case: record("ix-board/M06", "exact-case"),
+        assignment: record("ix-board/M12", "assignment"),
+        generation: record("ix-runtime/M26", "native"),
+    };
+    let alternate = Turn {
+        case: record("ix-board/M06", "foreign-case"),
+        ..expected.clone()
+    };
+    let operations = guidance::VerifiedOperations::default();
+    for current in [Err(Refusal::Unknown), Ok(alternate)] {
+        let mut port = GoverningCase {
+            current,
+            selected_reads: 0,
+        };
+        let original = port.current.clone();
+        assert_eq!(
+            guidance::selected_move(&mut port, &expected, &operations),
+            Err(Refusal::Unknown)
+        );
+        assert_eq!(port.selected_reads, 0);
+        assert_eq!(port.current, original);
+    }
 }

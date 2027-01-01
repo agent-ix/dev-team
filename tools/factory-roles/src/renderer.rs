@@ -363,9 +363,12 @@ pub fn verified_operations(root: &Path, repos: &Path) -> Result<VerifiedOperatio
         .filter_map(|line| {
             let event = line.strip_prefix("| ")?.split_once(' ')?.0;
             event.strip_prefix('E')?.parse::<u16>().ok()?;
-            let canonical = line.split('|').map(str::trim).find(|cell| {
-                cell.starts_with("ix://agent-ix/") && cell.rsplit('/').next() == Some(event)
-            })?;
+            let canonical = line
+                .split('|')
+                .map(|cell| cell.trim().trim_matches('`'))
+                .find(|cell| {
+                    cell.starts_with("ix://agent-ix/") && cell.rsplit('/').next() == Some(event)
+                })?;
             Some((event, canonical))
         })
         .collect();

@@ -101,6 +101,7 @@ pub(crate) enum BindingMode {
 }
 
 /// Immutable capability projection constructed by the pinned owner loader.
+#[derive(Default)]
 pub struct VerifiedOperations(pub(crate) Vec<VerifiedOperation>);
 
 /// Runtime's protected Stop decision and exact custody release disposition.
