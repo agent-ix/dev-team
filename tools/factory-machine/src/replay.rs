@@ -38,6 +38,8 @@ pub struct Trace {
     pub model: ModelPin,
     /// Stable stream identity.
     pub stream: String,
+    /// Exact durable consumer scope for this recording.
+    pub consumer_scope: String,
     /// Source of the original cut and issuer readbacks.
     pub evidence_source: String,
     /// Original state at the beginning of the trace.
@@ -76,6 +78,10 @@ pub struct Recorded {
     pub resume: Resume,
     /// Recorded disposition and resulting effects, state and obligations.
     pub observed: Outcome,
+    /// New transition observed on this delivery, if any.
+    pub new_move: Option<String>,
+    /// Newly issued effects observed on this delivery.
+    pub new_effects: BTreeSet<String>,
 }
 
 #[derive(Default, Debug, Serialize)]
@@ -116,6 +122,7 @@ pub fn compare(
     if trace.model != machine.pin
         || !machine.states.contains(&trace.initial_state)
         || trace.stream.is_empty()
+        || trace.consumer_scope.is_empty()
         || trace.evidence_source.is_empty()
         || trace.rows.is_empty()
     {
@@ -142,7 +149,7 @@ pub fn compare(
         };
         if previous_sequence
             .is_some_and(|previous| previous.checked_add(1) != Some(record.sequence))
-            || record.consumer_scope.is_empty()
+            || record.consumer_scope != trace.consumer_scope
             || record.evidence_cut.is_empty()
             || record.delivery_attempt.is_empty()
         {
@@ -176,6 +183,12 @@ pub fn compare(
             if let Some(field) = first_difference(expected, &record.observed) {
                 return Err(failure(Code::Divergence, field));
             }
+            if record.new_move.is_some() || !record.new_effects.is_empty() {
+                return Err(failure(
+                    Code::Divergence,
+                    "exact replay made a new move or issued new effects",
+                ));
+            }
             report.redelivered += 1;
             continue;
         }
@@ -206,6 +219,12 @@ pub fn compare(
             let mut error = failure(Code::Divergence, field);
             error.row.clone_from(&expected.row);
             return Err(error);
+        }
+        if record.new_move != expected.row || record.new_effects != expected.effects {
+            return Err(failure(
+                Code::Divergence,
+                "new move or newly issued effects differ",
+            ));
         }
         state.clone_from(&expected.state);
         obligations.clone_from(&expected.obligations);

@@ -14,7 +14,7 @@ relationships:
 
 ## Description
 
-The factory machine tools SHALL provide an offline shared model for validation,
+The factory machine tools SHALL use an offline shared model for validation,
 event cross-reference, generated conformance cases, Rust boundary checks and
 recorded trace comparison. The owning repositories retain the machine and event
 declarations. Quire supplies their semantic extraction. The input identifies
@@ -40,8 +40,8 @@ explicit declaration.
 
 The generator and replay comparator SHALL use one pure FR-020 selector with
 explicit guard truth, terminal eligibility, resume status and obligation
-evidence. Generated cases SHALL reference the pinned model and originating rows,
-and an independent reducer SHALL be able to return comparable outcomes.
+evidence. Generated cases SHALL reference the pinned model and originating rows.
+An independent reducer SHALL return outcomes using the generated case interface.
 
 The Rust check SHALL discover protected state definitions, writes and effect
 calls within independently declared source roots and compare the discovered sites
@@ -65,3 +65,10 @@ Effects are data in this tool.
 | FR-021-AC-4 | Select all FR-020-AC-4 outcomes, including unknown alongside true, ambiguity, move, verified terminal, waiting, blocked and no applicable transition. Verify applicable authority and terminal and resume evidence. | Test |
 | FR-021-AC-5 | Discover unauthorized lifecycle writes, competing state types and undeclared effects outside allowed sites in scoped Rust fixtures. Report source locations, governing contract and uncovered syntax. | Test |
 | FR-021-AC-6 | Replay a matching recorded trace and report the first divergent comparison or identity conflict. Exact replay and changes to payload or version under the same identity cause zero new effects or transitions. | Test |
+
+## Dependencies
+
+[FR-020](./FR-020-factory-operating-contract.md) defines selection and original
+event identity. [FR-1546](./FR-1546-factory-event-catalogue.md) defines catalogue
+admission and canonical owner bindings. [FR-023](ix://agent-ix/spec-objects-business/FR-023)
+defines the Quire operating bindings.

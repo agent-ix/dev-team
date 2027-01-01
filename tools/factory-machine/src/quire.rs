@@ -346,6 +346,28 @@ impl Corpus {
             .ok_or_else(|| input(identity, "repository is missing from the pinned corpus"))
     }
 
+    pub(crate) fn pinned_rust_files(
+        &self,
+        repository: &str,
+        root: &Path,
+    ) -> Result<Vec<PathBuf>, Finding> {
+        let repo = self.repository(repository)?;
+        let names = output(
+            Command::new("git")
+                .arg("-C")
+                .arg(&repo.root)
+                .args(["ls-tree", "-r", "--name-only", "-z", &repo.revision, "--"])
+                .arg(root),
+            repository,
+        )?;
+        let names = String::from_utf8(names).map_err(|error| input(repository, error))?;
+        Ok(names
+            .split_terminator('\0')
+            .map(PathBuf::from)
+            .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+            .collect())
+    }
+
     /// Return source text only when it matches the pinned Git blob.
     pub fn read(&self, artifact: &Artifact) -> Result<String, Finding> {
         let repo = self.repository(&artifact.repository)?;
@@ -406,12 +428,23 @@ impl Corpus {
         expected_type: &str,
     ) -> Result<Document, Finding> {
         let source = self.read(artifact)?;
-        let front = source
-            .splitn(3, "---")
-            .nth(1)
-            .ok_or_else(|| input(artifact.label(), "missing artifact frontmatter"))?;
+        let mut lines = source.lines();
+        if lines.next() != Some("---") {
+            return Err(input(artifact.label(), "missing artifact frontmatter"));
+        }
+        let mut front = String::new();
+        loop {
+            match lines.next() {
+                Some("---") => break,
+                Some(line) => {
+                    front.push_str(line);
+                    front.push('\n');
+                }
+                None => return Err(input(artifact.label(), "unterminated artifact frontmatter")),
+            }
+        }
         let fields: BTreeMap<String, Value> =
-            yaml_serde::from_str(front).map_err(|error| input(artifact.label(), error))?;
+            yaml_serde::from_str(&front).map_err(|error| input(artifact.label(), error))?;
         if fields.get("id").and_then(Value::as_str) != Some(&artifact.id)
             || fields.get("type").and_then(Value::as_str) != Some(expected_type)
         {

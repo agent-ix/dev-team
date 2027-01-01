@@ -16,6 +16,8 @@ pub struct Manifest {
     pub model: ModelPin,
     /// All canonical rows the cases exercise.
     pub coverage: BTreeSet<String>,
+    /// Declared rows for which the generated inputs never select a move.
+    pub unexercised: BTreeSet<String>,
     /// Generated inputs and expected outputs.
     pub cases: Vec<Case>,
 }
@@ -50,6 +52,7 @@ pub fn generate(machine: &Machine, rules: &ObligationRules) -> Manifest {
     let mut manifest = Manifest {
         model: machine.pin.clone(),
         coverage: BTreeSet::new(),
+        unexercised: BTreeSet::new(),
         cases: Vec::new(),
     };
     let mut groups = BTreeSet::new();
@@ -139,6 +142,12 @@ pub fn generate(machine: &Machine, rules: &ObligationRules) -> Manifest {
             }
         }
     }
+    let selected: BTreeSet<_> = manifest
+        .cases
+        .iter()
+        .filter_map(|case| case.expected.row.clone())
+        .collect();
+    manifest.unexercised = manifest.coverage.difference(&selected).cloned().collect();
     manifest
 }
 
@@ -154,7 +163,19 @@ impl Manifest {
                 "adapter model revision differs",
             )];
         }
-        let mut findings = Vec::new();
+        let mut findings: Vec<_> = self
+            .unexercised
+            .iter()
+            .map(|row| {
+                Finding::new(
+                    Code::Conformance,
+                    &self.model.machine,
+                    0,
+                    "no generated case selects this canonical row",
+                )
+                .at_row(row)
+            })
+            .collect();
         for case in &self.cases {
             if observed.results.get(&case.id) != Some(&case.expected) {
                 let mut finding = Finding::new(

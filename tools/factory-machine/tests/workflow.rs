@@ -163,7 +163,7 @@ impl Workflow {
             consumer: PathBuf::new(),
         };
         suite.corpus = suite.write("corpus", &json!({
-            "quire": node.join(".bin/quire"), "cli_version": "0.62.1", "engine_version": "0.75.0", "modules":modules,
+            "quire": node.join("@agent-ix/quire-cli-linux-x64/bin/quire"), "cli_version": "0.62.1", "engine_version": "0.75.0", "modules":modules,
             "repositories": [
                 {"identity":"agent-ix/dev-team","root":root,"revision":suite.revision},
                 {"identity":"factory-fixture/launcher","root":root.join(FIXTURES).join("launcher"),"revision":suite.revision},
@@ -383,6 +383,7 @@ fn generated_cases_accept_an_independent_reducer_and_find_omissions() {
         manifest.coverage,
         BTreeSet::from(["M25-T01".into(), "M25-T02".into()])
     );
+    assert!(manifest.unexercised.is_empty());
     let decisions: Vec<_> = manifest
         .cases
         .iter()
@@ -506,21 +507,30 @@ fn replay_compares_the_original_occurrence_before_version_or_selection() {
         "envelope":{"event_id":{"kind":"event","issuer":"source-fixture","issued_id":"identity-1"},
                     "event_kind":E010,"schema_version":"1","payload":{"request": {"id":1}}},
         "actor":"launcher", "authority":"true", "guards":{"SeatGranted":"true","NeedsReview":"false"},
-        "terminal":"false", "resume":"absent", "observed":observed
+        "terminal":"false", "resume":"absent", "observed":observed,
+        "new_move":"M25-T01", "new_effects":[EFFECT]
     });
     let mut exact = first.clone();
     exact["sequence"] = json!(12);
     exact["delivery_attempt"] = json!("redelivered");
     exact["authority"] = json!("false");
+    exact["new_move"] = Value::Null;
+    exact["new_effects"] = json!([]);
     let run = |rows| {
         suite.command("replay").arg(&suite.producer).arg(suite.write("trace",&json!({
-        "model":suite.pin("launcher","M25"),"stream":"fixture/one","evidence_source":"sealed fixture recorder",
+        "model":suite.pin("launcher","M25"),"stream":"fixture/one","consumer_scope":"fixture-case","evidence_source":"sealed fixture recorder",
         "initial_state":"Ready","initial_obligations":["review-due"],"rows":rows
     }))).output().expect("replay")
     };
     assert_eq!(
         success(&run(vec![first.clone(), exact.clone()])),
         json!({"selected":1,"redelivered":1})
+    );
+    let mut issued_again = exact.clone();
+    issued_again["new_effects"] = json!([EFFECT]);
+    assert_eq!(
+        diagnostic(&run(vec![first.clone(), issued_again]), "divergence")["line"],
+        2
     );
     for (field, content) in [
         ("payload", json!({"changed":true})),

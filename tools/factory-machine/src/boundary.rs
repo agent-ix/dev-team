@@ -93,6 +93,10 @@ impl Boundary {
                 continue;
             }
             discover(&repo.root, root, &mut files, &mut findings);
+            match corpus.pinned_rust_files(&self.repository, root) {
+                Ok(pinned) => files.extend(pinned),
+                Err(finding) => findings.push(finding),
+            }
         }
         if !self.targets.iter().all(|target| files.contains(target)) {
             findings.push(error(
@@ -242,7 +246,12 @@ impl Scanner<'_> {
     }
 
     fn item(&mut self, name: &syn::Ident, visit: impl FnOnce(&mut Self)) {
-        let outer = std::mem::replace(&mut self.item, name.to_string());
+        let qualified = if self.item.is_empty() {
+            name.to_string()
+        } else {
+            format!("{}::{name}", self.item)
+        };
+        let outer = std::mem::replace(&mut self.item, qualified);
         visit(self);
         self.item = outer;
     }
@@ -347,7 +356,7 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
                 );
             }
         }
-        visit::visit_item_mod(self, node);
+        self.item(&node.ident, |scanner| visit::visit_item_mod(scanner, node));
     }
 
     fn visit_expr_assign(&mut self, node: &'ast syn::ExprAssign) {
