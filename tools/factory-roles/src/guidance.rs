@@ -1,7 +1,5 @@
 //! Stable role and native-capability binding used by the guides and callers.
 
-use std::collections::BTreeSet;
-
 use ix_trace_rs::implements;
 
 use crate::{Record, Refusal, need, same};
@@ -65,6 +63,16 @@ pub struct Selection {
     pub turn: Turn,
     pub row: String,
     pub permission: Record,
+    pub command: Option<NativeCommand>,
+}
+
+/// Protected command producer and exact row's required original receipt.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NativeCommand {
+    pub owner: String,
+    pub row: String,
+    pub receipt: String,
+    pub binding: Record,
 }
 
 /// Runtime's protected Stop decision and exact custody release disposition.
@@ -118,8 +126,19 @@ pub fn selected_move(owner: &mut impl TurnOwner, expected: &Turn) -> Result<Sele
     let selection = owner.selected()?.ok_or(Refusal::Unknown)?;
     same(&selection.turn, expected)?;
     same(selection.permission.issuer.as_str(), "ix-board/M29")?;
-    if !executable_rows(expected.role).contains(selection.row.as_str()) {
-        return Err(Refusal::NoMove);
+    let binding = bindings()
+        .find(|binding| {
+            binding.role == expected.role.name()
+                && binding.kind == "move"
+                && binding.row == selection.row
+        })
+        .ok_or(Refusal::NoMove)?;
+    let command = need(selection.command.as_ref())?;
+    same(command.owner.as_str(), binding.owner)?;
+    same(command.row.as_str(), binding.row)?;
+    same(command.receipt.as_str(), binding.receipt)?;
+    if command.binding.id.is_empty() || command.binding.revision.is_empty() {
+        return Err(Refusal::Unknown);
     }
     Ok(selection)
 }
@@ -144,13 +163,6 @@ pub fn allow_stop(
         | StopDisposition::AllowException => Ok(result.disposition),
         _ => Err(Refusal::NoMove),
     }
-}
-
-pub(crate) fn executable_rows(role: Role) -> BTreeSet<&'static str> {
-    bindings()
-        .filter(|binding| binding.role == role.name() && binding.kind == "move")
-        .map(|binding| binding.row)
-        .collect()
 }
 
 pub(crate) struct Binding {

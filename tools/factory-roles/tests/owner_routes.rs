@@ -779,6 +779,7 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         turn: turn.clone(),
         row: "m06_t07".into(),
         permission: record("ix-board/M29", "original-E159"),
+        command: None,
     };
     let mut owner = TurnStore {
         turn: turn.clone(),
@@ -794,6 +795,28 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         Err(Refusal::NoMove)
     );
     owner.selection.as_mut().unwrap().row = "m06_t13".into();
+    assert_eq!(
+        guidance::selected_move(&mut owner, &turn),
+        Err(Refusal::Unknown)
+    );
+    owner.selection.as_mut().unwrap().command = Some(guidance::NativeCommand {
+        owner: "M06".into(),
+        row: "m06_t13".into(),
+        receipt: "E043".into(),
+        binding: record("ix-board/M06", "protected-command"),
+    });
+    assert_eq!(
+        guidance::selected_move(&mut owner, &turn),
+        Err(Refusal::Scope)
+    );
+    owner
+        .selection
+        .as_mut()
+        .unwrap()
+        .command
+        .as_mut()
+        .unwrap()
+        .receipt = "E041".into();
     assert!(guidance::selected_move(&mut owner, &turn).is_ok());
     let request = record("native/stop", "E209");
     assert_eq!(
@@ -826,6 +849,18 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
     let repos = std::env::var_os("FACTORY_OWNER_REPOS").expect("owner repositories");
     let repos = Path::new(&repos);
     let rows = renderer::table_rows(&root, repos, "M25").unwrap();
+    for (machine, rust) in [
+        ("M25", include_str!("../src/launch.rs")),
+        ("M35", include_str!("../src/worktree.rs")),
+        ("M67", include_str!("../src/assessment.rs")),
+    ] {
+        for row in renderer::table_rows(&root, repos, machine).unwrap().keys() {
+            assert!(
+                rust.contains(&format!("\"{row}\"")),
+                "{machine} row {row} has no named Rust route"
+            );
+        }
+    }
     for (row, idle, placement) in [
         ("m25_t06_validating_1_1", false, m25::Placement::Local),
         ("m25_t06_validating_2_1", false, m25::Placement::Hosted),
@@ -862,6 +897,83 @@ fn compare_role_guidance_and_generated_owner_table_cases() {
         reviewer
             .lines()
             .any(|line| line.contains("E196 | Observe only"))
+    );
+}
+
+#[test]
+#[ignore = "uses an isolated Git repository with the non-root Docker fixture"]
+#[trace("FR-1596-AC-4")]
+fn clean_request_does_not_remove_a_dirty_linked_git_worktree() {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let uid = status
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))
+        .unwrap();
+    assert_ne!(uid.split_whitespace().nth(1), Some("0"));
+    let scratch = tempfile::tempdir().unwrap();
+    let source = scratch.path().join("fixture-repo");
+    std::fs::create_dir(&source).unwrap();
+    let linked = scratch.path().join("fixture-linked");
+    let git = |root: &Path, args: &[&str]| {
+        let result = std::process::Command::new("git")
+            .current_dir(root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    };
+    git(&source, &["init", "--initial-branch=base"]);
+    git(
+        &source,
+        &[
+            "worktree",
+            "add",
+            "--orphan",
+            "-b",
+            "feature",
+            linked.to_str().unwrap(),
+        ],
+    );
+    let user_file = linked.join("user-owned.txt");
+    std::fs::write(&user_file, "Keep the user's changes.").unwrap();
+    assert!(git(&linked, &["status", "--porcelain"]).contains("?? user-owned.txt"));
+
+    let mut store = worktree_store(m35::Phase::Releasing);
+    store.case.state.binding.path = linked.to_str().unwrap().to_owned();
+    store.evidence.current_binding = Some(store.case.state.binding.clone());
+    let resource = record("git", "exact-linked-copy");
+    store.case.state.cleanup = Some(m35::Cleanup {
+        occurrence: record("ix-board/release", "original"),
+        binding: store.case.state.binding.clone(),
+        authority: m35::ReleaseAuthority::BoardRelease(record("ix-board/M49", "qualified-release")),
+        independent_disposition: None,
+        resources: vec![resource.clone()],
+        exclusions: Vec::new(),
+    });
+    store.evidence.cleanup_duty = Some(m35::CleanupDuty::NoDuty(record(
+        "ix-board/M14",
+        "verified-absence",
+    )));
+    let alleged = vec![m35::ResourceDisposition::Removed {
+        resource,
+        receipt: record("git", "alleged-removal"),
+    }];
+    store.evidence.resources = Some(alleged.clone());
+    let request = input(
+        "ix-board/worktree",
+        "attempt",
+        m35::Event::ConfirmCleanup(alleged),
+    );
+    assert_eq!(m35::handle(&mut store, &request), Err(Refusal::Unknown));
+    assert_eq!(store.case.state.phase, m35::Phase::Releasing);
+    assert_eq!(
+        std::fs::read_to_string(user_file).unwrap(),
+        "Keep the user's changes."
     );
 }
 

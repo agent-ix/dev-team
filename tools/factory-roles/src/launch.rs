@@ -215,7 +215,10 @@ pub struct Evidence {
 pub enum Effect {
     RequestAssignedSeat(Scope),
     Start(Claim),
-    AskRuntimeToStop(Native),
+    RequestRuntimeCleanup {
+        native: Native,
+        authority: Record,
+    },
     RequestOwnerDisposition(Residue),
     SubmitBoardResidue {
         original: Record,
@@ -226,24 +229,29 @@ pub enum Effect {
 /// Admit the original E380 using the owner compare and declaration registry.
 #[implements("FR-1577-AC-1")]
 pub fn declare(
-    owner: &mut impl Admission<Declaration, State, Effect, Declaration>,
+    owner: &mut impl Admission<Declaration, Option<State>, Effect, Declaration>,
     input: &Input<Declaration>,
-) -> Result<Delivery<State, Effect>, Refusal> {
+) -> Result<Delivery<Option<State>, Effect>, Refusal> {
     admit(owner, input, |input, protected| {
         issuer(input, "dev-team/launcher", 1)?;
-        same(&input.body, protected)?;
-        verify_home(&protected.home)?;
+        if let Err(reason) =
+            same(&input.body, protected).and_then(|()| verify_home(&protected.home))
+        {
+            return Ok(Decision::new("M25-T02", None).emit("E381").refuse(reason));
+        }
         if protected.preparation_bound == 0 {
             return Err(Refusal::Unknown);
         }
         if protected.route == Route::Attach
             && matches!(protected.scope.assignment, Assignment::Idle { .. })
         {
-            return Err(Refusal::Scope);
+            return Ok(Decision::new("M25-T02", None)
+                .emit("E381")
+                .refuse(Refusal::Scope));
         }
         Ok(Decision::new(
             "M25-T01",
-            State {
+            Some(State {
                 phase: Phase::Declared,
                 route: protected.route,
                 scope: protected.scope.clone(),
@@ -251,7 +259,7 @@ pub fn declare(
                 native: None,
                 claim: None,
                 residue: BTreeSet::new(),
-            },
+            }),
         )
         .cite(&protected.scope.role)
         .cite(&protected.scope.profile)
@@ -613,9 +621,10 @@ fn transition(
             if state.route == Route::Start
                 && let Some(native) = &state.native
             {
-                decision
-                    .effects
-                    .push(Effect::AskRuntimeToStop(native.clone()));
+                decision.effects.push(Effect::RequestRuntimeCleanup {
+                    native: native.clone(),
+                    authority: authorization.clone(),
+                });
             }
             decision.effects.extend(
                 state
