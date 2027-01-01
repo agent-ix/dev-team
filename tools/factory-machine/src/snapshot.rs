@@ -202,7 +202,7 @@ fn copy_blob(
     }
     let mut separator = [0; 1];
     responses.read_exact(&mut separator)?;
-    if separator != [b'\n'] {
+    if &separator != b"\n" {
         return Err(io::Error::other("invalid Git blob separator"));
     }
     Ok(())
