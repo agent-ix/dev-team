@@ -165,6 +165,7 @@ pub(crate) struct Binding {
 pub(crate) fn bindings() -> impl Iterator<Item = Binding> {
     include_str!("../role-bindings.tsv")
         .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
         .filter_map(|line| {
             let fields: Vec<_> = line.split('\t').collect();
             let [role, label, owner, row, kind, receipt] = fields.as_slice() else {
