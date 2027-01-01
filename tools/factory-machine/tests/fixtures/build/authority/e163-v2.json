@@ -1,0 +1,26 @@
+{
+  "event": "ix://agent-ix/ix-build/E163",
+  "version": "2",
+  "schema": {
+    "repository": "agent-ix/ix-build",
+    "path": "spec/events/E163-v2.md",
+    "id": "E163-v2"
+  },
+  "payload_schema": {
+    "type": "object",
+    "required": [
+      "occurred_at"
+    ],
+    "properties": {
+      "occurred_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "case_binding": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false
+  }
+}

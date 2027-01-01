@@ -1,0 +1,22 @@
+{
+  "event": "ix://agent-ix/dev-team/E010",
+  "version": "1",
+  "schema": {
+    "repository": "agent-ix/dev-team",
+    "path": "spec/events/E010.md",
+    "id": "E010"
+  },
+  "codec": {
+    "repository": "agent-ix/dev-team",
+    "path": "tools/factory-machine/tests/fixtures/authority/e10-v1.json",
+    "id": "fixture-e10-v1"
+  },
+  "coordinates": [],
+  "scope": "M01/M06/M67 intake producers",
+  "issuer": "fixture-origin",
+  "producer": "ix://factory-fixture/launcher/FixtureIngress",
+  "actor_authority": "ix://factory-fixture/launcher/launcher_request",
+  "consumers": [
+    "ix://factory-fixture/launcher/M25"
+  ]
+}

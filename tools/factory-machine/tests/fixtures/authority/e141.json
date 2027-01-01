@@ -1,0 +1,24 @@
+{
+  "event": "ix://agent-ix/dev-team/E141",
+  "version": "1",
+  "schema": {
+    "repository": "agent-ix/dev-team",
+    "path": "spec/events/E141.md",
+    "id": "E141"
+  },
+  "codec": {
+    "repository": "agent-ix/dev-team",
+    "path": "tools/factory-machine/tests/fixtures/authority/e141-v1.json",
+    "id": "fixture-e141-v1"
+  },
+  "coordinates": [
+    "case_revision"
+  ],
+  "scope": "M25/M26 launcher and Runtime request entry",
+  "issuer": "fixture-launcher",
+  "producer": "ix://factory-fixture/launcher/M25",
+  "actor_authority": "ix://factory-fixture/launcher/launcher_request",
+  "consumers": [
+    "ix://factory-fixture/consumer/M26"
+  ]
+}

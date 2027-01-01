@@ -1,0 +1,23 @@
+{
+  "event": "ix://agent-ix/dev-team/E318",
+  "version": "1",
+  "schema": {
+    "repository": "agent-ix/dev-team",
+    "path": "spec/events/E318.md",
+    "id": "E318",
+    "revision": "0255280b61269007e2edd7c61f055f7f66c5e2d2"
+  },
+  "codec": {
+    "repository": "agent-ix/dev-team",
+    "path": "tools/factory-machine/tests/fixtures/authority/unmarked-e318-codec.json",
+    "id": "unmarked-e318-codec"
+  },
+  "coordinates": [],
+  "scope": "M76 participating qualification harnesses",
+  "issuer": "fixture-comparator",
+  "producer": "ix://factory-fixture/launcher/VersionFallbackProducer",
+  "actor_authority": "ix://factory-fixture/launcher/launcher_request",
+  "consumers": [
+    "ix://factory-fixture/consumer/VersionFallbackConsumer"
+  ]
+}

@@ -1,0 +1,22 @@
+[package]
+name = "factory-machine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
+jsonschema = { version = "=0.56.0", default-features = false }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+pulldown-cmark = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+syn = { version = "2", features = ["full", "visit"] }
+thiserror = "2"
+tempfile = "=3.27.0"
+yaml_serde = "=0.10.7"
+
+[lints.rust]
+unsafe_code = "forbid"
