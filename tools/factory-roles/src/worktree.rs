@@ -141,6 +141,23 @@ pub struct Duty {
     pub binding: Binding,
 }
 
+/// Ordered recovery custody from the protected E084 for an uncertain create.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CreationCleanup {
+    pub duty: Duty,
+    pub original_readback: Record,
+    pub resources: Vec<Record>,
+    pub exclusions: Vec<Record>,
+}
+
+/// The original E207 joined to the creation recovery's protected scope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CreationDispositionReceipt {
+    pub receipt: Record,
+    pub scope: CreationCleanup,
+    pub dispositions: Vec<ResourceDisposition>,
+}
+
 /// Original M14 cleanup scope, including a positive inapplicability readback.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CleanupDuty {
@@ -195,6 +212,8 @@ pub struct State {
     pub candidate: Option<Candidate>,
     pub merge: Option<Merge>,
     pub cleanup: Option<Cleanup>,
+    pub uncertain_creation: Option<CreationReadback>,
+    pub creation_cleanup: Option<CreationCleanup>,
     pub duty: Option<Duty>,
     pub residue: BTreeSet<Record>,
 }
@@ -317,6 +336,8 @@ pub struct Evidence {
     pub obligation: Option<Duty>,
     pub clock_due: Option<Duty>,
     pub cleanup_duty: Option<CleanupDuty>,
+    pub creation_cleanup: Option<CreationCleanup>,
+    pub creation_disposition: Option<CreationDispositionReceipt>,
     pub authorized_cleanup: Option<Cleanup>,
     pub cancellation: Option<Record>,
     pub authorized_build_cancellations: Option<BTreeMap<Record, Record>>,
@@ -380,6 +401,8 @@ pub fn request_worktree(
                 candidate: None,
                 merge: None,
                 cleanup: None,
+                uncertain_creation: None,
+                creation_cleanup: None,
                 duty: None,
                 residue: BTreeSet::new(),
             },
@@ -476,6 +499,7 @@ fn creation_expired(
         CreationDisposition::Possible(resources) => {
             next.phase = Phase::Releasing;
             next.residue.clone_from(resources);
+            next.uncertain_creation = Some(attempt.clone());
             let row = if expired {
                 "m35_t35_reserved_2_1"
             } else {
@@ -486,6 +510,31 @@ fn creation_expired(
                 .effect(Effect::ReportCreationResidue(attempt.clone())))
         }
     }
+}
+
+#[implements("FR-1596-AC-4")]
+fn creation_cleanup<'a>(
+    state: &State,
+    duty: &Duty,
+    evidence: &'a Evidence,
+) -> Result<&'a CreationCleanup, Refusal> {
+    let original = need(state.uncertain_creation.as_ref())?;
+    let scope = need(evidence.creation_cleanup.as_ref())?;
+    same(&scope.duty, duty)?;
+    same(&scope.duty.operation, &original.attempt)?;
+    same(&scope.original_readback, &original.evidence)?;
+    same(&scope.duty.binding, &state.binding)?;
+    let listed: BTreeSet<_> = scope.resources.iter().cloned().collect();
+    same(&listed, &state.residue)?;
+    if scope.resources.len() != listed.len()
+        || scope
+            .exclusions
+            .iter()
+            .any(|excluded| listed.contains(excluded))
+    {
+        return Err(Refusal::Scope);
+    }
+    Ok(scope)
 }
 
 fn transition(
@@ -607,6 +656,8 @@ fn transition(
         (Phase::Verifying, Event::BuildEnded(terminal)) => {
             issuer(input, "ix-build/result", 1)?;
             same(terminal, need(evidence.terminal_build.as_ref())?)?;
+            same(&terminal.receipt.issuer, &input.occurrence.issuer)?;
+            same(&terminal.receipt.id, &input.occurrence.id)?;
             let build = &terminal.build;
             qualify_build(state, build, evidence)?;
             same(build, need(state.builds.get(&build.request))?)?;
@@ -618,7 +669,7 @@ fn transition(
             next.builds.remove(&build.request);
             next.terminal_builds
                 .insert(build.request.clone(), terminal.clone());
-            if next.builds.is_empty() {
+            let (row, phase) = if next.builds.is_empty() {
                 let phase = next.resume_after_build.take().ok_or(Refusal::Unknown)?;
                 let row = match phase {
                     Phase::Editing => "m35_t10editing_verifying_1_1",
@@ -629,7 +680,11 @@ fn transition(
                 (row, phase)
             } else {
                 ("m35_t11_verifying_1_1", Phase::Verifying)
-            }
+            };
+            next.phase = phase;
+            return Ok(Decision::new(row, next)
+                .cite(&build.request)
+                .cite(&terminal.receipt));
         }
         (phase @ (Phase::Editing | Phase::Verifying), Event::Publish(candidate)) => {
             issuer(input, "ix-board/github", 1)?;
@@ -916,6 +971,13 @@ fn transition(
             issuer(input, "ix-board/M14", 1)?;
             same(duty, need(evidence.obligation.as_ref())?)?;
             same(&duty.binding, &state.binding)?;
+            if phase == Phase::Releasing && state.uncertain_creation.is_some() {
+                let scope = creation_cleanup(state, duty, evidence)?;
+                if let Some(saved) = &state.creation_cleanup {
+                    same(saved, scope)?;
+                }
+                next.creation_cleanup = Some(scope.clone());
+            }
             next.duty = Some(duty.clone());
             let row = match phase {
                 Phase::MergeObserved => "m35_t40_mergeobserved_1_1",
@@ -1000,14 +1062,29 @@ fn transition(
         }
         (Phase::Releasing, Event::ConfirmCleanup(resources)) => {
             issuer(input, "ix-board/worktree", 1)?;
-            let request = need(state.cleanup.as_ref())?;
+            let recovery = state.uncertain_creation.is_some();
+            let (operation, expected) = if recovery {
+                let saved = need(state.creation_cleanup.as_ref())?;
+                let disposition = need(evidence.creation_disposition.as_ref())?;
+                same(saved, &disposition.scope)?;
+                same(&disposition.receipt.issuer, &input.occurrence.issuer)?;
+                same(&disposition.receipt.id, &input.occurrence.id)?;
+                same(resources, &disposition.dispositions)?;
+                (&saved.duty.operation, &saved.resources)
+            } else {
+                let request = need(state.cleanup.as_ref())?;
+                (&request.occurrence, &request.resources)
+            };
             match need(evidence.cleanup_duty.as_ref())? {
                 CleanupDuty::Required(duty) => {
                     same(duty.as_ref(), need(state.duty.as_ref())?)?;
-                    same(&duty.operation, &request.occurrence)?;
+                    same(&duty.operation, operation)?;
                     same(&duty.binding, &state.binding)?;
                 }
                 CleanupDuty::NoDuty(receipt) => {
+                    if recovery {
+                        return Err(Refusal::Scope);
+                    }
                     same(state.duty.as_ref(), None)?;
                     same(receipt.issuer.as_str(), "ix-board/M14")?;
                 }
@@ -1017,7 +1094,7 @@ fn transition(
                 || !resources
                     .iter()
                     .map(ResourceDisposition::resource)
-                    .eq(&request.resources)
+                    .eq(expected)
             {
                 return Err(Refusal::Scope);
             }
@@ -1028,14 +1105,30 @@ fn transition(
                 let safe = need(evidence.safe_removal.as_ref())?;
                 same(&safe.binding, &state.binding)?;
             }
-            if resources
+            let (row, phase) = if resources
                 .iter()
                 .any(|item| matches!(item, ResourceDisposition::Preserved { .. }))
             {
                 ("m35_t26_releasing_1_1", Phase::Preserved)
             } else {
                 ("m35_t25_releasing_1_1", Phase::Released)
+            };
+            next.phase = phase;
+            let mut decision = Decision::new(row, next).cite(operation);
+            if let Some(duty) = &state.duty {
+                decision = decision.cite(&duty.obligation);
             }
+            if recovery {
+                decision = decision.cite(&need(evidence.creation_disposition.as_ref())?.receipt);
+            }
+            for resource in resources {
+                let receipt = match resource {
+                    ResourceDisposition::Removed { receipt, .. } => receipt,
+                    ResourceDisposition::Preserved { custody, .. } => custody,
+                };
+                decision = decision.cite(receipt);
+            }
+            return Ok(decision);
         }
         (Phase::Releasing, Event::CleanupEvidence { receipt, expired }) => {
             issuer(input, &receipt.issuer, 1)?;

@@ -7,8 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ix_trace_rs::implements;
+use serde::Deserialize;
 
-use crate::guidance::{Role, bindings};
+use crate::guidance::{
+    Binding, BindingMode, Role, VerifiedOperation, VerifiedOperations, bindings,
+};
 
 const DEV_TEAM: &str = "f253da83143947cdcf21f562fb2183aa29cd51f0";
 const BOARD: &str = "67bd3259f71f5751852d95c5ba3c81a0fbfb67ad";
@@ -21,6 +24,32 @@ struct Source {
     repository: &'static str,
     revision: &'static str,
     path: &'static str,
+}
+
+#[derive(Deserialize)]
+struct OwnerArtifact {
+    id: String,
+    operating_contract: OwnerContract,
+}
+
+#[derive(Deserialize)]
+struct OwnerContract {
+    actors: Vec<Actor>,
+    transitions: Vec<Operation>,
+}
+
+#[derive(Deserialize)]
+struct Actor {
+    id: String,
+    authority: String,
+}
+
+#[derive(Deserialize)]
+struct Operation {
+    operation: String,
+    actor: String,
+    event: String,
+    emitted_events: Vec<String>,
 }
 
 macro_rules! board {
@@ -140,6 +169,117 @@ fn read_blob(root: &Path, repos: &Path, source: Source) -> Result<String, Render
     }
 }
 
+fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderError> {
+    let frontmatter = source
+        .strip_prefix("---\n")
+        .and_then(|source| source.split_once("\n---\n"))
+        .ok_or_else(|| RenderError::Binding(format!("missing {machine} owner frontmatter")))?;
+    let artifact: OwnerArtifact = yaml_serde::from_str(frontmatter.0)
+        .map_err(|error| RenderError::Binding(format!("{machine}: {error}")))?;
+    if artifact.id != machine {
+        return Err(RenderError::Binding(format!(
+            "expected {machine}, found {}",
+            artifact.id
+        )));
+    }
+    Ok(artifact.operating_contract)
+}
+
+// A declared controller/projection actor is never an executable role command.
+// Shared case capabilities are constrained by the M29 role profiles and still
+// require the current role and owner binding from E158/E159.
+fn role_actor(role: Role, machine: &str, actor: &str) -> bool {
+    match role {
+        Role::Planner => {
+            matches!(machine, "M01" | "M02" | "M03" | "M04" | "M05")
+                && matches!(
+                    actor,
+                    "planner" | "planner_or_authorized_controller" | "spec_steward"
+                )
+        }
+        Role::Coordinator => matches!(
+            (machine, actor),
+            ("M07" | "M12", "coordinator") | ("M09", "operator")
+        ),
+        Role::CodeLead => matches!(
+            (machine, actor),
+            (
+                "M06",
+                "code_lead_through_board" | "authorized_case_owner" | "authorized_lead"
+            ) | ("M46", "verification_request")
+                | ("M48", "requester")
+                | ("M28", "lead_s_native_dispatcher")
+        ),
+        Role::Coder => matches!(
+            (machine, actor),
+            ("M06", "authorized_case_owner")
+                | ("M46", "proposal_authority")
+                | ("M36", "build_requester")
+        ),
+        Role::Reviewer => matches!((machine, actor), ("M46", "independent_reviewer")),
+    }
+}
+
+fn verify_operation(
+    binding: &Binding,
+    role: Role,
+    source: Source,
+    contract: &OwnerContract,
+    events: &BTreeMap<&str, &str>,
+) -> Result<VerifiedOperation, RenderError> {
+    let mut found = contract
+        .transitions
+        .iter()
+        .filter(|row| row.operation == binding.row);
+    let row = found.next().ok_or_else(|| {
+        RenderError::Binding(format!(
+            "{}/{} has no owning operation",
+            binding.owner, binding.row
+        ))
+    })?;
+    if found.next().is_some() {
+        return Err(RenderError::Binding(format!(
+            "{}/{} is ambiguous",
+            binding.owner, binding.row
+        )));
+    }
+    let mut actors = contract.actors.iter().filter(|actor| actor.id == row.actor);
+    let actor = actors
+        .next()
+        .ok_or_else(|| RenderError::Binding(format!("undeclared owner actor {}", row.actor)))?;
+    if actors.next().is_some() {
+        return Err(RenderError::Binding(format!(
+            "ambiguous owner actor {}",
+            row.actor
+        )));
+    }
+    let receipt = events
+        .get(binding.receipt)
+        .ok_or_else(|| RenderError::Binding(format!("unallocated receipt {}", binding.receipt)))?;
+    let exact_receipt =
+        *receipt == row.event || row.emitted_events.iter().any(|event| event == receipt);
+    let mode = match (binding.kind, exact_receipt) {
+        ("move", true) if role_actor(role, binding.owner, &row.actor) => BindingMode::Command,
+        ("observed", true) => BindingMode::Observation,
+        ("move", true) if binding.owner == "M35" && binding.row == "m35_t06_created_1_1" => {
+            BindingMode::Observation
+        }
+        ("move" | "observed", _) => BindingMode::Unavailable,
+        _ => return Err(RenderError::Binding(binding.kind.to_string())),
+    };
+    Ok(VerifiedOperation {
+        role,
+        machine: binding.owner,
+        operation: row.operation.clone(),
+        model_revision: source.revision,
+        actor: actor.id.clone(),
+        authority: actor.authority.clone(),
+        trigger: row.event.clone(),
+        receipt: (*receipt).into(),
+        mode,
+    })
+}
+
 /// Load transition IDs from an accepted immutable Markdown machine artifact.
 pub fn table_rows(
     root: &Path,
@@ -206,9 +346,8 @@ fn check_protocol(root: &Path, repos: &Path) -> Result<(), RenderError> {
     Ok(())
 }
 
-/// Render all installed role references from the pinned owner tables.
-#[implements("FR-019-AC-1")]
-pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, RenderError> {
+/// Verify renderable owner bindings from their exact immutable operations.
+pub fn verified_operations(root: &Path, repos: &Path) -> Result<VerifiedOperations, RenderError> {
     check_protocol(root, repos)?;
     let catalog = read_blob(
         root,
@@ -219,15 +358,50 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
             path: "spec/functional/FR-1546-factory-event-catalogue.md",
         },
     )?;
-    let events: BTreeSet<_> = catalog
+    let events: BTreeMap<_, _> = catalog
         .lines()
         .filter_map(|line| {
-            let item = line.strip_prefix("| E")?.split_once(' ')?.0;
-            item.parse::<u16>().ok()
+            let event = line.strip_prefix("| ")?.split_once(' ')?.0;
+            event.strip_prefix('E')?.parse::<u16>().ok()?;
+            let canonical = line.split('|').map(str::trim).find(|cell| {
+                cell.starts_with("ix://agent-ix/") && cell.rsplit('/').next() == Some(event)
+            })?;
+            Some((event, canonical))
         })
         .collect();
-    let mut owners = BTreeMap::new();
+    let mut contracts = BTreeMap::new();
     let mut unique = BTreeSet::new();
+    let mut operations = Vec::new();
+    for binding in bindings() {
+        let role = Role::ALL
+            .into_iter()
+            .find(|role| role.name() == binding.role)
+            .ok_or_else(|| RenderError::Binding(format!("unknown role {}", binding.role)))?;
+        if !unique.insert((binding.role, binding.owner, binding.row)) {
+            return Err(RenderError::Binding(format!(
+                "duplicate role row {}",
+                binding.row
+            )));
+        }
+        let owner =
+            source(binding.owner).ok_or_else(|| RenderError::Binding(binding.owner.to_string()))?;
+        let contract = match contracts.entry(binding.owner) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => entry.insert(owner_contract(
+                &read_blob(root, repos, owner)?,
+                binding.owner,
+            )?),
+        };
+        operations.push(verify_operation(&binding, role, owner, contract, &events)?);
+    }
+    Ok(VerifiedOperations(operations))
+}
+
+/// Render all installed role references from the pinned owner tables.
+#[implements("FR-019-AC-1")]
+pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, RenderError> {
+    let verified = verified_operations(root, repos)?;
+    let mut owners = BTreeMap::new();
     let mut output = BTreeMap::new();
     let parsed: Vec<_> = bindings().collect();
     for role in Role::ALL {
@@ -237,13 +411,11 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
         guide.push_str("Board E158 reads the protected case and E159 selects one move on its immutable revision. A qualified command records the original E160 attempt and reads back its provider effect before Board E161 records the move. The table identifies the owning operation or receipt. A row supplies no command until the owning adapter returns its current authorized binding.\n\n");
         guide.push_str("| Role binding | Owner row | State change | Original receipt | Managed use |\n|---|---|---|---|---|\n");
         let mut count = 0;
-        for binding in parsed.iter().filter(|binding| binding.role == role.name()) {
-            if !unique.insert((binding.role, binding.owner, binding.row)) {
-                return Err(RenderError::Binding(format!(
-                    "duplicate role row {}",
-                    binding.row
-                )));
-            }
+        for (binding, operation) in parsed
+            .iter()
+            .zip(&verified.0)
+            .filter(|(_, operation)| operation.role == role)
+        {
             if !owners.contains_key(binding.owner) {
                 owners.insert(binding.owner, table_rows(root, repos, binding.owner)?);
             }
@@ -258,20 +430,13 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
                         binding.owner, binding.row
                     ))
                 })?;
-            let number = binding
-                .receipt
-                .strip_prefix('E')
-                .and_then(|id| id.parse::<u16>().ok());
-            if !number.is_some_and(|number| events.contains(&number)) {
-                return Err(RenderError::Binding(format!(
-                    "unallocated receipt {}",
-                    binding.receipt
-                )));
-            }
-            let mode = match binding.kind {
-                "move" => "Use only the current authorized owner command",
-                "observed" => "Observe only",
-                _ => return Err(RenderError::Binding(binding.kind.to_string())),
+            let (receipt, mode) = match operation.mode {
+                BindingMode::Command => (
+                    operation.receipt.as_str(),
+                    "Use only the current authorized owner command",
+                ),
+                BindingMode::Observation => (operation.receipt.as_str(), "Observe only"),
+                BindingMode::Unavailable => ("—", "Owner command or exact receipt unavailable"),
             };
             writeln!(
                 guide,
@@ -284,7 +449,7 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
                 owner.path,
                 row.from,
                 row.to,
-                binding.receipt,
+                receipt,
                 mode
             )?;
             count += 1;
@@ -297,11 +462,6 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
         }
         guide.push_str("\nA wait requires the original registered E122 for the exact obligation, provider and generation and verified wake coverage. On E126, re-read both the original provider request and the current case. Verified recipient E105 and exact Board adoption E075 cover only the corresponding handoff. Managed Stop sends the exact E209 and holds until its allowing Runtime E210 covers outstanding custody. HALT and ROLE_STATE can summarize the recorded result.\n");
         output.insert(path, guide);
-    }
-    if unique.len() != parsed.len() {
-        return Err(RenderError::Binding(
-            "unknown role or unmatched role binding".into(),
-        ));
     }
     Ok(output)
 }

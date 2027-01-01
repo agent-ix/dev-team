@@ -6,7 +6,9 @@ license = "MIT"
 
 [dependencies]
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
+serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+yaml_serde = "=0.10.7"
 
 [dev-dependencies]
 factory-machine = { path = "../factory-machine" }

@@ -113,11 +113,22 @@ pub enum Review {
 /// Exact E490 owner readback.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReviewReadback {
+    pub outcome: Review,
     pub outer_draft: Record,
     pub cut: Record,
     pub receipt: Record,
     pub reviewer: Option<Principal>,
     pub exemption: Option<Exemption>,
+}
+
+/// Current Runtime authority for this reviewer generation and draft cut.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReviewGrant {
+    pub assessment: Record,
+    pub draft: Record,
+    pub cut: Record,
+    pub reviewer: Principal,
+    pub role_binding: Record,
 }
 
 /// The original controller decision. No wire-only exemption is sufficient.
@@ -144,6 +155,16 @@ pub struct Action {
 pub enum ActionDisposition {
     Owned { record: Record, responsible: String },
     NoAction(String),
+}
+
+/// Original action-owner readback attributed to this finding and review.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ActionReadback {
+    pub assessment: Record,
+    pub draft: Record,
+    pub cut: Record,
+    pub action: Action,
+    pub receipt: Record,
 }
 
 /// Published assessment with retained action custody.
@@ -272,8 +293,10 @@ pub struct Evidence {
     pub source_policy: Option<BTreeMap<String, SourcePolicy>>,
     pub draft: Option<Draft>,
     pub review: Option<ReviewReadback>,
+    pub review_grant: Option<ReviewGrant>,
     pub exemption_policy: Option<(Record, String)>,
     pub actions: Option<Vec<Action>>,
+    pub action_readbacks: BTreeMap<String, ActionReadback>,
     pub publication: Option<Publication>,
     pub schedule_due: Option<Period>,
     pub ended_claim: Option<(Claim, RunEnd)>,
@@ -392,12 +415,23 @@ fn review(
     same(&proof.cut, &cut.identity)?;
     same(&proof.receipt.issuer, &input.occurrence.issuer)?;
     same(&proof.receipt.id, &input.occurrence.id)?;
+    same(decision, &proof.outcome)?;
     match decision {
         Review::Accepted { draft: inner } | Review::ChangesRequested { draft: inner } => {
             same(inner, &draft.record)?;
             same(proof.exemption.as_ref(), None)?;
             let reviewer = need(proof.reviewer.as_ref())?;
             same(&reviewer.identity, &input.occurrence.issuer)?;
+            let authority = need(evidence.review_grant.as_ref())?;
+            same(&authority.assessment, &state.assessment)?;
+            same(&authority.draft, &draft.record)?;
+            same(&authority.cut, &cut.identity)?;
+            same(&authority.reviewer, reviewer)?;
+            if authority.reviewer.grant.issuer != "ix-runtime/M27"
+                || authority.role_binding.issuer != "ix-runtime/M29"
+            {
+                return Err(Refusal::Authority);
+            }
             let assessor = &need(state.claim.as_ref())?.assessor;
             if reviewer.identity == assessor.identity
                 || reviewer.identity == state.assessed.identity
@@ -460,6 +494,33 @@ fn actions(state: &State, supplied: &[Action], evidence: &Evidence) -> Result<()
         }
     }
     same(all, accounted)
+}
+
+#[implements("FR-1622-AC-3")]
+fn action_receipts<'a>(state: &State, evidence: &'a Evidence) -> Result<Vec<&'a Record>, Refusal> {
+    let draft = need(state.draft.as_ref())?;
+    let cut = need(state.cut.as_ref())?;
+    actions(state, &state.actions, evidence)?;
+    let mut receipts = Vec::new();
+    for action in &state.actions {
+        let ActionDisposition::Owned { record, .. } = &action.disposition else {
+            continue;
+        };
+        let readback = need(evidence.action_readbacks.get(&action.finding))?;
+        same(&readback.assessment, &state.assessment)?;
+        same(&readback.draft, &draft.record)?;
+        same(&readback.cut, &cut.identity)?;
+        same(&readback.action, action)?;
+        if !matches!(
+            readback.receipt.issuer.as_str(),
+            "ix-board/M01" | "ix-board/M66" | "ix-relay/M23"
+        ) {
+            return Err(Refusal::Authority);
+        }
+        same(&readback.receipt.issuer, &record.issuer)?;
+        receipts.push(&readback.receipt);
+    }
+    Ok(receipts)
 }
 
 fn transition(
@@ -541,9 +602,16 @@ fn transition(
             let proof = need(evidence.review.as_ref())?;
             next.review = Some(proof.clone());
             next.phase = phase;
-            return Ok(Decision::new(row, next)
+            let mut decision = Decision::new(row, next)
                 .cite(&proof.receipt)
-                .cite(&proof.cut));
+                .cite(&proof.cut);
+            if proof.reviewer.is_some() {
+                let grant = need(evidence.review_grant.as_ref())?;
+                decision = decision
+                    .cite(&grant.reviewer.grant)
+                    .cite(&grant.role_binding);
+            }
+            return Ok(decision);
         }
         (Phase::Reviewed, Event::Actions(supplied)) => {
             issuer(input, "ix-board/assessment-owner", 1)?;
@@ -691,12 +759,17 @@ fn transition(
                     && publication.unresolved_owners.is_empty() =>
                 {
                     need(state.review.as_ref())?;
+                    let action_receipts = action_receipts(state, evidence)?;
                     next.phase = Phase::Completed;
                     next.published = Some(publication.clone());
-                    return Ok(Decision::new("m67_t14_actionsrecorded_1_1", next)
+                    let mut decision = Decision::new("m67_t14_actionsrecorded_1_1", next)
                         .cite(&publication.record)
                         .effect(Effect::Publish(publication.clone()))
-                        .effect(Effect::OfferToDutyOwner(publication.record.clone())));
+                        .effect(Effect::OfferToDutyOwner(publication.record.clone()));
+                    for receipt in action_receipts {
+                        decision = decision.cite(receipt);
+                    }
+                    return Ok(decision);
                 }
                 Some(reason) if !reason.is_empty() => {
                     if publication.unresolved_owners.values().any(String::is_empty) {

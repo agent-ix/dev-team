@@ -1,6 +1,6 @@
 //! M25 role lane launch and original-resource custody.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path};
 
 use ix_trace_rs::implements;
@@ -87,11 +87,48 @@ pub struct Deadline {
     pub expires: u64,
 }
 
+/// The original K25-2 clock for one native verification attempt.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerificationClock {
+    pub deadline: Deadline,
+    pub attempt: Record,
+    pub native: Native,
+    pub armed_at: u64,
+}
+
+/// Verification clock settlement committed with the launch state.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Verification {
+    Armed(VerificationClock),
+    Cancelled {
+        clock: VerificationClock,
+        by: Record,
+    },
+}
+
+/// The watcher and native probe readback joins E113 to its original attempt.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifiedRegistration {
+    pub receipt: Record,
+    pub deadline: Record,
+    pub attempt: Record,
+    pub observed_at: u64,
+}
+
 /// Exact resource and its competent owner.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Residue {
     pub resource: Record,
     pub owner: String,
+}
+
+/// Attachment resource provenance read from the original launch record.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AttachmentResources {
+    pub launch: String,
+    pub native: Native,
+    pub existing: BTreeSet<Residue>,
+    pub created: BTreeMap<Residue, Record>,
 }
 
 /// M25 lifecycle phases.
@@ -135,6 +172,7 @@ pub struct State {
     pub home: Home,
     pub native: Option<Native>,
     pub claim: Option<Record>,
+    pub verification: Option<Verification>,
     pub residue: BTreeSet<Residue>,
 }
 
@@ -201,9 +239,12 @@ pub struct Evidence {
     pub active_grant: Option<Record>,
     pub startup: Option<Native>,
     pub registration: Option<Record>,
+    pub verification: Option<Verification>,
+    pub verified_registration: Option<VerifiedRegistration>,
     pub deadline: Option<Deadline>,
     pub now: Option<u64>,
     pub residue: Option<BTreeSet<Residue>>,
+    pub attachment_resources: Option<AttachmentResources>,
     pub dispositions: Option<BTreeSet<Residue>>,
     pub cleanup_authority: Option<Record>,
     pub original_failure: Option<Record>,
@@ -258,6 +299,7 @@ pub fn declare(
                 home: protected.home.clone(),
                 native: None,
                 claim: None,
+                verification: None,
                 residue: BTreeSet::new(),
             }),
         )
@@ -356,13 +398,19 @@ fn uncertain(
     }
     let mut next = state.clone();
     next.phase = Phase::Failed;
-    next.residue = need(evidence.residue.as_ref())?.clone();
+    next.residue =
+        qualified_residue(subject, state, evidence, need(evidence.residue.as_ref())?)?.clone();
     let row = match state.phase {
         Phase::Declared => "m25_t04_declared_1_1",
         Phase::Prepared => "m25_t25_prepared_1_1",
         Phase::Validating => "m25_t25_validating_1_1",
         Phase::Starting => "m25_t10_starting_1_1",
         Phase::Detected => "m25_t25_detected_1_1",
+        Phase::Bound => {
+            let clock = armed_verification(subject, state, evidence)?;
+            same(deadline, &clock.deadline)?;
+            "m25_t14_bound_1_1"
+        }
         Phase::Verified => "m25_t25_verified_1_1",
         _ => return Err(Refusal::NoMove),
     };
@@ -374,6 +422,59 @@ fn uncertain(
         });
     }
     Ok(decision)
+}
+
+#[implements("FR-1577-AC-4")]
+fn qualified_residue<'a>(
+    subject: &str,
+    state: &State,
+    evidence: &Evidence,
+    resources: &'a BTreeSet<Residue>,
+) -> Result<&'a BTreeSet<Residue>, Refusal> {
+    if state.route != Route::Attach || resources.is_empty() {
+        return Ok(resources);
+    }
+    let provenance = need(evidence.attachment_resources.as_ref())?;
+    same(subject, provenance.launch.as_str())?;
+    same(need(state.native.as_ref())?, &provenance.native)?;
+    for resource in resources {
+        if provenance.existing.iter().any(|original| {
+            original.resource.issuer == resource.resource.issuer
+                && original.resource.id == resource.resource.id
+        }) {
+            return Err(Refusal::Scope);
+        }
+        need(provenance.created.get(resource))?;
+    }
+    Ok(resources)
+}
+
+fn verify_clock(subject: &str, native: &Native, clock: &VerificationClock) -> Result<(), Refusal> {
+    same(subject, clock.deadline.launch.as_str())?;
+    same(Phase::Bound, clock.deadline.phase)?;
+    same(native, &clock.native)?;
+    if clock.deadline.record.issuer != "dev-team/launcher"
+        || clock.armed_at >= clock.deadline.expires
+    {
+        return Err(Refusal::Authority);
+    }
+    Ok(())
+}
+
+#[implements("FR-1577-AC-5")]
+#[implements("FR-1577-AC-7")]
+fn armed_verification<'a>(
+    subject: &str,
+    state: &State,
+    evidence: &'a Evidence,
+) -> Result<&'a VerificationClock, Refusal> {
+    let authoritative = need(evidence.verification.as_ref())?;
+    same(need(state.verification.as_ref())?, authoritative)?;
+    let Verification::Armed(clock) = authoritative else {
+        return Err(Refusal::Stale);
+    };
+    verify_clock(subject, need(state.native.as_ref())?, clock)?;
+    Ok(clock)
 }
 
 fn transition(
@@ -502,7 +603,13 @@ fn transition(
                 _ => return Err(Refusal::NoMove),
             };
             next.phase = Phase::Failed;
-            next.residue = need(evidence.residue.as_ref())?.clone();
+            next.residue = qualified_residue(
+                &case.subject,
+                state,
+                evidence,
+                need(evidence.residue.as_ref())?,
+            )?
+            .clone();
             return Ok(Decision::new(row, next).emit("E381").cite(receipt));
         }
         (Phase::Detected, Event::Bound(native)) => {
@@ -513,7 +620,14 @@ fn transition(
                 (Route::Start, true) => "m25_t34_detected_1_1",
                 (Route::Start, false) => "m25_t11_detected_1_1",
             };
-            (row, Phase::Bound)
+            let verification = need(evidence.verification.as_ref())?;
+            let Verification::Armed(clock) = verification else {
+                return Err(Refusal::Stale);
+            };
+            verify_clock(&case.subject, native, clock)?;
+            next.verification = Some(verification.clone());
+            next.phase = Phase::Bound;
+            return Ok(Decision::new(row, next).cite(&clock.deadline.record));
         }
         (
             Phase::Bound,
@@ -527,8 +641,27 @@ fn transition(
             native_match(state, native, evidence)?;
             prepared(state, home, evidence)?;
             same(receipt, need(evidence.registration.as_ref())?)?;
+            let clock = armed_verification(&case.subject, state, evidence)?;
+            let registration = need(evidence.verified_registration.as_ref())?;
+            same(receipt, &registration.receipt)?;
+            same(&clock.deadline.record, &registration.deadline)?;
+            same(&clock.attempt, &registration.attempt)?;
+            let now = *need(evidence.now.as_ref())?;
+            if registration.observed_at < clock.armed_at
+                || now < registration.observed_at
+                || now >= clock.deadline.expires
+            {
+                return Err(Refusal::Stale);
+            }
+            next.verification = Some(Verification::Cancelled {
+                clock: clock.clone(),
+                by: receipt.clone(),
+            });
             next.phase = Phase::Verified;
-            return Ok(Decision::new("m25_t13_bound_1_1", next).cite(receipt));
+            return Ok(Decision::new("m25_t13_bound_1_1", next)
+                .cite(receipt)
+                .cite(&clock.deadline.record)
+                .cite(&clock.attempt));
         }
         (Phase::Verified, Event::ExistingActivation { native, grant })
             if state.route == Route::Attach =>
@@ -544,6 +677,9 @@ fn transition(
             native_match(state, native, evidence)?;
             same(grant, need(evidence.active_grant.as_ref())?)?;
             if idle {
+                let Verification::Cancelled { .. } = need(state.verification.as_ref())? else {
+                    return Err(Refusal::Unknown);
+                };
                 same(
                     need(state.claim.as_ref())?,
                     need(evidence.spent_claim.as_ref())?,
@@ -565,7 +701,13 @@ fn transition(
             issuer(input, "ix-runtime/M27", 1)?;
             same(receipt, need(evidence.original_failure.as_ref())?)?;
             next.phase = Phase::Failed;
-            next.residue = need(evidence.residue.as_ref())?.clone();
+            next.residue = qualified_residue(
+                &case.subject,
+                state,
+                evidence,
+                need(evidence.residue.as_ref())?,
+            )?
+            .clone();
             let row = if phase == Phase::Validating {
                 "m25_t07_validating_1_1"
             } else {
@@ -577,7 +719,13 @@ fn transition(
             issuer(input, "dev-team/launcher", 1)?;
             same(receipt, need(evidence.original_failure.as_ref())?)?;
             next.phase = Phase::Failed;
-            next.residue = need(evidence.residue.as_ref())?.clone();
+            next.residue = qualified_residue(
+                &case.subject,
+                state,
+                evidence,
+                need(evidence.residue.as_ref())?,
+            )?
+            .clone();
             let row = match phase {
                 Phase::Declared => "m25_t04_declared_1_1",
                 Phase::Validating => "m25_t08_validating_1_1",
@@ -602,12 +750,19 @@ fn transition(
                 Phase::Verified => "m25_t23_verified_1_1",
                 _ => return Err(Refusal::NoMove),
             };
-            next.residue = need(evidence.residue.as_ref())?.clone();
+            next.residue = qualified_residue(
+                &case.subject,
+                state,
+                evidence,
+                need(evidence.residue.as_ref())?,
+            )?
+            .clone();
             return Ok(Decision::new(row, next).emit("E381").cite(request));
         }
         (Phase::Failed, Event::CleanupRequested) => {
             issuer(input, "dev-team/launcher", 1)?;
             let authorization = need(evidence.cleanup_authority.as_ref())?;
+            qualified_residue(&case.subject, state, evidence, &state.residue)?;
             next.phase = Phase::Cleaning;
             let mut decision = Decision::new(
                 if state.native.is_some() {
@@ -638,6 +793,7 @@ fn transition(
         (Phase::Cleaning, Event::CleanupUnresolved(receipt)) => {
             issuer(input, "dev-team/launcher", 1)?;
             same(receipt, need(evidence.cleanup_authority.as_ref())?)?;
+            qualified_residue(&case.subject, state, evidence, &state.residue)?;
             return Ok(Decision::new("m25_t21_cleaning_1_1", next)
                 .cite(receipt)
                 .effect(Effect::SubmitBoardResidue {
@@ -648,6 +804,7 @@ fn transition(
         (Phase::Cleaning, Event::CleanupConfirmed(resources)) => {
             issuer(input, "dev-team/launcher", 1)?;
             same(resources, &state.residue)?;
+            qualified_residue(&case.subject, state, evidence, resources)?;
             same(resources, need(evidence.dispositions.as_ref())?)?;
             next.residue.clear();
             ("m25_t20_cleaning_1_1", Phase::Cleaned)

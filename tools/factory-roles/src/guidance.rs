@@ -71,9 +71,37 @@ pub struct Selection {
 pub struct NativeCommand {
     pub owner: String,
     pub row: String,
+    pub revision: String,
+    pub actor: String,
+    pub trigger: String,
     pub receipt: String,
     pub binding: Record,
 }
+
+/// Read-only projection of the pinned owner operation, independent of E159.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifiedOperation {
+    pub(crate) role: Role,
+    pub(crate) machine: &'static str,
+    pub(crate) operation: String,
+    pub(crate) model_revision: &'static str,
+    pub(crate) actor: String,
+    pub(crate) authority: String,
+    pub(crate) trigger: String,
+    pub(crate) receipt: String,
+    pub(crate) mode: BindingMode,
+}
+
+/// The accepted source classifies each binding before either consumer uses it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum BindingMode {
+    Command,
+    Observation,
+    Unavailable,
+}
+
+/// Immutable capability projection constructed by the pinned owner loader.
+pub struct VerifiedOperations(pub(crate) Vec<VerifiedOperation>);
 
 /// Runtime's protected Stop decision and exact custody release disposition.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -121,22 +149,36 @@ pub fn installed_guide(
 
 /// Require both exact M29 selection and a role binding for that owner row.
 #[implements("FR-019-AC-2")]
-pub fn selected_move(owner: &mut impl TurnOwner, expected: &Turn) -> Result<Selection, Refusal> {
-    same(expected, &owner.current()?)?;
+pub fn selected_move(
+    owner: &mut impl TurnOwner,
+    expected: &Turn,
+    operations: &VerifiedOperations,
+) -> Result<Selection, Refusal> {
+    if expected != &owner.current()? {
+        return Err(Refusal::Unknown);
+    }
     let selection = owner.selected()?.ok_or(Refusal::Unknown)?;
-    same(&selection.turn, expected)?;
+    if &selection.turn != expected {
+        return Err(Refusal::Unknown);
+    }
     same(selection.permission.issuer.as_str(), "ix-board/M29")?;
-    let binding = bindings()
-        .find(|binding| {
-            binding.role == expected.role.name()
-                && binding.kind == "move"
-                && binding.row == selection.row
+    let binding = operations
+        .0
+        .iter()
+        .find(|operation| {
+            operation.role == expected.role
+                && operation.mode == BindingMode::Command
+                && operation.operation == selection.row
         })
         .ok_or(Refusal::NoMove)?;
     let command = need(selection.command.as_ref())?;
-    same(command.owner.as_str(), binding.owner)?;
-    same(command.row.as_str(), binding.row)?;
-    same(command.receipt.as_str(), binding.receipt)?;
+    same(command.owner.as_str(), binding.machine)?;
+    same(&command.row, &binding.operation)?;
+    same(command.revision.as_str(), binding.model_revision)?;
+    same(&command.actor, &binding.actor)?;
+    same(&command.trigger, &binding.trigger)?;
+    same(&command.receipt, &binding.receipt)?;
+    same(&command.binding.issuer, &binding.authority)?;
     if command.binding.id.is_empty() || command.binding.revision.is_empty() {
         return Err(Refusal::Unknown);
     }

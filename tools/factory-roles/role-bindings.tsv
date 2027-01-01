@@ -45,7 +45,7 @@ code-lead	Escalate to decision owner	M06	m06_t38_02	move	E046
 code-lead	Read applied owner decision	M06	m06_t40_02	observed	E047
 code-lead	Read return to coordinator	M06	m06_t46_01	observed	E049
 code-lead	Cancel with case authority	M06	m06_t49_02	move	E048
-coder	Take authorized worktree	M35	m35_t06_created_1_1	move	E184
+coder	Read Board-committed worktree binding	M35	m35_t06_created_1_1	observed	E184
 coder	Submit exact verification request	M36	M36_T01_Submitted_Submitted_E403_build_requester	move	E163
 coder	Register build wait	M24	op_m24_t01_build_input	move	E122
 coder	Read build wake	M24	op_m24_t15_01	observed	E126

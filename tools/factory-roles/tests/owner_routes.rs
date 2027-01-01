@@ -164,6 +164,7 @@ fn launch(idle: bool, placement: m25::Placement) -> (LaunchStore, m25::Claim) {
         home: home.clone(),
         native: None,
         claim: None,
+        verification: None,
         residue: BTreeSet::new(),
     };
     let evidence = m25::Evidence {
@@ -258,6 +259,7 @@ fn attach_verifies_existing_generation_and_never_asks_for_another_seat() {
     store.evidence.active_grant = Some(grant.clone());
     let receipt = record("ix-relay/M16", "registration");
     store.evidence.registration = Some(receipt.clone());
+    verification_fixture(&mut store, &receipt);
     let observed = [
         input(
             "dev-team/launcher",
@@ -372,6 +374,8 @@ fn worktree_store(phase: m35::Phase) -> WorktreeStore {
             candidate: Some(candidate()),
             merge: None,
             cleanup: None,
+            uncertain_creation: None,
+            creation_cleanup: None,
             duty: None,
             residue: BTreeSet::new(),
         },
@@ -633,6 +637,9 @@ fn e490_requires_exact_v1_draft_cut_reviewer_and_original_protected_exemption() 
     let draft = store.case.state.draft.as_ref().unwrap().clone();
     let cut = store.case.state.cut.as_ref().unwrap().identity.clone();
     let mut readback = m67::ReviewReadback {
+        outcome: m67::Review::Accepted {
+            draft: draft.record.clone(),
+        },
         outer_draft: draft.record.clone(),
         cut: cut.clone(),
         receipt: record("reviewer", "review"),
@@ -654,6 +661,7 @@ fn e490_requires_exact_v1_draft_cut_reviewer_and_original_protected_exemption() 
     readback.cut = cut.clone();
     readback.receipt = record("assessor", "self");
     readback.reviewer = Some(principal("assessor"));
+    store.evidence.review_grant = Some(review_grant(&store.case.state, principal("assessor")));
     store.evidence.review = Some(readback.clone());
     assert_eq!(
         m67::handle(&mut store, &input("assessor", "self", accepted)),
@@ -670,6 +678,7 @@ fn e490_requires_exact_v1_draft_cut_reviewer_and_original_protected_exemption() 
         rule: rule.clone(),
     };
     readback.reviewer = None;
+    readback.outcome = exempt.clone();
     readback.receipt = record("ix-board/assessment-controller", "requested-exemption");
     store.evidence.review = Some(readback.clone());
     let request = input(
@@ -766,8 +775,14 @@ impl TurnOwner for TurnStore {
 }
 
 #[test]
+#[ignore = "requires the immutable owner repositories mounted read-only"]
 #[trace("FR-019-AC-1", "FR-019-AC-6")]
 fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let repos = std::path::PathBuf::from(
+        std::env::var_os("FACTORY_OWNER_REPOS").expect("owner repositories"),
+    );
+    let operations = renderer::verified_operations(&root, &repos).unwrap();
     let turn = Turn {
         role: Role::CodeLead,
         profile: record("ix-runtime/profile", "lead"),
@@ -791,22 +806,25 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         Ok("skills/code-lead/references/factory.md")
     );
     assert_eq!(
-        guidance::selected_move(&mut owner, &turn),
+        guidance::selected_move(&mut owner, &turn, &operations),
         Err(Refusal::NoMove)
     );
     owner.selection.as_mut().unwrap().row = "m06_t13".into();
     assert_eq!(
-        guidance::selected_move(&mut owner, &turn),
+        guidance::selected_move(&mut owner, &turn, &operations),
         Err(Refusal::Unknown)
     );
     owner.selection.as_mut().unwrap().command = Some(guidance::NativeCommand {
         owner: "M06".into(),
         row: "m06_t13".into(),
-        receipt: "E043".into(),
-        binding: record("ix-board/M06", "protected-command"),
+        revision: "67bd3259f71f5751852d95c5ba3c81a0fbfb67ad".into(),
+        actor: "code_lead_through_board".into(),
+        trigger: "ix://agent-ix/ix-board/E041".into(),
+        receipt: "ix://agent-ix/ix-board/E043".into(),
+        binding: record("ix://agent-ix/ix-board/FR-057", "protected-command"),
     });
     assert_eq!(
-        guidance::selected_move(&mut owner, &turn),
+        guidance::selected_move(&mut owner, &turn, &operations),
         Err(Refusal::Scope)
     );
     owner
@@ -816,8 +834,8 @@ fn role_turn_refuses_observed_or_foreign_moves_and_requires_exact_stop() {
         .command
         .as_mut()
         .unwrap()
-        .receipt = "E041".into();
-    assert!(guidance::selected_move(&mut owner, &turn).is_ok());
+        .receipt = "ix://agent-ix/ix-board/E041".into();
+    assert!(guidance::selected_move(&mut owner, &turn, &operations).is_ok());
     let request = record("native/stop", "E209");
     assert_eq!(
         guidance::allow_stop(&mut owner, &turn, &request),
@@ -1211,12 +1229,17 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
                 let mut store = assessment();
                 let draft = store.case.state.draft.as_ref().unwrap();
                 store.evidence.review = Some(m67::ReviewReadback {
+                    outcome: m67::Review::Accepted {
+                        draft: draft.record.clone(),
+                    },
                     outer_draft: draft.record.clone(),
                     cut: draft.cut.clone(),
                     receipt: record("reviewer", "review"),
                     reviewer: Some(principal("reviewer")),
                     exemption: None,
                 });
+                store.evidence.review_grant =
+                    Some(review_grant(&store.case.state, principal("reviewer")));
                 let event = input(
                     "reviewer",
                     "review",
@@ -1287,6 +1310,8 @@ fn idle_activation_requires_original_lane_binding_and_spent_claim() {
         Err(Refusal::Scope)
     );
     store.evidence.binding = Some(native());
+    let registration = record("ix-relay/M16", "E113");
+    verification_fixture(&mut store, &registration);
     let bound = input(
         "ix-runtime/M26",
         "idle-binding",
@@ -1295,7 +1320,6 @@ fn idle_activation_requires_original_lane_binding_and_spent_claim() {
     let result = recorded(m25::handle(&mut store, &bound).unwrap());
     assert_eq!(result.row, "m25_t34_detected_1_1");
     assert!(result.emits.is_empty());
-    let registration = record("ix-relay/M16", "E113");
     store.evidence.registration = Some(registration.clone());
     let verified = input(
         "ix-relay/M16",
@@ -1438,4 +1462,541 @@ fn assessment_rejects_stale_source_and_seals_only_attributable_coverage() {
     assert_eq!(decision.row, "m67_t04_collecting_1_1");
     assert_eq!(decision.state.cut, Some(cut));
     assert_eq!(decision.state.phase, m67::Phase::Evaluating);
+}
+
+fn verification_fixture(store: &mut LaunchStore, receipt: &Record) -> m25::VerificationClock {
+    let clock = m25::VerificationClock {
+        deadline: m25::Deadline {
+            record: record("dev-team/launcher", "K25-2"),
+            launch: store.case.subject.clone(),
+            phase: m25::Phase::Bound,
+            expires: 12,
+        },
+        attempt: record("dev-team/launcher", "initial-verification"),
+        native: native(),
+        armed_at: 1,
+    };
+    store.evidence.verification = Some(m25::Verification::Armed(clock.clone()));
+    store.evidence.verified_registration = Some(m25::VerifiedRegistration {
+        receipt: receipt.clone(),
+        deadline: clock.deadline.record.clone(),
+        attempt: clock.attempt.clone(),
+        observed_at: 5,
+    });
+    store.evidence.now = Some(6);
+    clock
+}
+
+fn review_grant(state: &m67::State, reviewer: m67::Principal) -> m67::ReviewGrant {
+    m67::ReviewGrant {
+        assessment: state.assessment.clone(),
+        draft: state.draft.as_ref().unwrap().record.clone(),
+        cut: state.cut.as_ref().unwrap().identity.clone(),
+        reviewer,
+        role_binding: record("ix-runtime/M29", "qualified-reviewer"),
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-5", "FR-1577-AC-7")]
+fn registration_settles_only_the_original_armed_k25_2() {
+    let (mut store, claim) = launch(true, m25::Placement::Local);
+    store.case.state.phase = m25::Phase::Detected;
+    store.case.state.native = Some(native());
+    store.case.state.claim = Some(claim.record.clone());
+    store.evidence.binding = Some(native());
+    store.evidence.spent_claim = Some(claim.record);
+    let receipt = record("ix-relay/M16", "E113");
+    store.evidence.registration = Some(receipt.clone());
+    let clock = verification_fixture(&mut store, &receipt);
+    let bound = input("ix-runtime/M26", "bound", m25::Event::Bound(native()));
+    let state = recorded(m25::handle(&mut store, &bound).unwrap()).state;
+    assert_eq!(
+        state.verification,
+        Some(m25::Verification::Armed(clock.clone()))
+    );
+    let registration = |id| {
+        input(
+            "ix-relay/M16",
+            id,
+            m25::Event::Registered {
+                native: native(),
+                home: home(),
+                receipt: receipt.clone(),
+            },
+        )
+    };
+    let readback = store.evidence.verified_registration.clone().unwrap();
+    store
+        .evidence
+        .verified_registration
+        .as_mut()
+        .unwrap()
+        .attempt = record("dev-team/launcher", "different-attempt");
+    assert_eq!(
+        m25::handle(&mut store, &registration("foreign-attempt")),
+        Err(Refusal::Scope)
+    );
+    assert_eq!(store.case.state, state);
+    store.evidence.verified_registration = Some(readback);
+    store.evidence.now = Some(clock.deadline.expires);
+    assert_eq!(
+        m25::handle(&mut store, &registration("late")),
+        Err(Refusal::Stale)
+    );
+    assert_eq!(store.case.state, state);
+    store.evidence.active_grant = Some(record("ix-runtime/M27", "activation"));
+    let activation = input(
+        "ix-runtime/M26",
+        "E145-too-early",
+        m25::Event::Activated {
+            native: native(),
+            grant: store.evidence.active_grant.clone().unwrap(),
+        },
+    );
+    assert_eq!(m25::handle(&mut store, &activation), Err(Refusal::NoMove));
+
+    // A separate successful store has never reached the original deadline.
+    let mut timely = Store::new(state, store.evidence.clone());
+    timely.evidence.now = Some(clock.deadline.expires - 1);
+    let verified = recorded(m25::handle(&mut timely, &registration("timely")).unwrap());
+    assert_eq!(verified.row, "m25_t13_bound_1_1");
+    assert_eq!(verified.state.phase, m25::Phase::Verified);
+    assert_eq!(
+        verified.state.verification,
+        Some(m25::Verification::Cancelled {
+            clock: clock.clone(),
+            by: receipt.clone(),
+        })
+    );
+    assert_eq!(
+        verified.evidence,
+        vec![receipt, clock.deadline.record, clock.attempt]
+    );
+    assert!(verified.effects.is_empty());
+    assert!(verified.emits.is_empty());
+}
+
+#[test]
+#[trace("FR-1577-AC-3", "FR-1577-AC-4")]
+fn attachment_cannot_claim_or_delegate_the_existing_seat() {
+    let (mut store, _) = launch(false, m25::Placement::Local);
+    store.case.state.route = m25::Route::Attach;
+    store.case.state.native = Some(native());
+    let original = m25::Residue {
+        resource: record("ix-runtime/M27", "already-running-seat"),
+        owner: "ix-runtime/M27".into(),
+    };
+    let own = m25::Residue {
+        resource: record("ix-relay/M16", "attachment-attempt-record"),
+        owner: "ix-relay/M16".into(),
+    };
+    let mut wrong = original.clone();
+    wrong.resource.revision = "later-revision".into();
+    let mut provenance = m25::AttachmentResources {
+        launch: store.case.subject.clone(),
+        native: native(),
+        existing: BTreeSet::from([original]),
+        created: BTreeMap::from([(
+            own.clone(),
+            record("dev-team/launcher", "created-by-attach"),
+        )]),
+    };
+    provenance.created.insert(
+        wrong.clone(),
+        record("dev-team/launcher", "conflicting-creation-report"),
+    );
+    store.evidence.attachment_resources = Some(provenance);
+    let failure = record("dev-team/launcher", "failed-attachment");
+    store.evidence.original_failure = Some(failure.clone());
+    store.evidence.residue = Some(BTreeSet::from([wrong.clone()]));
+    let failed = |id| {
+        input(
+            "dev-team/launcher",
+            id,
+            m25::Event::Failure(failure.clone()),
+        )
+    };
+    assert_eq!(
+        m25::handle(&mut store, &failed("original-seat")),
+        Err(Refusal::Scope)
+    );
+    assert!(store.case.state.residue.is_empty());
+    store.evidence.residue = Some(BTreeSet::from([own.clone()]));
+    let qualified = recorded(m25::handle(&mut store, &failed("own-residue")).unwrap());
+    assert_eq!(qualified.state.residue, BTreeSet::from([own.clone()]));
+    assert!(qualified.effects.is_empty());
+
+    store.evidence.cleanup_authority = Some(record("dev-team/launcher", "original-cleanup"));
+    let cleanup = |id| input("dev-team/launcher", id, m25::Event::CleanupRequested);
+    let mut foreign_state = qualified.state.clone();
+    foreign_state.residue = BTreeSet::from([wrong]);
+    let mut foreign = Store::new(foreign_state, store.evidence.clone());
+    assert_eq!(
+        m25::handle(&mut foreign, &cleanup("foreign")),
+        Err(Refusal::Scope)
+    );
+    let intent = recorded(m25::handle(&mut store, &cleanup("own")).unwrap());
+    assert_eq!(
+        intent.effects,
+        vec![m25::Effect::RequestOwnerDisposition(own)]
+    );
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
+fn e165_must_join_the_original_queued_or_admitted_request() {
+    fn end(
+        store: &mut WorktreeStore,
+        receipt: m35::BuildResult,
+    ) -> Result<Delivery<m35::State, m35::Effect>, Refusal> {
+        store.evidence.original_build = Some(receipt.build.clone());
+        store.evidence.terminal_build = Some(receipt.clone());
+        let id = receipt.receipt.id.clone();
+        m35::handle(
+            store,
+            &input("ix-build/result", &id, m35::Event::BuildEnded(receipt)),
+        )
+    }
+    for admitted in [false, true] {
+        let mut store = worktree_store(m35::Phase::Editing);
+        let mut build = m35::Build {
+            request: record("ix-build/M36", "original-request"),
+            owner: "ix-build-instance".into(),
+            operation: record("ix-build/M36", "original-operation"),
+            worktree: worktree(),
+            source: "original-source".into(),
+            execution: None,
+        };
+        store.evidence.original_build = Some(build.clone());
+        let mut queued = input("ix-build/M36", "E163", m35::Event::Queue(build.clone()));
+        queued.version = 2;
+        let queued = recorded(m35::handle(&mut store, &queued).unwrap());
+        assert_eq!(queued.row, "m35_t08_editing_1_1");
+        if admitted {
+            build.execution = Some((
+                record("ix-build/scheduler", "placement"),
+                record("ix-build/scheduler", "attempt"),
+            ));
+            store.evidence.original_build = Some(build.clone());
+            let event = input(
+                "ix-build/scheduler",
+                "E164",
+                m35::Event::BuildAdmitted(build.clone()),
+            );
+            let decision = recorded(m35::handle(&mut store, &event).unwrap());
+            assert_eq!(decision.row, "m35_t09_verifying_2_1");
+        }
+        let result = m35::BuildResult {
+            build: build.clone(),
+            receipt: record("ix-build/result", "E165"),
+            outcome: if admitted {
+                m35::BuildOutcome::Exited(0)
+            } else {
+                m35::BuildOutcome::DidNotRun(record("ix-build/result", "definitive-no-execution"))
+            },
+        };
+        let saved = store.case.state.clone();
+        let mut foreign_builds = vec![
+            m35::Build {
+                request: record("ix-build/M36", "foreign"),
+                ..build.clone()
+            },
+            m35::Build {
+                owner: "foreign-instance".into(),
+                ..build.clone()
+            },
+            m35::Build {
+                source: "foreign-revision".into(),
+                ..build.clone()
+            },
+            m35::Build {
+                operation: record("ix-build/M36", "foreign-operation"),
+                ..build.clone()
+            },
+        ];
+        if let Some((placement, attempt)) = &build.execution {
+            foreign_builds.push(m35::Build {
+                execution: Some((
+                    record("ix-build/scheduler", "foreign-placement"),
+                    attempt.clone(),
+                )),
+                ..build.clone()
+            });
+            foreign_builds.push(m35::Build {
+                execution: Some((
+                    placement.clone(),
+                    record("ix-build/scheduler", "foreign-attempt"),
+                )),
+                ..build.clone()
+            });
+        } else {
+            foreign_builds.push(m35::Build {
+                execution: Some((
+                    record("ix-build/scheduler", "unexpected-placement"),
+                    record("ix-build/scheduler", "unexpected-attempt"),
+                )),
+                ..build.clone()
+            });
+        }
+        for (index, foreign) in foreign_builds.into_iter().enumerate() {
+            let foreign = m35::BuildResult {
+                build: foreign,
+                receipt: record("ix-build/result", &format!("foreign-E165-{index}")),
+                outcome: result.outcome.clone(),
+            };
+            assert!(matches!(
+                end(&mut store, foreign),
+                Err(Refusal::Scope | Refusal::Unknown)
+            ));
+            assert_eq!(store.case.state, saved);
+        }
+        let decision = recorded(end(&mut store, result.clone()).unwrap());
+        assert_eq!(decision.row, "m35_t10editing_verifying_1_1");
+        assert_eq!(decision.state.phase, m35::Phase::Editing);
+        assert!(decision.state.builds.is_empty());
+        assert_eq!(
+            decision.state.terminal_builds,
+            BTreeMap::from([(build.request.clone(), result.clone())])
+        );
+        assert_eq!(
+            decision.evidence,
+            vec![build.request, result.receipt.clone()]
+        );
+        assert!(decision.effects.is_empty());
+        assert!(decision.emits.is_empty());
+        assert_eq!(end(&mut store, result), Ok(Delivery::Replayed(decision)));
+    }
+}
+
+#[test]
+#[trace("FR-1596-AC-4", "FR-1596-AC-5")]
+fn uncertain_creation_settles_only_after_its_original_e084_and_e207() {
+    let mut store = worktree_store(m35::Phase::Reserved);
+    let attempt = record("ix-board/worktree", "original-creation");
+    let checkout = record("git", "possible-checkout");
+    let excluded = record("git", "source-checkout");
+    let original = m35::CreationReadback {
+        attempt: attempt.clone(),
+        evidence: record("ix-board/worktree", "creation-timed-out"),
+        expiry: 10,
+        disposition: m35::CreationDisposition::Possible(BTreeSet::from([checkout.clone()])),
+    };
+    store.case.state.creation = Some(attempt.clone());
+    store.evidence.creation = Some(original.clone());
+    store.evidence.now = Some(10);
+    let event = input(
+        "ix-board/worktree",
+        "expiry",
+        m35::Event::CreationExpired(original.clone()),
+    );
+    let decision = recorded(m35::handle(&mut store, &event).unwrap());
+    assert_eq!(decision.state.uncertain_creation, Some(original.clone()));
+    assert!(decision.state.cleanup.is_none());
+    let duty = m35::Duty {
+        operation: attempt.clone(),
+        obligation: record("ix-board/M14", "original-E084"),
+        deadline: record("ix-board/M14", "original-deadline"),
+        binding: worktree(),
+    };
+    let scope = m35::CreationCleanup {
+        duty: duty.clone(),
+        original_readback: original.evidence,
+        resources: vec![checkout.clone()],
+        exclusions: vec![excluded.clone()],
+    };
+    let resources = vec![m35::ResourceDisposition::Preserved {
+        resource: checkout,
+        custody: record("named-preservation-owner", "owner-accepted"),
+    }];
+    store.evidence.resources = Some(resources.clone());
+    store.evidence.cleanup_duty = Some(m35::CleanupDuty::Required(Box::new(duty.clone())));
+    let confirm = |id| {
+        input(
+            "ix-board/worktree",
+            id,
+            m35::Event::ConfirmCleanup(resources.clone()),
+        )
+    };
+    assert_eq!(
+        m35::handle(&mut store, &confirm("without-duty")),
+        Err(Refusal::Unknown)
+    );
+    store.evidence.obligation = Some(duty.clone());
+    store.evidence.creation_cleanup = Some(m35::CreationCleanup {
+        resources: vec![excluded],
+        ..scope.clone()
+    });
+    let admit_duty = |id| input("ix-board/M14", id, m35::Event::Obligation(duty.clone()));
+    assert_eq!(
+        m35::handle(&mut store, &admit_duty("wrong-residue")),
+        Err(Refusal::Scope)
+    );
+    store.evidence.creation_cleanup = Some(scope.clone());
+    let admitted = recorded(m35::handle(&mut store, &admit_duty("exact-E084")).unwrap());
+    assert_eq!(admitted.row, "m35_t40_releasing_1_1");
+    assert_eq!(admitted.state.creation_cleanup, Some(scope.clone()));
+    let mut wrong = scope.clone();
+    wrong.duty.operation = record("ix-board/worktree", "successor-creation");
+    store.evidence.creation_disposition = Some(m35::CreationDispositionReceipt {
+        receipt: record("ix-board/worktree", "foreign-E207"),
+        scope: wrong,
+        dispositions: resources.clone(),
+    });
+    assert_eq!(
+        m35::handle(&mut store, &confirm("foreign-E207")),
+        Err(Refusal::Scope)
+    );
+    store.evidence.creation_disposition = Some(m35::CreationDispositionReceipt {
+        receipt: record("ix-board/worktree", "exact-E207"),
+        scope: scope.clone(),
+        dispositions: resources.clone(),
+    });
+    let preserved = recorded(m35::handle(&mut store, &confirm("exact-E207")).unwrap());
+    assert_eq!(preserved.row, "m35_t26_releasing_1_1");
+    assert_eq!(preserved.state.phase, m35::Phase::Preserved);
+    assert_eq!(preserved.state.creation_cleanup, Some(scope));
+    assert!(preserved.effects.is_empty());
+    assert!(preserved.emits.is_empty());
+    assert_eq!(preserved.evidence[0], attempt);
+    assert_eq!(preserved.evidence[1], duty.obligation);
+}
+
+#[test]
+#[trace("FR-1622-AC-2")]
+fn e490_cannot_change_its_original_outcome_or_borrow_another_review_grant() {
+    let mut store = assessment();
+    let draft = store.case.state.draft.as_ref().unwrap().clone();
+    let reviewer = principal("reviewer");
+    let accepted = m67::Review::Accepted {
+        draft: draft.record.clone(),
+    };
+    let changes = m67::Review::ChangesRequested {
+        draft: draft.record.clone(),
+    };
+    let readback = |id| m67::ReviewReadback {
+        outcome: accepted.clone(),
+        outer_draft: draft.record.clone(),
+        cut: draft.cut.clone(),
+        receipt: record("reviewer", id),
+        reviewer: Some(reviewer.clone()),
+        exemption: None,
+    };
+    store.evidence.review = Some(readback("flipped"));
+    let flipped = input("reviewer", "flipped", m67::Event::Review(changes));
+    assert_eq!(m67::handle(&mut store, &flipped), Err(Refusal::Scope));
+    store.evidence.review = Some(readback("missing-grant"));
+    let event = |id| input("reviewer", id, m67::Event::Review(accepted.clone()));
+    assert_eq!(
+        m67::handle(&mut store, &event("missing-grant")),
+        Err(Refusal::Unknown)
+    );
+    let exact = review_grant(&store.case.state, reviewer);
+    let mut wrong = exact.clone();
+    wrong.reviewer.session.revision = "other-generation".into();
+    store.evidence.review_grant = Some(wrong);
+    store.evidence.review = Some(readback("foreign-grant"));
+    assert_eq!(
+        m67::handle(&mut store, &event("foreign-grant")),
+        Err(Refusal::Scope)
+    );
+    assert_eq!(store.case.state.phase, m67::Phase::Drafted);
+    store.evidence.review_grant = Some(exact.clone());
+    store.evidence.review = Some(readback("exact"));
+    let decision = recorded(m67::handle(&mut store, &event("exact")).unwrap());
+    assert_eq!(decision.row, "m67_t09_drafted_1_1");
+    assert_eq!(decision.state.phase, m67::Phase::Reviewed);
+    assert_eq!(
+        decision.evidence,
+        vec![
+            record("reviewer", "exact"),
+            draft.cut,
+            exact.reviewer.grant,
+            exact.role_binding
+        ]
+    );
+}
+
+#[test]
+#[trace("FR-1622-AC-3")]
+fn completion_requires_each_original_action_owner_readback() {
+    let mut store = assessment();
+    let draft = store.case.state.draft.as_ref().unwrap().clone();
+    store.case.state.phase = m67::Phase::ActionsRecorded;
+    store.case.state.review = Some(m67::ReviewReadback {
+        outcome: m67::Review::Accepted {
+            draft: draft.record.clone(),
+        },
+        outer_draft: draft.record.clone(),
+        cut: draft.cut.clone(),
+        receipt: record("reviewer", "review"),
+        reviewer: Some(principal("reviewer")),
+        exemption: None,
+    });
+    let action = m67::Action {
+        finding: "finding".into(),
+        disposition: m67::ActionDisposition::Owned {
+            record: record("ix-board/M66", "improvement"),
+            responsible: "original responsible party".into(),
+        },
+    };
+    store.case.state.actions = vec![action.clone()];
+    store.evidence.actions = Some(vec![action.clone()]);
+    let publication = m67::Publication {
+        record: record("ix-board/assessment", "completion"),
+        draft: Some(draft.record.clone()),
+        cut: Some(draft.cut.clone()),
+        actions: vec![action.clone()],
+        unresolved_owners: BTreeMap::new(),
+        incomplete_reason: None,
+    };
+    store.evidence.publication = Some(publication.clone());
+    let publish = |id| {
+        input(
+            "ix-board/assessment-owner",
+            id,
+            m67::Event::Publish(publication.clone()),
+        )
+    };
+    assert_eq!(
+        m67::handle(&mut store, &publish("missing")),
+        Err(Refusal::Unknown)
+    );
+    let receipt = record("ix-board/M66", "original-action-receipt");
+    let exact = m67::ActionReadback {
+        assessment: store.case.state.assessment.clone(),
+        draft: draft.record,
+        cut: draft.cut,
+        action,
+        receipt: receipt.clone(),
+    };
+    let wrong = m67::ActionReadback {
+        receipt: record("ix-board/M01", "foreign-action-receipt"),
+        ..exact.clone()
+    };
+    store
+        .evidence
+        .action_readbacks
+        .insert("finding".into(), wrong);
+    assert_eq!(
+        m67::handle(&mut store, &publish("foreign")),
+        Err(Refusal::Scope)
+    );
+    assert_eq!(store.case.state.phase, m67::Phase::ActionsRecorded);
+    assert!(store.case.state.published.is_none());
+    store
+        .evidence
+        .action_readbacks
+        .insert("finding".into(), exact);
+    let result = recorded(m67::handle(&mut store, &publish("exact")).unwrap());
+    assert_eq!(result.row, "m67_t14_actionsrecorded_1_1");
+    assert_eq!(result.state.phase, m67::Phase::Completed);
+    assert_eq!(result.evidence, vec![publication.record.clone(), receipt]);
+    assert_eq!(
+        result.effects,
+        vec![
+            m67::Effect::Publish(publication.clone()),
+            m67::Effect::OfferToDutyOwner(publication.record)
+        ]
+    );
 }
