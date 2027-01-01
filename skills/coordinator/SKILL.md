@@ -212,6 +212,8 @@ Answer "who owns X" from [ownership](references/ownership.md) with the role and 
 
 ## Communication
 
+**THESE RULES ARE MANDATORY. You MUST follow them for every message you send to another agent. Only the owner can change or waive them.**
+
 Message only a lane or role that must act; everything else lives on the ticket. Send no acks, progress or status. One line per message, with the action id and evidence for an escalation (MIND-R16, MIND-R27, ORCH-R32).
 
 | Code | Event | Say, to whom |

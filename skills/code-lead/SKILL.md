@@ -50,6 +50,8 @@ One lead can run several teams. Treat the argument as a list.
 
 ## Communication
 
+**THESE RULES ARE MANDATORY. You MUST follow them for every message you send to another agent. Only the owner can change or waive them.**
+
 - **Who talks to whom:** message your planner and your coders; cross-team blockers go through the planner, not lead to lead. Your subagents report to you.
 
 **Send only for these events.** One line; name the ticket or PR.

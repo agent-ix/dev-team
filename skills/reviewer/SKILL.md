@@ -86,6 +86,8 @@ outcomes go in the SR file's data block, which the command posts. See
 
 ## Communication
 
+**THESE RULES ARE MANDATORY. You MUST follow them for every message you send to another agent. Only the owner can change or waive them.**
+
 - **Who talks to whom:** report to your code-lead only.
 
 **Send only for these events.** One line; name the ticket or PR.
