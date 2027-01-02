@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ix_trace_rs::implements;
 
 use crate::{
-    Case, Decision, Delivery, Input, Owner, Persisted, Receipt, Record, Refusal, receive, same,
+    Admission, Case, Decision, Delivery, Input, Owner, Record, Refusal, admit, receive, same,
 };
 
 /// Protected M76 lifecycle phase.
@@ -27,16 +27,72 @@ pub enum Phase {
 /// Immutable identity and pins fixed by the original Quoin E281 admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Run {
+    /// The exact Quoin E281 that admitted this M76 run.
+    pub admission: Record,
     pub id: Record,
     pub plan: Record,
     pub subject: Record,
+    pub required_method: Record,
+    /// Exact participants and machine-row scope accepted by E281.
+    pub participants: BTreeSet<Record>,
+    pub scope: BTreeSet<Record>,
     pub model: Record,
     pub implementation: Record,
     pub generator: Record,
     pub suite: Record,
     pub fixtures: Record,
     pub deadline: Record,
+    pub clock_policy: Record,
+    pub supervisor_generation: Record,
+    pub start_tick: u64,
+    pub deadline_tick: u64,
     pub comparison_wire_profile: ComparisonWireProfile,
+}
+
+/// E281-qualified inputs for creating one new M76 run.
+///
+/// The occurrence in `Input` is the original Quoin E281. The run identity and
+/// its pins are a proposal until the protected admission port authenticates
+/// the source agreement and supervisor cut below.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdmissionEvent {
+    pub run: Run,
+}
+
+/// Supervisor evidence read and qualified with the original E281 admission.
+///
+/// `unfenced_read` is an owner-issued receipt for the same journal head. A
+/// missing fence cannot be inferred from an absent event or an empty journal.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SupervisorAdmission {
+    pub run: Record,
+    pub generation: Record,
+    pub clock_policy: Record,
+    pub deadline: Record,
+    pub start_tick: u64,
+    pub now_tick: u64,
+    pub deadline_tick: u64,
+    pub journal: Record,
+    /// The owner-verified no-fence read explicitly names this journal head.
+    pub unfenced_head: Record,
+    pub unfenced_read: Record,
+}
+
+/// Authenticated E281 and supervisor cut returned by the protected M76 owner.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdmissionEvidence {
+    pub e281: Record,
+    pub plan: Record,
+    pub subject: Record,
+    pub required_method: Record,
+    pub participants: BTreeSet<Record>,
+    pub scope: BTreeSet<Record>,
+    pub model: Record,
+    pub implementation: Record,
+    pub generator: Record,
+    pub suite: Record,
+    pub fixtures: Record,
+    pub supervisor: SupervisorAdmission,
 }
 
 /// The two published E318 payload versions pinned by the run.
@@ -283,6 +339,98 @@ pub enum Effect {
         result: ResultRecord,
         comparison: Option<Record>,
     },
+}
+
+/// Admit one new M76 run from the original Quoin E281 through the protected
+/// admission port. The port authenticates the source agreement and atomically
+/// records the initial Defined state with the original occurrence.
+#[implements("FR-1630-AC-1", "FR-1630-AC-2", "FR-1630-AC-5")]
+pub fn admit_run(
+    owner: &mut impl Admission<AdmissionEvent, State, Effect, AdmissionEvidence>,
+    input: &Input<AdmissionEvent>,
+) -> Result<Delivery<State, Effect>, Refusal> {
+    let run = &input.body.run;
+    same(&input.occurrence.issuer, &run.admission.issuer)?;
+    same(&input.occurrence.id, &run.admission.id)?;
+    same(input.subject.as_str(), run.id.id.as_str())?;
+    same(input.revision.as_str(), run.id.revision.as_str())?;
+    if input.version != 1 {
+        return Err(Refusal::Version);
+    }
+    admit(owner, input, select_admission)
+}
+
+fn select_admission(
+    input: &Input<AdmissionEvent>,
+    evidence: &AdmissionEvidence,
+) -> Result<Decision<State, Effect>, Refusal> {
+    let run = &input.body.run;
+    same(&run.id.issuer, &run.suite.issuer)?;
+    if run.id.id.is_empty()
+        || run.id.revision.is_empty()
+        || run.plan.id.is_empty()
+        || run.subject.id.is_empty()
+        || run.required_method.id.is_empty()
+        || run.participants.is_empty()
+        || run.scope.is_empty()
+        || run.model.id.is_empty()
+        || run.implementation.id.is_empty()
+        || run.generator.id.is_empty()
+        || run.suite.id.is_empty()
+        || run.fixtures.id.is_empty()
+        || run.deadline.id.is_empty()
+        || run.clock_policy.id.is_empty()
+        || run.supervisor_generation.id.is_empty()
+    {
+        return Err(Refusal::Unknown);
+    }
+    same(&evidence.e281, &run.admission)?;
+    same(&evidence.plan, &run.plan)?;
+    same(&evidence.subject, &run.subject)?;
+    same(&evidence.required_method, &run.required_method)?;
+    same(&evidence.participants, &run.participants)?;
+    same(&evidence.scope, &run.scope)?;
+    same(&evidence.model, &run.model)?;
+    same(&evidence.implementation, &run.implementation)?;
+    same(&evidence.generator, &run.generator)?;
+    same(&evidence.suite, &run.suite)?;
+    same(&evidence.fixtures, &run.fixtures)?;
+
+    let supervisor = &evidence.supervisor;
+    same(&supervisor.run, &run.id)?;
+    same(&supervisor.generation, &run.supervisor_generation)?;
+    same(&supervisor.clock_policy, &run.clock_policy)?;
+    same(&supervisor.deadline, &run.deadline)?;
+    same(&supervisor.deadline_tick, &run.deadline_tick)?;
+    same(&supervisor.start_tick, &run.start_tick)?;
+    same(&supervisor.unfenced_head, &supervisor.journal)?;
+    same(&supervisor.journal.issuer, &run.suite.issuer)?;
+    same(&supervisor.unfenced_read.issuer, &run.suite.issuer)?;
+    if supervisor.start_tick >= supervisor.deadline_tick
+        || supervisor.now_tick < supervisor.start_tick
+        || supervisor.now_tick >= supervisor.deadline_tick
+    {
+        return Err(Refusal::Stale);
+    }
+    if supervisor.unfenced_read.id.is_empty() {
+        return Err(Refusal::Unknown);
+    }
+
+    let state = State {
+        phase: Phase::Defined,
+        run: run.clone(),
+        prepared: None,
+        generated_manifest: None,
+        generated_cases: BTreeSet::new(),
+        start: None,
+        fixture_execution: None,
+        observations: BTreeMap::new(),
+        seal: None,
+        comparison: None,
+        result: None,
+        e319: None,
+    };
+    Ok(Decision::new("M76-T01-admit-run", state).cite(&run.admission))
 }
 
 fn suite_owner(record: &Record, state: &State) -> Result<(), Refusal> {
@@ -631,6 +779,7 @@ fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Persisted, Receipt};
     use ix_trace_rs::trace;
 
     fn record(issuer: &str, id: &str) -> Record {
@@ -643,17 +792,194 @@ mod tests {
 
     fn run() -> Run {
         Run {
-            id: record("dev-team/M76", "run-1"),
+            admission: record("quoin/M70", "e281-1"),
+            id: record("dev-team/suite", "run-1"),
             plan: record("quoin/M70", "plan-1"),
             subject: record("dev-team", "subject-1"),
+            required_method: record("quoin/M70", "method-1"),
+            participants: BTreeSet::from([record("dev-team/suite", "participant-1")]),
+            scope: BTreeSet::from([record("dev-team/M76", "M76-T03-bind-preparation")]),
             model: record("dev-team", "model-1"),
             implementation: record("dev-team", "source-1"),
             generator: record("dev-team", "generator-1"),
             suite: record("dev-team/suite", "suite-1"),
             fixtures: record("dev-team/suite", "fixtures-1"),
             deadline: record("dev-team/suite", "deadline-1"),
+            clock_policy: record("dev-team/suite", "clock-policy-1"),
+            supervisor_generation: record("dev-team/suite", "generation-1"),
+            start_tick: 10,
+            deadline_tick: 100,
             comparison_wire_profile: ComparisonWireProfile::V1,
         }
+    }
+
+    fn admission_input() -> (Input<AdmissionEvent>, AdmissionEvidence) {
+        let run = run();
+        let input = Input {
+            occurrence: crate::Occurrence {
+                issuer: run.admission.issuer.clone(),
+                id: run.admission.id.clone(),
+            },
+            subject: run.id.id.clone(),
+            revision: run.id.revision.clone(),
+            version: 1,
+            body: AdmissionEvent { run: run.clone() },
+        };
+        let evidence = AdmissionEvidence {
+            e281: run.admission.clone(),
+            plan: run.plan.clone(),
+            subject: run.subject.clone(),
+            required_method: run.required_method.clone(),
+            participants: run.participants.clone(),
+            scope: run.scope.clone(),
+            model: run.model.clone(),
+            implementation: run.implementation.clone(),
+            generator: run.generator.clone(),
+            suite: run.suite.clone(),
+            fixtures: run.fixtures.clone(),
+            supervisor: SupervisorAdmission {
+                run: run.id.clone(),
+                generation: run.supervisor_generation.clone(),
+                clock_policy: run.clock_policy.clone(),
+                deadline: run.deadline.clone(),
+                start_tick: run.start_tick,
+                now_tick: 20,
+                deadline_tick: run.deadline_tick,
+                journal: record("dev-team/suite", "journal-1"),
+                unfenced_head: record("dev-team/suite", "journal-1"),
+                unfenced_read: record("dev-team/suite", "unfenced-1"),
+            },
+        };
+        (input, evidence)
+    }
+
+    struct AdmissionPort {
+        evidence: AdmissionEvidence,
+        original: Option<Receipt<AdmissionEvent, State, Effect>>,
+        inserts: usize,
+    }
+
+    impl Admission<AdmissionEvent, State, Effect, AdmissionEvidence> for AdmissionPort {
+        fn original(
+            &mut self,
+            subject: &str,
+            occurrence: &crate::Occurrence,
+        ) -> Result<Option<Receipt<AdmissionEvent, State, Effect>>, Refusal> {
+            Ok(self
+                .original
+                .as_ref()
+                .filter(|receipt| {
+                    receipt.original.subject == subject
+                        && receipt.original.occurrence == *occurrence
+                })
+                .cloned())
+        }
+
+        fn qualify(&mut self, _: &Input<AdmissionEvent>) -> Result<AdmissionEvidence, Refusal> {
+            Ok(self.evidence.clone())
+        }
+
+        fn insert(
+            &mut self,
+            receipt: Receipt<AdmissionEvent, State, Effect>,
+        ) -> Result<Persisted<AdmissionEvent, State, Effect>, Refusal> {
+            self.inserts += 1;
+            if let Some(original) = &self.original {
+                return Ok(Persisted::Existing(original.clone()));
+            }
+            self.original = Some(receipt.clone());
+            Ok(Persisted::Inserted(receipt))
+        }
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2", "FR-1630-AC-5")]
+    fn admitted_run_binds_e281_and_the_exact_unfenced_supervisor_cut() {
+        let (input, evidence) = admission_input();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+
+        let Delivery::Recorded(decision) = admit_run(&mut owner, &input).unwrap() else {
+            panic!("first admission must be recorded");
+        };
+        assert_eq!(decision.row, "M76-T01-admit-run");
+        assert_eq!(decision.state.phase, Phase::Defined);
+        assert_eq!(decision.state.run.admission, input.body.run.admission);
+        assert!(decision.effects.is_empty());
+        assert!(decision.emits.is_empty());
+        assert_eq!(owner.inserts, 1);
+
+        assert!(matches!(
+            admit_run(&mut owner, &input),
+            Ok(Delivery::Replayed(_))
+        ));
+        assert_eq!(owner.inserts, 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2", "FR-1630-AC-5")]
+    fn admission_refuses_unbound_plan_and_elapsed_or_wrong_generation_clock() {
+        let (input, evidence) = admission_input();
+        let mut owner = AdmissionPort {
+            evidence: evidence.clone(),
+            original: None,
+            inserts: 0,
+        };
+        owner.evidence.plan = record("quoin/M70", "other-plan");
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Scope));
+        assert_eq!(owner.inserts, 1);
+
+        let (_, evidence) = admission_input();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+
+        owner.evidence.supervisor.generation = record("dev-team/suite", "other-generation");
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Scope));
+        assert_eq!(owner.inserts, 1);
+
+        let (_, mut evidence) = admission_input();
+        evidence.supervisor.now_tick = evidence.supervisor.deadline_tick;
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Stale));
+        assert_eq!(owner.inserts, 1);
+
+        let (mut wrong_owner, mut evidence) = admission_input();
+        wrong_owner.body.run.id.issuer = "dev-team/M76".into();
+        evidence.supervisor.run = wrong_owner.body.run.id.clone();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &wrong_owner), Err(Refusal::Scope));
+        assert_eq!(owner.inserts, 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-5")]
+    fn admission_rejects_changed_content_for_the_original_e281_occurrence() {
+        let (input, evidence) = admission_input();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        admit_run(&mut owner, &input).unwrap();
+
+        let mut changed = input.clone();
+        changed.body.run.plan = record("quoin/M70", "different-plan");
+        assert_eq!(admit_run(&mut owner, &changed), Err(Refusal::Conflict));
+        assert_eq!(owner.inserts, 1);
     }
 
     fn state(phase: Phase) -> State {
