@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// Declared launcher profile and the exact role-private installation.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Home {
     pub location: String,
     pub sessions: String,
@@ -22,7 +22,7 @@ pub struct Home {
 }
 
 /// Exact program, role and protected assignment scope.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Scope {
     pub program: Record,
     pub role: Record,
@@ -32,7 +32,7 @@ pub struct Scope {
 }
 
 /// Positive assignment or owner-verified joint absence.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub enum Assignment {
     Assigned {
         order: Record,
@@ -47,14 +47,14 @@ pub enum Assignment {
 }
 
 /// The provider route selected by the protected claim.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Placement {
     Local,
     Hosted,
 }
 
 /// Exact provider binding. An existing attachment keeps the same binding.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Native {
     pub thread: String,
     pub pane: String,
@@ -64,7 +64,7 @@ pub struct Native {
 }
 
 /// The designated adapter's M26-delegated M33 claim.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Claim {
     pub record: Record,
     pub launch: String,
@@ -79,7 +79,7 @@ pub struct Claim {
 }
 
 /// Phase-scoped deadline from the original launcher or Runtime authority.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Deadline {
     pub record: Record,
     pub launch: String,
@@ -88,7 +88,7 @@ pub struct Deadline {
 }
 
 /// The original K25-2 clock for one native verification attempt.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct VerificationClock {
     pub deadline: Deadline,
     pub attempt: Record,
@@ -97,7 +97,7 @@ pub struct VerificationClock {
 }
 
 /// Verification clock settlement committed with the launch state.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub enum Verification {
     Armed(VerificationClock),
     Cancelled {
@@ -107,7 +107,7 @@ pub enum Verification {
 }
 
 /// The watcher and native probe readback joins E113 to its original attempt.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct VerifiedRegistration {
     pub receipt: Record,
     pub deadline: Record,
@@ -116,14 +116,14 @@ pub struct VerifiedRegistration {
 }
 
 /// Exact resource and its competent owner.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Residue {
     pub resource: Record,
     pub owner: String,
 }
 
 /// Attachment resource provenance read from the original launch record.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct AttachmentResources {
     pub launch: String,
     pub native: Native,
@@ -132,7 +132,7 @@ pub struct AttachmentResources {
 }
 
 /// M25 lifecycle phases.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Phase {
     Declared,
     Prepared,
@@ -148,14 +148,14 @@ pub enum Phase {
 }
 
 /// Native launch or read-only attachment selected before admission.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Route {
     Start,
     Attach,
 }
 
 /// M25-T01 exact launch declaration and its owner policy inputs.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct Declaration {
     pub scope: Scope,
     pub home: Home,
@@ -164,7 +164,7 @@ pub struct Declaration {
 }
 
 /// Protected launch state, including the original launch plan.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct State {
     pub phase: Phase,
     pub route: Route,
@@ -177,7 +177,7 @@ pub struct State {
 }
 
 /// Decoded transition inputs. Enter this route only with authenticated owner ingress.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub enum Event {
     HomePrepared(Home),
     AssignedAdmission,
@@ -220,14 +220,14 @@ pub enum Event {
 }
 
 /// Exact M16 cause of a competing registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RegistrationChange {
     Replaced,
     Claimed,
 }
 
 /// Authenticated owner reads used at the current compare cut.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, Eq, PartialEq)]
 pub struct Evidence {
     pub scope: Option<Scope>,
     pub observed_home: Option<Home>,
@@ -252,7 +252,7 @@ pub struct Evidence {
 }
 
 /// Intents for the named owner, persisted before any invocation.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub enum Effect {
     RequestAssignedSeat(Scope),
     Start(Claim),

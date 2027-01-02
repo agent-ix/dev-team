@@ -332,7 +332,7 @@ fn original_launch_timeout_retains_exact_residue_and_only_reports_to_board() {
             residue
         }]
     );
-    assert!(!decision.emits.contains(&"E084"));
+    assert!(!decision.emits.iter().any(|event| event == "E084"));
 }
 
 fn worktree() -> m35::Binding {
@@ -762,7 +762,7 @@ fn incomplete_publication_retains_owners_and_does_not_settle_duty() {
     assert_eq!(decision.state.phase, m67::Phase::Incomplete);
     assert_eq!(decision.state.published, Some(publication.clone()));
     assert_eq!(decision.effects, vec![m67::Effect::Publish(publication)]);
-    assert!(!decision.emits.contains(&"E275"));
+    assert!(!decision.emits.iter().any(|event| event == "E275"));
 }
 
 struct TurnStore {
@@ -2567,7 +2567,7 @@ fn replay_extracted_case<E, S, F, Q, P>(
     wrong_effect.effects.push(expected.unrelated_effect);
     assert!(!matches(&wrong_effect, pinned.to, &expected.effects));
     let mut wrong_event = decision.clone();
-    wrong_event.emits.push("unallocated-test-event");
+    wrong_event.emits.push("unallocated-test-event".into());
     assert!(!matches(&wrong_event, pinned.to, &expected.effects));
     assert_eq!(
         drive(&mut store, &event),

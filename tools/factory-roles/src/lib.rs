@@ -3,15 +3,18 @@
 pub mod assessment;
 pub mod guidance;
 pub mod launch;
+/// Durable M25 occurrence and effect-intent journal.
+pub mod launch_store;
 /// Dev-team-owned M76 qualification run transitions.
 pub mod qualification;
 pub mod renderer;
 pub mod worktree;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 /// Stable rejection categories for role routes and owner ports.
-#[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Error, PartialEq, Serialize)]
 pub enum Refusal {
     #[error("the governing owner evidence is unavailable")]
     Unknown,
@@ -30,14 +33,14 @@ pub enum Refusal {
 }
 
 /// Original issuer-qualified occurrence in one protected case.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Occurrence {
     pub issuer: String,
     pub id: String,
 }
 
 /// An attributable original owner record at one immutable revision.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct Record {
     pub issuer: String,
     pub id: String,
@@ -45,7 +48,7 @@ pub struct Record {
 }
 
 /// An event read from its owning source, including its closed decoded payload.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Input<E> {
     pub occurrence: Occurrence,
     pub subject: String,
@@ -55,7 +58,7 @@ pub struct Input<E> {
 }
 
 /// A scoped protected state obtained from the owning controller.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Case<S> {
     pub subject: String,
     pub revision: String,
@@ -63,12 +66,12 @@ pub struct Case<S> {
 }
 
 /// The pure result committed through an owner's revision compare.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Decision<S, F> {
-    pub row: &'static str,
+    pub row: String,
     pub state: S,
     pub effects: Vec<F>,
-    pub emits: Vec<&'static str>,
+    pub emits: Vec<String>,
     pub evidence: Vec<Record>,
     pub refusal: Option<Refusal>,
 }
@@ -76,7 +79,7 @@ pub struct Decision<S, F> {
 impl<S, F> Decision<S, F> {
     fn new(row: &'static str, state: S) -> Self {
         Self {
-            row,
+            row: row.to_owned(),
             state,
             effects: Vec::new(),
             emits: Vec::new(),
@@ -91,7 +94,7 @@ impl<S, F> Decision<S, F> {
     }
 
     fn emit(mut self, event: &'static str) -> Self {
-        self.emits.push(event);
+        self.emits.push(event.to_owned());
         self
     }
 
@@ -107,7 +110,7 @@ impl<S, F> Decision<S, F> {
 }
 
 /// A durable receipt also retains the original immutable input for redelivery.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Receipt<E, S, F> {
     pub original: Input<E>,
     pub result: Result<Decision<S, F>, Refusal>,

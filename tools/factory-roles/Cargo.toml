@@ -9,6 +9,7 @@ factory-machine = { path = "../factory-machine" }
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rusqlite = { version = "=0.32.1", features = ["bundled"] }
 thiserror = "2"
 yaml_serde = "=0.10.7"
 
