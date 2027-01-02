@@ -189,16 +189,97 @@ fn materialize(
 
 fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
     let prefix = format!("{requirement}-AC-");
-    source
-        .lines()
-        .filter_map(|line| {
-            let mut cells = line.trim().strip_prefix('|')?.split('|');
-            let id = cells.next()?.trim();
-            let number = id.strip_prefix(&prefix)?;
-            (!number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
-                .then(|| id.to_owned())
-        })
-        .collect()
+    let mut in_acceptance = false;
+    let mut in_fence: Option<(char, usize)> = None;
+    let mut in_table = false;
+    let mut declared = Vec::new();
+    for line in source.lines() {
+        let trimmed = line.trim_start();
+        let fence = trimmed
+            .chars()
+            .next()
+            .filter(|character| matches!(character, '`' | '~'));
+        if let Some((marker, width)) = in_fence {
+            if fence == Some(marker)
+                && trimmed
+                    .chars()
+                    .take_while(|character| *character == marker)
+                    .count()
+                    >= width
+            {
+                in_fence = None;
+            }
+            continue;
+        }
+        if let Some(marker) = fence {
+            let width = trimmed
+                .chars()
+                .take_while(|character| *character == marker)
+                .count();
+            if width >= 3 {
+                in_fence = Some((marker, width));
+                continue;
+            }
+        }
+        let heading = trimmed.trim_start_matches('#');
+        if heading.len() != trimmed.len() {
+            let level = trimmed
+                .chars()
+                .take_while(|character| *character == '#')
+                .count();
+            let title = heading.trim().trim_end_matches('#').trim();
+            if level <= 2 {
+                in_acceptance = title.eq_ignore_ascii_case("acceptance criteria");
+                in_table = false;
+            } else if in_acceptance {
+                in_acceptance = false;
+                in_table = false;
+            }
+            continue;
+        }
+        if !in_acceptance {
+            continue;
+        }
+        let Some(cells) = markdown_cells(line) else {
+            if !line.trim().is_empty() {
+                in_table = false;
+            }
+            continue;
+        };
+        if cells.len() >= 2
+            && cells[0].eq_ignore_ascii_case("id")
+            && cells[1].eq_ignore_ascii_case("criteria")
+        {
+            in_table = true;
+            continue;
+        }
+        if !in_table
+            || cells.len() < 2
+            || cells.iter().all(|cell| {
+                cell.chars()
+                    .all(|c| c == '-' || c == ':' || c.is_whitespace())
+            })
+        {
+            continue;
+        }
+        let id = cells[0].trim();
+        let number = id.strip_prefix(&prefix);
+        if number.is_some_and(|number| {
+            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+        }) {
+            declared.push(id.to_owned());
+        }
+    }
+    declared
+}
+
+fn markdown_cells(line: &str) -> Option<Vec<&str>> {
+    let line = line.trim();
+    let line = line
+        .strip_prefix('|')?
+        .strip_suffix('|')
+        .unwrap_or(line.strip_prefix('|')?);
+    Some(line.split('|').map(str::trim).collect())
 }
 
 fn copy_blob(
@@ -240,7 +321,7 @@ mod tests {
     #[test]
     #[trace("FR-021-AC-1")]
     fn requirement_index_includes_only_declared_acceptance_criteria() {
-        let source = "# FR-1577\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-1 | First |\n| FR-1577-AC-2 | Second |\n| FR-1577-AC-nope | Invalid |\n| FR-15770-AC-3 | Other requirement |\n";
+        let source = "# FR-1577\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-90 | unrelated table |\n\n## Acceptance Criteria\n\n| ID | Criteria | Verification |\n|---|---|---|\n| FR-1577-AC-1 | First | Test |\n| FR-1577-AC-2 | Second | Test |\n| FR-1577-AC-nope | Invalid | Test |\n| FR-15770-AC-3 | Other requirement | Test |\n\nExample: FR-1577-AC-4\n\n```markdown\n| FR-1577-AC-5 | Example | Test |\n```\n\n## Dependencies\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-6 | unrelated table |\n";
         assert_eq!(
             acceptance_criteria(source, "FR-1577"),
             ["FR-1577-AC-1", "FR-1577-AC-2"]

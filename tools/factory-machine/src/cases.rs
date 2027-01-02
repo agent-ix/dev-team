@@ -400,7 +400,11 @@ impl Manifest {
                     0,
                     format!("missing or different result for {}", case.id),
                 );
-                finding.row = case.rows.first().cloned();
+                finding.row = observed
+                    .results
+                    .get(&case.id)
+                    .and_then(|outcome| outcome.row.clone())
+                    .or_else(|| case.expected.row.clone());
                 findings.push(finding);
             }
         }
@@ -526,5 +530,30 @@ mod tests {
             serde_json::to_value(generate(&original, &policy)).unwrap(),
             serde_json::to_value(generate(&original, &policy)).unwrap()
         );
+    }
+
+    #[test]
+    #[trace("FR-021-AC-3")]
+    fn mismatch_diagnostic_uses_the_observed_nonfirst_row() {
+        let mut manifest = generate(&machine("ix://fixture/effect"), &Policy::default());
+        let case = manifest
+            .cases
+            .iter_mut()
+            .find(|case| case.expected.row.as_deref() == Some("M25-T01"))
+            .unwrap();
+        let case_id = case.id.clone();
+        case.rows = vec!["M25-T99".into(), "M25-T01".into()];
+        let mut actual = case.expected.clone();
+        actual.row = Some("M25-T99".into());
+        actual.state = "WrongState".into();
+        manifest.cases.retain(|case| case.id == case_id);
+        manifest.coverage = BTreeSet::from(["M25-T01".into()]);
+        manifest.unexercised.clear();
+        let findings = manifest.compare(&Observations {
+            identity: manifest.identity.clone(),
+            results: BTreeMap::from([(case_id, actual)]),
+        });
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].row.as_deref(), Some("M25-T99"));
     }
 }

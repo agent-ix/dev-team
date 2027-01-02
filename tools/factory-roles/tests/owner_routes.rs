@@ -1190,7 +1190,7 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
             &snapshot_roots,
             &snapshot_roots[0].1.join(&artifact.path),
         );
-        verify_extracted_matrix(machine, &extracted, required);
+        verify_extracted_matrix(machine, &manifest, &extracted, required);
     }
     let guides = renderer::render(&root, &owners).unwrap();
     let mut source_cache = BTreeMap::new();
@@ -1805,18 +1805,27 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
                 ..build.clone()
             });
         }
-        for (index, foreign) in foreign_builds.into_iter().enumerate() {
+        for foreign in foreign_builds {
+            store.receipts.clear();
+            let expected_refusal = if foreign.request == build.request {
+                Refusal::Scope
+            } else {
+                Refusal::Unknown
+            };
+            let queue = foreign.owner.clone();
+            let request = foreign.request.id.clone();
             let foreign = m35::BuildResult {
                 build: foreign,
-                receipt: record("ix-build/result", &format!("foreign-E165-{index}")),
+                receipt: record(
+                    &format!("ix-build:{queue}/result-authority"),
+                    &format!("{request}/result/E165"),
+                ),
                 outcome: result.outcome.clone(),
             };
-            assert!(matches!(
-                end(&mut store, foreign),
-                Err(Refusal::Authority | Refusal::Scope | Refusal::Unknown)
-            ));
+            assert_eq!(end(&mut store, foreign), Err(expected_refusal));
             assert_eq!(store.case.state, saved);
         }
+        store.receipts.clear();
         let decision = recorded(end(&mut store, result.clone()).unwrap());
         assert_eq!(decision.row, "m35_t10editing_verifying_1_1");
         assert_eq!(decision.state.phase, m35::Phase::Editing);
@@ -2384,7 +2393,12 @@ struct PinnedRow<'a> {
     emitted: Vec<&'a str>,
 }
 
-fn verify_extracted_matrix(machine: &str, artifact: &serde_json::Value, required: &[&str]) {
+fn verify_extracted_matrix(
+    machine: &str,
+    manifest: &factory_machine::cases::Manifest,
+    artifact: &serde_json::Value,
+    required: &[&str],
+) {
     let authored = artifact["semantic"]["record"]["operating_contract"]["transitions"]
         .as_array()
         .unwrap();
@@ -2412,6 +2426,36 @@ fn verify_extracted_matrix(machine: &str, artifact: &serde_json::Value, required
                 .map(|event| event.as_str().unwrap().rsplit('/').next().unwrap())
                 .collect(),
         };
+        let generated = manifest
+            .cases
+            .iter()
+            .find(|case| case.expected.row.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("{machine}: no generated expected outcome for {id}"));
+        let owner_effects: BTreeSet<_> = operation["permitted_effects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|effect| effect.as_str().unwrap().to_owned())
+            .collect();
+        let owner_emits: Vec<_> = operation["emitted_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|event| event.as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(generated.expected.state, pinned.to, "{machine} {id}: state");
+        assert_eq!(
+            generated.expected.effects, owner_effects,
+            "{machine} {id}: effects"
+        );
+        assert_eq!(
+            generated.expected.emitted_events, owner_emits,
+            "{machine} {id}: emitted events"
+        );
+        assert!(
+            generated.expected.obligations.is_empty(),
+            "{machine} {id}: default policy unexpectedly produced obligations"
+        );
         match machine {
             "M25" => replay_launch_case(&pinned),
             "M35" => replay_worktree_case(&pinned),
