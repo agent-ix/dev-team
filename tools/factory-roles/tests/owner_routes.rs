@@ -3408,13 +3408,7 @@ fn m25_row_case(row: &str) -> (LaunchStore, Input<m25::Event>) {
 }
 
 #[test]
-#[trace(
-    "FR-1577-AC-2",
-    "FR-1577-AC-3",
-    "FR-1577-AC-4",
-    "FR-1577-AC-6",
-    "FR-1577-AC-7"
-)]
+#[trace("FR-1577-AC-2", "FR-1577-AC-3", "FR-1577-AC-6", "FR-1577-AC-7")]
 fn every_m25_table_row_moves_and_refuses_in_the_production_reducer() {
     let table = include_str!("../../../spec/machines/role-lane-launch/machine_m25.md");
     let rows: Vec<Vec<&str>> = table
@@ -3441,10 +3435,126 @@ fn every_m25_table_row_moves_and_refuses_in_the_production_reducer() {
         let decision = recorded(m25::handle(&mut store, &event).unwrap());
         assert_eq!(decision.row, row);
         assert_eq!(format!("{:?}", decision.state.phase), to, "{row}");
+        // An attachment requests no grant, starts nothing and publishes nothing.
+        if ["m25_t28_", "m25_t29_", "m25_t30_", "m25_t31_"]
+            .iter()
+            .any(|attach| row.starts_with(attach))
+        {
+            assert!(decision.effects.is_empty(), "{row}");
+            assert!(decision.emits.is_empty(), "{row}");
+        }
         assert_eq!(
             m25::handle(&mut store, &event),
             Ok(Delivery::Replayed(decision)),
             "{row}"
         );
+    }
+}
+
+fn residue(owner: &str) -> m25::Residue {
+    m25::Residue {
+        resource: record(owner, "resource"),
+        owner: owner.into(),
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-2", "FR-1577-AC-6")]
+fn m25_dispatch_refuses_each_mismatched_expired_spent_or_foreign_claim() {
+    type Change = fn(&mut m25::Evidence);
+    let cases: [(&str, Change, Refusal); 6] = [
+        (
+            "scope",
+            |evidence| evidence.scope.as_mut().unwrap().lane = "other".into(),
+            Refusal::Scope,
+        ),
+        (
+            "preparation",
+            |evidence| evidence.preparation = Some(record("ix-runtime/M26", "other")),
+            Refusal::Scope,
+        ),
+        (
+            "seat",
+            |evidence| evidence.seat = Some(record("ix-runtime/M27", "other")),
+            Refusal::Scope,
+        ),
+        (
+            "expired",
+            |evidence| evidence.now = Some(u64::MAX),
+            Refusal::Stale,
+        ),
+        (
+            "spent",
+            |evidence| evidence.spent_claim = Some(record("ix-runtime/M27", "spent")),
+            Refusal::Stale,
+        ),
+        (
+            "foreign",
+            |evidence| {
+                evidence.claim.as_mut().unwrap().record = record("ix-runtime/M26", "foreign")
+            },
+            Refusal::Scope,
+        ),
+    ];
+    for (name, change, refusal) in cases {
+        let (mut store, event) = m25_row_case("m25_t06_validating_1_1");
+        change(&mut store.evidence);
+        assert_eq!(m25::handle(&mut store, &event), Err(refusal), "{name}");
+        assert_eq!(store.case.state.phase, m25::Phase::Validating, "{name}");
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-4")]
+fn m25_cleanup_keeps_each_original_resource_with_its_owner() {
+    let originals = BTreeSet::from([residue("ix-runtime/M26"), residue("ix-relay/M16")]);
+
+    let (mut store, event) = m25_row_case("m25_t19_failed_1_1");
+    store.case.state.residue = originals.clone();
+    let decision = recorded(m25::handle(&mut store, &event).unwrap());
+    assert_eq!(
+        decision.effects,
+        std::iter::once(m25::Effect::RequestRuntimeCleanup {
+            native: native(),
+            authority: record("dev-team/launcher", "cleanup"),
+        })
+        .chain(
+            originals
+                .iter()
+                .cloned()
+                .map(m25::Effect::RequestOwnerDisposition)
+        )
+        .collect::<Vec<_>>()
+    );
+
+    let (mut store, event) = m25_row_case("m25_t21_cleaning_1_1");
+    store.case.state.residue = originals.clone();
+    let decision = recorded(m25::handle(&mut store, &event).unwrap());
+    assert_eq!(
+        decision.effects,
+        vec![m25::Effect::SubmitBoardResidue {
+            original: record("dev-team/launcher", "unresolved"),
+            residue: originals.clone(),
+        }]
+    );
+
+    // A successor's disposition does not settle the original resources.
+    let (mut store, mut event) = m25_row_case("m25_t20_cleaning_1_1");
+    store.case.state.residue = originals.clone();
+    event.body = m25::Event::CleanupConfirmed(originals.clone());
+    store.evidence.dispositions = Some(BTreeSet::from([residue("ix-runtime/M27")]));
+    assert_eq!(m25::handle(&mut store, &event), Err(Refusal::Scope));
+    assert_eq!(store.case.state.residue, originals);
+
+    for row in [
+        "m25_t07_validating_1_1",
+        "m25_t16_verified_1_1",
+        "m25_t17_bound_1_1",
+        "m25_t22_prepared_1_1",
+        "m25_t23_starting_1_1",
+    ] {
+        let (mut store, event) = m25_row_case(row);
+        let decision = recorded(m25::handle(&mut store, &event).unwrap());
+        assert_eq!(decision.emits, vec!["E381".to_owned()], "{row}");
     }
 }

@@ -175,7 +175,10 @@ Each configured Herdr Codex worker lane SHALL generate its Codex home from one
 role definition declaring the worker role, program, full lane and hook grants.
 The home SHALL supply current FR-019 guidance for that role and configure the
 native worker Stop guard for the exact declared identity. The generator SHALL
-reject unknown or inconsistent definitions and install only the granted hooks.
+reject malformed or inconsistent definitions and install only the granted hooks.
+The role is declared data: a role beyond these needs no generator change. Its
+home names the role skill when the checkout has one, and its Stop guard carries
+a role-state declaration only for a role ix-board defines.
 Setup SHALL provision an owned `sessions` directory with mode `0700` for a new
 or resumed role before launch, so the native collector can verify its history.
 Setup SHALL validate existing role configuration before installing a generated

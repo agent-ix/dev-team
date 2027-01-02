@@ -8,7 +8,11 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use crate::{
     Admission, Case, Input, Occurrence, Owner, Persisted, Receipt, Refusal,
     launch::{Declaration, Effect, Event, Evidence, State},
+    launcher_owner::LauncherOwner,
 };
+
+/// The revision admission gives every new M25 case.
+pub const INITIAL_REVISION: &str = "m25-local/0";
 
 /// SQLite-backed M25 journal. Peer evidence remains supplied by owner ports.
 pub struct M25Journal {
@@ -176,8 +180,8 @@ impl M25Journal {
         } else if let Some(state) = admission_state {
             let state_json = serde_json::to_string(&state).map_err(|_| Refusal::Unknown)?;
             tx.execute(
-                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, 'm25-local/0', 0, ?2)",
-                params![subject, state_json],
+                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, ?2, 0, ?3)",
+                params![subject, INITIAL_REVISION, state_json],
             ).map_err(|_| Refusal::Conflict)?;
         }
 
@@ -545,10 +549,12 @@ impl M25Journal {
 /// The callbacks are separate so a peer API can replace its refusing method
 /// without changing the M25 reducer or another peer's boundary.
 pub trait M25PeerReadbacks {
-    /// Read current Board assignment, placement and cleanup authority.
+    /// Read current Board assignment, placement and cleanup authority for the
+    /// protected case state.
     fn board_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 
@@ -556,6 +562,7 @@ pub trait M25PeerReadbacks {
     fn runtime_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 
@@ -563,6 +570,7 @@ pub trait M25PeerReadbacks {
     fn relay_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 }
@@ -588,15 +596,30 @@ impl M25DeclarationAuthorization for UnavailableDeclarationAuthorization {
 pub struct UnavailablePeerReadbacks;
 
 impl M25PeerReadbacks for UnavailablePeerReadbacks {
-    fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn board_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 
-    fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn runtime_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 
-    fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn relay_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 }
@@ -614,6 +637,17 @@ impl ProductionOwner<UnavailablePeerReadbacks, UnavailableDeclarationAuthorizati
             journal: M25Journal::open(path)?,
             peer_readbacks: UnavailablePeerReadbacks,
             declaration_authorization: UnavailableDeclarationAuthorization,
+        })
+    }
+}
+
+impl ProductionOwner<LauncherOwner, LauncherOwner> {
+    /// Compose the journal with the launcher and Board readbacks.
+    pub fn managed(path: impl AsRef<Path>, launcher: LauncherOwner) -> Result<Self, Refusal> {
+        Ok(Self {
+            journal: M25Journal::open(path)?,
+            peer_readbacks: launcher.clone(),
+            declaration_authorization: launcher,
         })
     }
 }
@@ -682,11 +716,14 @@ impl<R: M25PeerReadbacks, A> Owner<Event, State, Effect, Evidence> for Productio
     }
 
     fn read(&mut self, input: &Input<Event>) -> Result<(Case<State>, Evidence), Refusal> {
-        let mut evidence = Evidence::default();
-        self.peer_readbacks.board_readback(input, &mut evidence)?;
-        self.peer_readbacks.runtime_readback(input, &mut evidence)?;
-        self.peer_readbacks.relay_readback(input, &mut evidence)?;
         let case = self.journal.case(&input.subject)?.ok_or(Refusal::Unknown)?;
+        let mut evidence = Evidence::default();
+        self.peer_readbacks
+            .board_readback(input, &case.state, &mut evidence)?;
+        self.peer_readbacks
+            .runtime_readback(input, &case.state, &mut evidence)?;
+        self.peer_readbacks
+            .relay_readback(input, &case.state, &mut evidence)?;
         Ok((case, evidence))
     }
 
@@ -1184,7 +1221,12 @@ mod tests {
     }
 
     impl M25PeerReadbacks for RecordingPeerReadbacks {
-        fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn board_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("board");
             if self.refusing == Some(RefusingPeer::Board) {
                 Err(Refusal::Unknown)
@@ -1193,7 +1235,12 @@ mod tests {
             }
         }
 
-        fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn runtime_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("runtime");
             if self.refusing == Some(RefusingPeer::Runtime) {
                 Err(Refusal::Unknown)
@@ -1202,7 +1249,12 @@ mod tests {
             }
         }
 
-        fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn relay_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("relay");
             if self.refusing == Some(RefusingPeer::Relay) {
                 Err(Refusal::Unknown)
@@ -1218,16 +1270,31 @@ mod tests {
     struct SuppliedPeerReadbacks(Evidence);
 
     impl M25PeerReadbacks for SuppliedPeerReadbacks {
-        fn board_readback(&mut self, _: &Input<Event>, into: &mut Evidence) -> Result<(), Refusal> {
+        fn board_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            into: &mut Evidence,
+        ) -> Result<(), Refusal> {
             *into = self.0.clone();
             Ok(())
         }
 
-        fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn runtime_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             Ok(())
         }
 
-        fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn relay_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             Ok(())
         }
     }

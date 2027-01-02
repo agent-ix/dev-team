@@ -38,9 +38,13 @@ role_startup() {
 }
 
 stop_command() {
-  local board=$1 program=$2 lane=$3 role=$4
-  printf '%s lead stop --program %s --lane %s --enforce --require-halt --role-state %s\n' \
-    "$(shell_word "$board")" "$program" "$(shell_word "$lane")" "$role"
+  local board=$1 program=$2 lane=$3 role=$4 role_state=
+  # ix-board accepts a role-state declaration only from the roles it defines.
+  case "$role" in
+    coordinator|code_lead|coder|reviewer) role_state=" --role-state $role" ;;
+  esac
+  printf '%s lead stop --program %s --lane %s --enforce --require-halt%s\n' \
+    "$(shell_word "$board")" "$program" "$(shell_word "$lane")" "$role_state"
 }
 
 relay_hook_command() {
@@ -136,7 +140,7 @@ role_definition() {
   jq -ces '
     select(length == 1) | .[0] |
     select(type == "object" and keys == ["hooks","lane","program","role"]) |
-    select(.role == "code_lead" or .role == "coder" or .role == "reviewer") |
+    select(.role | type == "string" and test("\\A[a-z][a-z0-9_-]*\\z")) |
     select(.lane | test("\\A[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+\\z")) |
     select(.program | test("\\A[A-Za-z0-9_-]+\\z")) |
     select(.hooks | type == "array" and
@@ -167,22 +171,22 @@ setup() {
   lane=$(jq -r '.lane' <<<"$definition")
   program=$(jq -r '.program' <<<"$definition")
   role=$(jq -r '.role' <<<"$definition")
-  case "$role" in
-    code_lead) skill=code-lead ;;
-    coder|reviewer) skill=$role ;;
-  esac
   local child_dispatch=false
   if jq -e '.hooks | index("child_dispatch") != null' <<<"$definition" >/dev/null; then
     child_dispatch=true
   fi
   script=$(existing_realpath "${BASH_SOURCE[0]}")
   repo=$(cd "$(dirname "$script")/.." && pwd -P)
-  role_instructions=$(jq -n --arg skill "$repo/skills/$skill/SKILL.md" \
+  # A role without a skill here gets its role, lane and contract only.
+  skill="$repo/skills/${role//_/-}/SKILL.md"
+  [[ -f $skill ]] || skill=
+  role_instructions=$(jq -n --arg skill "$skill" \
     --arg contract "$repo/spec/functional/FR-019-role-turn-state-machine.md" \
     --arg role "$role" --arg lane "$lane" --arg program "$program" \
     --argjson child_dispatch "$child_dispatch" '
       "You are the " + $role + " for program " + $program + " in lane " + $lane +
-      ". Read " + $skill + " and the FR-019 role-turn contract at " + $contract +
+      ". Read " + (if $skill == "" then "" else $skill + " and " end) +
+      "the FR-019 role-turn contract at " + $contract +
       ". Follow the role guidance to report current ROLE_STATE and the required ticket HALT declaration at the end of a turn." +
       (if $child_dispatch then
         " For spawn_agent, set message to one JSON object with exactly format=aidlc-child-dispatch/1, kind=delivery or audit, tickets=[...], and task=...; delivery names one in-scope ticket and audit names a unique in-scope list. The native hook records the child ID. To bind a verified live undeclared child, use ix-board lead declare-child-binding --program " + $program + " --lane " + $lane + " --child-id UUID with the same JSON object on stdin."
@@ -461,7 +465,7 @@ launch() {
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   role=$(jq -er --arg socket "$socket" '
     select(.socket == $socket) | .role |
-    select(. == "code_lead" or . == "coder" or . == "reviewer")
+    select(type == "string" and test("\\A[a-z][a-z0-9_-]*\\z"))
   ' "$binding") || die "This role home has an invalid role or belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
   child_dispatch=$(jq -er '(.hooks | index("child_dispatch") != null) | tostring' "$binding") ||

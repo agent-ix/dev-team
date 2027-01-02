@@ -1,10 +1,11 @@
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 
 use factory_roles::{
-    Delivery, Input, Refusal,
+    Delivery, Input, Occurrence, Refusal,
     launch::{Declaration, Event},
-    launch_store::{ProductionDispatcher, ProductionOwner},
+    launch_store::{INITIAL_REVISION, ProductionDispatcher, ProductionOwner},
+    launcher_owner::LauncherOwner,
     renderer,
 };
 
@@ -16,6 +17,9 @@ fn main() -> ExitCode {
     }
     if mode.as_deref().is_some_and(|arg| arg == "managed-declare") {
         return managed_declare(args.next(), args.next());
+    }
+    if mode.as_deref().is_some_and(|arg| arg == "managed-setup") {
+        return managed_setup(&args.collect::<Vec<_>>());
     }
     let (Some(mode), Some(root), Some(owners), None) =
         (mode, args.next(), args.next(), args.next())
@@ -61,7 +65,7 @@ fn managed_declare(
             return ExitCode::FAILURE;
         }
     };
-    let mut owner = match ProductionOwner::open(Path::new(&database)) {
+    let mut owner = match ProductionOwner::managed(Path::new(&database), LauncherOwner::default()) {
         Ok(owner) => owner,
         Err(reason) => {
             eprintln!("managed declaration refused: {reason}");
@@ -78,6 +82,68 @@ fn managed_declare(
         },
         Err(reason) => {
             eprintln!("managed declaration refused: {reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Install the declared role home with the existing generator, admit its
+/// declaration (E380) and record the verified home (T03). Every later move
+/// goes through `managed`.
+fn managed_setup(args: &[std::ffi::OsString]) -> ExitCode {
+    let [
+        database,
+        generator,
+        definition,
+        board,
+        relay,
+        association,
+        host,
+    ] = args
+    else {
+        eprintln!(
+            "usage: factory-roles managed-setup <journal.sqlite> <codex-role-lane> <definition.json> <board> <relay> <herdr-session> <host-codex-home> < declaration.json"
+        );
+        return ExitCode::FAILURE;
+    };
+    let input: Input<Declaration> = match serde_json::from_reader(std::io::stdin().lock()) {
+        Ok(input) => input,
+        Err(_) => {
+            eprintln!("managed setup refused: {}", Refusal::Version);
+            return ExitCode::FAILURE;
+        }
+    };
+    let installed = Command::new(generator)
+        .arg("setup")
+        .arg(&input.body.home.location)
+        .args([definition, board, relay, association, host])
+        .status();
+    if !installed.is_ok_and(|status| status.success()) {
+        eprintln!("managed setup refused: the generator did not install the role home");
+        return ExitCode::FAILURE;
+    }
+    let result = ProductionOwner::managed(Path::new(database), LauncherOwner::default()).and_then(
+        |mut owner| {
+            if let Some(reason) = declaration_refusal(&owner.declare(&input)?) {
+                return Err(reason);
+            }
+            let prepared = Input {
+                occurrence: Occurrence {
+                    issuer: "dev-team/launcher".into(),
+                    id: format!("{}/home-prepared", input.occurrence.id),
+                },
+                subject: input.subject.clone(),
+                revision: INITIAL_REVISION.into(),
+                version: 1,
+                body: Event::HomePrepared(input.body.home.clone()),
+            };
+            owner.invoke(&prepared, &mut ProductionDispatcher::default())
+        },
+    );
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("managed setup refused: {reason}");
             ExitCode::FAILURE
         }
     }
@@ -142,8 +208,8 @@ fn managed(database: Option<std::ffi::OsString>, extra: Option<std::ffi::OsStrin
             return ExitCode::FAILURE;
         }
     };
-    let mut owner = match ProductionOwner::open(Path::new(&database)) {
-        Ok(journal) => journal,
+    let mut owner = match ProductionOwner::managed(Path::new(&database), LauncherOwner::default()) {
+        Ok(owner) => owner,
         Err(reason) => {
             eprintln!("managed invocation refused: {reason}");
             return ExitCode::FAILURE;
