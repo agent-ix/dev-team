@@ -1,14 +1,18 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use factory_roles::{Refusal, renderer};
+use factory_roles::{
+    Input, Refusal,
+    launch::{self, Event},
+    launch_store::{M25Journal, UnavailableDispatcher},
+    renderer,
+};
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let mode = args.next();
     if mode.as_deref().is_some_and(|arg| arg == "managed") {
-        eprintln!("managed invocation refused: {}", Refusal::Unknown);
-        return ExitCode::FAILURE;
+        return managed(args.next(), args.next());
     }
     let (Some(mode), Some(root), Some(owners), None) =
         (mode, args.next(), args.next(), args.next())
@@ -30,6 +34,50 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn managed(database: Option<std::ffi::OsString>, extra: Option<std::ffi::OsString>) -> ExitCode {
+    if extra.is_some() {
+        eprintln!("usage: factory-roles managed <journal.sqlite> < input.json");
+        return ExitCode::FAILURE;
+    }
+    let Some(database) = database else {
+        eprintln!("usage: factory-roles managed <journal.sqlite> < input.json");
+        return ExitCode::FAILURE;
+    };
+    let input: Input<Event> = match serde_json::from_reader(std::io::stdin().lock()) {
+        Ok(input) => input,
+        Err(_) => {
+            eprintln!("managed invocation refused: {}", Refusal::Version);
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut journal = match M25Journal::open(Path::new(&database)) {
+        Ok(journal) => journal,
+        Err(reason) => {
+            eprintln!("managed invocation refused: {reason}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match launch::handle(&mut journal, &input) {
+        Ok(_) => {
+            let mut dispatcher = UnavailableDispatcher;
+            loop {
+                match journal.dispatch_occurrence(&input.occurrence, &mut dispatcher) {
+                    Ok(false) => return ExitCode::SUCCESS,
+                    Ok(true) => continue,
+                    Err(reason) => {
+                        eprintln!("managed invocation refused: {reason}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
+        }
+        Err(reason) => {
+            eprintln!("managed invocation refused: {reason}");
             ExitCode::FAILURE
         }
     }
