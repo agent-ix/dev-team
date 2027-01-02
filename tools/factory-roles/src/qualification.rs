@@ -5,6 +5,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ix_flow::{
+    runner::Runner,
+    workflow::{
+        QualificationDecision, QualificationNoPhaseCommit, QualificationReadCut,
+        QualificationReadRequest, QualificationReadback, QualificationReceipt,
+    },
+};
 use ix_trace_rs::implements;
 
 use crate::{
@@ -330,6 +337,565 @@ pub struct Evidence {
     pub now: Option<u64>,
     pub run_deadline: Option<u64>,
     pub deadline: Option<Record>,
+}
+
+/// The M71/M72 context M76 expects from an authenticated Flow read.
+///
+/// This is an internal comparison key, not a wire type. Flow owns its public
+/// projection and the adapter must supply these values from that owner cut.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkflowBinding {
+    pub run: String,
+    pub key: String,
+    pub definition_hash: String,
+    pub invocation: String,
+    pub revision: String,
+    pub model_revision: String,
+}
+
+/// Event identity exposed through Flow's authenticated qualification reader.
+///
+/// The interface deliberately has no payload or token accessor. The concrete
+/// Flow projection remains owned and defined by ix-flow.
+pub(crate) trait WorkflowOriginal {
+    fn id(&self) -> &str;
+    fn kind(&self) -> &str;
+    fn event_kind(&self) -> &str;
+    fn schema_version(&self) -> &str;
+    fn issuer(&self) -> &str;
+    fn hash(&self) -> &str;
+    fn producer(&self) -> &str;
+    fn producer_identity(&self) -> &str;
+    fn subject(&self) -> &str;
+    fn subject_id(&self) -> &str;
+    fn subject_revision(&self) -> u64;
+    fn run(&self) -> &str;
+    fn definition_hash(&self) -> &str;
+    fn model_revision(&self) -> &str;
+    fn invocation(&self) -> &str;
+    fn correlation(&self) -> &str;
+    fn gate(&self) -> Option<(&str, u64)>;
+    fn decision(&self) -> &str;
+}
+
+/// Owner-verified proof that the same Flow cut has no E285 for a deferred E286.
+pub(crate) trait WorkflowNoAdvance {
+    fn run(&self) -> &str;
+    fn gate_id(&self) -> &str;
+    fn generation(&self) -> u64;
+    fn deferred_event_id(&self) -> &str;
+    fn reservation(&self) -> &str;
+    fn ledger_head(&self) -> &str;
+}
+
+/// Read-only semantic port for Flow's protected qualification callback.
+///
+/// Implementations must be created inside Flow's owner fence and expose only
+/// its safe owned projection. This trait is a dev-team call boundary, not an
+/// alternate Flow ABI or storage adapter.
+pub(crate) trait WorkflowQualificationRead {
+    fn consumer_is_qualification(&self) -> bool;
+    fn read_token(&self) -> bool;
+    fn requested(&self) -> &WorkflowBinding;
+    fn admitted(&self) -> &WorkflowBinding;
+    fn admission(&self) -> &dyn WorkflowOriginal;
+    fn original_count(&self) -> usize;
+    fn original(&self, index: usize) -> Option<&dyn WorkflowOriginal>;
+    fn no_advance_count(&self) -> usize;
+    fn no_advance(&self, index: usize) -> Option<&dyn WorkflowNoAdvance>;
+}
+
+/// Concrete view of Flow's owner-fenced M76 read callback.
+///
+/// The request, admission, event receipts and negative proofs come from the
+/// pinned ix-flow public projection; this adapter does not decode envelopes or
+/// query Flow storage independently.
+struct FlowQualificationRead<'a> {
+    cut: &'a QualificationReadCut,
+    readback: &'a QualificationReadback,
+    requested: WorkflowBinding,
+    admitted: WorkflowBinding,
+}
+
+impl WorkflowQualificationRead for FlowQualificationRead<'_> {
+    fn consumer_is_qualification(&self) -> bool {
+        matches!(
+            self.cut.consumer,
+            ix_flow::workflow::Consumer::Qualification
+        )
+    }
+
+    fn read_token(&self) -> bool {
+        self.cut.read_token
+    }
+
+    fn requested(&self) -> &WorkflowBinding {
+        &self.requested
+    }
+
+    fn admitted(&self) -> &WorkflowBinding {
+        &self.admitted
+    }
+
+    fn admission(&self) -> &dyn WorkflowOriginal {
+        &self.readback.admission
+    }
+
+    fn original_count(&self) -> usize {
+        self.readback.receipts.len()
+    }
+
+    fn original(&self, index: usize) -> Option<&dyn WorkflowOriginal> {
+        self.readback
+            .receipts
+            .get(index)
+            .map(|receipt| receipt as &dyn WorkflowOriginal)
+    }
+
+    fn no_advance_count(&self) -> usize {
+        self.readback.no_phase_commits.len()
+    }
+
+    fn no_advance(&self, index: usize) -> Option<&dyn WorkflowNoAdvance> {
+        self.readback
+            .no_phase_commits
+            .get(index)
+            .map(|proof| proof as &dyn WorkflowNoAdvance)
+    }
+}
+
+impl WorkflowOriginal for QualificationReceipt {
+    fn id(&self) -> &str {
+        &self.event.reference
+    }
+    fn kind(&self) -> &str {
+        &self.kind
+    }
+    fn event_kind(&self) -> &str {
+        &self.event_kind
+    }
+    fn schema_version(&self) -> &str {
+        &self.schema_version
+    }
+    fn issuer(&self) -> &str {
+        &self.event.authority
+    }
+    fn hash(&self) -> &str {
+        &self.hash
+    }
+    fn producer(&self) -> &str {
+        &self.producer
+    }
+    fn producer_identity(&self) -> &str {
+        &self.producer_identity.id
+    }
+    fn subject(&self) -> &str {
+        &self.subject_kind
+    }
+    fn subject_id(&self) -> &str {
+        &self.subject_id
+    }
+    fn subject_revision(&self) -> u64 {
+        self.subject_revision
+    }
+    fn run(&self) -> &str {
+        &self.run
+    }
+    fn definition_hash(&self) -> &str {
+        &self.definition_hash
+    }
+    fn model_revision(&self) -> &str {
+        &self.model_revision
+    }
+    fn invocation(&self) -> &str {
+        &self.invocation
+    }
+    fn correlation(&self) -> &str {
+        &self.correlation_id
+    }
+    fn gate(&self) -> Option<(&str, u64)> {
+        self.gate
+            .as_ref()
+            .map(|gate| (gate.id.as_str(), gate.generation))
+    }
+    fn decision(&self) -> &str {
+        match self.decision {
+            QualificationDecision::Admission => "admission",
+            QualificationDecision::Deferred => "deferred",
+            QualificationDecision::HumanAcknowledged => "human_acknowledged",
+            QualificationDecision::HumanRefused => "human_refused",
+            QualificationDecision::AutomaticAcknowledgement => "automatic_acknowledgement",
+            QualificationDecision::Expired => "expired",
+            QualificationDecision::PhaseCommitted => "phase_committed",
+            QualificationDecision::Cancelled => "cancelled",
+        }
+    }
+}
+
+impl WorkflowNoAdvance for QualificationNoPhaseCommit {
+    fn run(&self) -> &str {
+        &self.run
+    }
+    fn gate_id(&self) -> &str {
+        &self.gate.id
+    }
+    fn generation(&self) -> u64 {
+        self.gate.generation
+    }
+    fn deferred_event_id(&self) -> &str {
+        &self.deferred.reference
+    }
+    fn reservation(&self) -> &str {
+        &self.reservation.reference
+    }
+    fn ledger_head(&self) -> &str {
+        &self.ledger_head
+    }
+}
+
+fn flow_projection<'a>(
+    cut: &'a QualificationReadCut,
+    readback: &'a QualificationReadback,
+) -> FlowQualificationRead<'a> {
+    let admission = &readback.admission;
+    FlowQualificationRead {
+        cut,
+        readback,
+        requested: WorkflowBinding {
+            run: cut.original.run.clone(),
+            // The current read key is not the M71 invocation correlation in
+            // E284. Flow authenticates the former; M76 binds the latter.
+            key: admission.correlation_id.clone(),
+            definition_hash: cut.definition_hash.clone(),
+            invocation: cut.invocation.clone(),
+            revision: cut.original.revision.to_string(),
+            model_revision: admission.model_revision.clone(),
+        },
+        admitted: WorkflowBinding {
+            run: admission.run.clone(),
+            key: admission.correlation_id.clone(),
+            definition_hash: admission.definition_hash.clone(),
+            invocation: admission.invocation.clone(),
+            revision: admission.subject_revision.to_string(),
+            model_revision: admission.model_revision.clone(),
+        },
+    }
+}
+
+/// Authenticated Flow originals retained by the M76 consumer.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorkflowEvidence {
+    pub binding: WorkflowBinding,
+    pub originals: BTreeSet<WorkflowOriginalIdentity>,
+    pub accounting: BTreeSet<WorkflowAccountingIdentity>,
+    pub no_phase_commits: BTreeSet<WorkflowNegativeIdentity>,
+}
+
+/// Exact M72 non-event accounting source and its M71 disposition, retained
+/// without importing the source payload or treating an accounting row as an
+/// M71/M72 event.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct WorkflowAccountingIdentity {
+    pub reservation_issuer: String,
+    pub reservation_id: String,
+    pub gate_id: String,
+    pub generation: u64,
+    pub gate_state: String,
+    pub gate_revision: u64,
+    pub source_row: String,
+    pub source_id: String,
+    pub release_id: Option<String>,
+    pub disposition: WorkflowOriginalIdentity,
+}
+
+/// Stable replay key for one owner original; the payload itself stays private
+/// to Flow and is never copied into M76.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct WorkflowOriginalIdentity {
+    pub record: Record,
+    pub event_kind: String,
+    pub schema_version: String,
+    pub hash: String,
+}
+
+/// Stable identity for Flow's owner-verified E286 negative receipt.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct WorkflowNegativeIdentity {
+    pub run: String,
+    pub gate_id: String,
+    pub generation: u64,
+    pub deferred_event_id: String,
+    pub reservation_id: String,
+    pub ledger_head: String,
+}
+
+fn workflow_event_shape(event_kind: &str) -> Result<(&'static str, &'static str), Refusal> {
+    match event_kind {
+        "E284" => Ok(("workflow.created", "workflow_run")),
+        "E285" => Ok(("phase.advanced", "workflow_run")),
+        "E286" => Ok(("gate.deferred", "workflow_gate")),
+        "E287" => Ok(("gate.acknowledged", "workflow_gate")),
+        "E288" => Ok(("gate.auto_acked", "workflow_gate")),
+        "E504" => Ok(("workflow.cancelled", "workflow_run")),
+        "E507" => Ok(("gate.expired", "workflow_gate")),
+        _ => Err(Refusal::Version),
+    }
+}
+
+fn workflow_decision_matches(event_kind: &str, decision: &str) -> bool {
+    match event_kind {
+        "E284" => decision == "admission",
+        "E285" => decision == "phase_committed",
+        "E286" => decision == "deferred",
+        "E287" => matches!(decision, "human_acknowledged" | "human_refused"),
+        "E288" => decision == "automatic_acknowledgement",
+        "E504" => decision == "cancelled",
+        "E507" => decision == "expired",
+        _ => false,
+    }
+}
+
+fn same_workflow_context(
+    expected: &WorkflowBinding,
+    actual: &WorkflowBinding,
+) -> Result<(), Refusal> {
+    same(&expected.run, &actual.run)?;
+    same(&expected.definition_hash, &actual.definition_hash)?;
+    same(&expected.invocation, &actual.invocation)?;
+    same(&expected.model_revision, &actual.model_revision)
+}
+
+/// Visit Flow's M71/M72 originals while Flow holds its owner fence, validating
+/// the complete projection before passing its identities to the M76 consumer.
+/// The visitor runs inside the fenced callback so the caller cannot turn the
+/// read into a detached or stale qualification assertion.
+#[implements("FR-1630-AC-2", "FR-1630-AC-5")]
+pub fn with_flow_qualification_readback<T>(
+    runner: &Runner,
+    request: &QualificationReadRequest,
+    query: &impl Sized,
+    expected: &WorkflowBinding,
+    visit: impl FnOnce(WorkflowEvidence) -> Result<T, Refusal>,
+) -> ix_flow::error::Result<Result<T, Refusal>> {
+    runner.with_qualification_readback(request, query, |cut, _reply, _query, readback| {
+        let projection = flow_projection(cut, readback);
+        qualify_workflow_readback(expected, &projection).and_then(|mut evidence| {
+            if readback.accounting.len() != request.accounting_for.len() {
+                return Err(Refusal::Unknown);
+            }
+            for (accounting, requested_reservation) in
+                readback.accounting.iter().zip(&request.accounting_for)
+            {
+                if &accounting.reservation != requested_reservation
+                    || accounting.gate.id.is_empty()
+                    || accounting.gate.generation == 0
+                    || accounting.source.record_id.is_empty()
+                    || !matches!(
+                        accounting.source.row.as_str(),
+                        "M72-B18" | "M72-B20" | "M72-B21" | "M72-B23"
+                    )
+                    || !matches!(
+                        accounting.disposition.event_kind.as_str(),
+                        "E285" | "E504"
+                    )
+                {
+                    return Err(Refusal::Scope);
+                }
+                let release_id = accounting.release.as_ref().map(|release| {
+                    release.record_id.clone()
+                });
+                if matches!(accounting.source.row.as_str(), "M72-B18" | "M72-B20")
+                    != release_id.is_some()
+                {
+                    return Err(Refusal::Unknown);
+                }
+                let gate_state = match accounting.gate_state {
+                    ix_flow::workflow::QualificationAccountingGateState::Proposed => "proposed",
+                    ix_flow::workflow::QualificationAccountingGateState::Open => "open",
+                    ix_flow::workflow::QualificationAccountingGateState::Deferred => "deferred",
+                    ix_flow::workflow::QualificationAccountingGateState::AwaitingAcknowledgement => "awaiting_acknowledgement",
+                    ix_flow::workflow::QualificationAccountingGateState::Acknowledged => "acknowledged",
+                    ix_flow::workflow::QualificationAccountingGateState::AutoAcknowledged => "auto_acknowledged",
+                    ix_flow::workflow::QualificationAccountingGateState::Refused => "refused",
+                    ix_flow::workflow::QualificationAccountingGateState::Expired => "expired",
+                    ix_flow::workflow::QualificationAccountingGateState::Superseded => "superseded",
+                };
+                let inserted = evidence.accounting.insert(WorkflowAccountingIdentity {
+                    reservation_issuer: accounting.reservation.authority.clone(),
+                    reservation_id: accounting.reservation.reference.clone(),
+                    gate_id: accounting.gate.id.clone(),
+                    generation: accounting.gate.generation,
+                    gate_state: gate_state.into(),
+                    gate_revision: accounting.gate_revision,
+                    source_row: accounting.source.row.clone(),
+                    source_id: accounting.source.record_id.clone(),
+                    release_id,
+                    disposition: WorkflowOriginalIdentity {
+                        record: Record {
+                            issuer: accounting.disposition.event.authority.clone(),
+                            id: accounting.disposition.event.reference.clone(),
+                            revision: accounting.disposition.subject_revision.to_string(),
+                        },
+                        event_kind: accounting.disposition.event_kind.clone(),
+                        schema_version: accounting.disposition.schema_version.clone(),
+                        hash: accounting.disposition.hash.clone(),
+                    },
+                });
+                if !inserted {
+                    return Err(Refusal::Conflict);
+                }
+            }
+            visit(evidence)
+        })
+    })
+}
+
+/// Validate and retain original M71/M72 records without granting a Flow write.
+#[implements("FR-1630-AC-2", "FR-1630-AC-5")]
+pub(crate) fn qualify_workflow_readback(
+    expected: &WorkflowBinding,
+    read: &impl WorkflowQualificationRead,
+) -> Result<WorkflowEvidence, Refusal> {
+    if !read.consumer_is_qualification() || read.read_token() {
+        return Err(Refusal::Authority);
+    }
+    same_workflow_context(expected, read.requested())?;
+    same(expected, read.admitted())?;
+    if expected.run.is_empty()
+        || expected.key.is_empty()
+        || expected.definition_hash.is_empty()
+        || expected.invocation.is_empty()
+        || expected.revision.is_empty()
+        || expected.model_revision.is_empty()
+    {
+        return Err(Refusal::Unknown);
+    }
+    let mut originals = BTreeSet::new();
+    let mut occurrence_ids = BTreeSet::new();
+    let mut deferred = Vec::new();
+    let mut no_phase_commits = BTreeSet::new();
+    let mut explicit_admission = false;
+    for index in 0..=read.original_count() {
+        let event = if index == 0 {
+            read.admission()
+        } else {
+            read.original(index - 1).ok_or(Refusal::Unknown)?
+        };
+        let (kind, subject) = workflow_event_shape(event.event_kind())?;
+        if index == 0 && event.event_kind() != "E284" {
+            return Err(Refusal::Scope);
+        }
+        same(event.kind(), kind)?;
+        same(event.subject(), subject)?;
+        if event.schema_version() != "1" {
+            return Err(Refusal::Version);
+        }
+        if event.id().is_empty()
+            || event.issuer() != "ix-flow"
+            || event.hash().is_empty()
+            || event.producer().is_empty()
+            || event.producer_identity().is_empty()
+        {
+            return Err(Refusal::Unknown);
+        }
+        same(event.run(), &expected.run)?;
+        same(event.definition_hash(), &expected.definition_hash)?;
+        same(event.model_revision(), &expected.model_revision)?;
+        same(event.invocation(), &expected.invocation)?;
+        same(event.correlation(), &expected.key)?;
+        if !workflow_decision_matches(event.event_kind(), event.decision()) {
+            return Err(Refusal::Scope);
+        }
+        let gate = event.gate();
+        if matches!(event.event_kind(), "E286" | "E287" | "E288" | "E507") {
+            let Some((gate_id, generation)) = gate else {
+                return Err(Refusal::Unknown);
+            };
+            if gate_id.is_empty() || generation == 0 {
+                return Err(Refusal::Unknown);
+            }
+            same(event.subject_id(), gate_id)?;
+        } else if matches!(event.event_kind(), "E285" | "E504") {
+            let Some((gate_id, generation)) = gate else {
+                return Err(Refusal::Unknown);
+            };
+            if gate_id.is_empty() || generation == 0 {
+                return Err(Refusal::Unknown);
+            }
+            same(event.subject_id(), &expected.run)?;
+        } else if gate.is_some() {
+            return Err(Refusal::Scope);
+        } else {
+            same(event.subject_id(), &expected.run)?;
+        }
+        let original = WorkflowOriginalIdentity {
+            record: Record {
+                issuer: event.issuer().to_owned(),
+                id: event.id().to_owned(),
+                revision: event.subject_revision().to_string(),
+            },
+            event_kind: event.event_kind().to_owned(),
+            schema_version: event.schema_version().to_owned(),
+            hash: event.hash().to_owned(),
+        };
+        if event.event_kind() == "E284" && index > 0 {
+            if !explicit_admission
+                && originals.contains(&original)
+                && occurrence_ids.contains(&original.record.id)
+            {
+                explicit_admission = true;
+                continue;
+            }
+            return Err(Refusal::Conflict);
+        }
+        if !occurrence_ids.insert(original.record.id.clone()) || !originals.insert(original.clone())
+        {
+            return Err(Refusal::Conflict);
+        }
+        match event.event_kind() {
+            "E286" => deferred.push((event.id(), gate.ok_or(Refusal::Unknown)?)),
+            _ => {}
+        }
+    }
+    if read.no_advance_count() < deferred.len() {
+        return Err(Refusal::Unknown);
+    }
+    if read.no_advance_count() > deferred.len() {
+        return Err(Refusal::Conflict);
+    }
+    for (deferred_id, (deferred_gate, deferred_generation)) in deferred {
+        let mut matching = None;
+        for index in 0..read.no_advance_count() {
+            let proof = read.no_advance(index).ok_or(Refusal::Unknown)?;
+            if proof.deferred_event_id() == deferred_id {
+                if matching.is_some() {
+                    return Err(Refusal::Conflict);
+                }
+                matching = Some(proof);
+            }
+        }
+        let absence = matching.ok_or(Refusal::Unknown)?;
+        same(absence.run(), &expected.run)?;
+        same(absence.gate_id(), deferred_gate)?;
+        same(&absence.generation(), &deferred_generation)?;
+        if absence.reservation().is_empty() || absence.ledger_head().is_empty() {
+            return Err(Refusal::Unknown);
+        }
+        no_phase_commits.insert(WorkflowNegativeIdentity {
+            run: absence.run().to_owned(),
+            gate_id: absence.gate_id().to_owned(),
+            generation: absence.generation(),
+            deferred_event_id: absence.deferred_event_id().to_owned(),
+            reservation_id: absence.reservation().to_owned(),
+            ledger_head: absence.ledger_head().to_owned(),
+        });
+    }
+    Ok(WorkflowEvidence {
+        binding: expected.clone(),
+        originals,
+        accounting: BTreeSet::new(),
+        no_phase_commits,
+    })
 }
 
 /// Outputs committed with an M76 original receipt.
@@ -802,6 +1368,454 @@ mod tests {
             id: id.into(),
             revision: "r1".into(),
         }
+    }
+
+    // Test-only owner-port stand-ins exercise validation logic. They are not
+    // M71/M72 evidence and cannot be used by the production qualification path.
+    #[derive(Clone)]
+    struct WorkflowEventFixture {
+        id: String,
+        kind: String,
+        event_kind: String,
+        schema_version: String,
+        issuer: String,
+        hash: String,
+        producer: String,
+        producer_identity: String,
+        subject: String,
+        subject_id: String,
+        subject_revision: u64,
+        run: String,
+        definition_hash: String,
+        model_revision: String,
+        invocation: String,
+        correlation: String,
+        gate: Option<(String, u64)>,
+        decision: String,
+    }
+
+    impl WorkflowOriginal for WorkflowEventFixture {
+        fn id(&self) -> &str {
+            &self.id
+        }
+        fn kind(&self) -> &str {
+            &self.kind
+        }
+        fn event_kind(&self) -> &str {
+            &self.event_kind
+        }
+        fn schema_version(&self) -> &str {
+            &self.schema_version
+        }
+        fn issuer(&self) -> &str {
+            &self.issuer
+        }
+        fn hash(&self) -> &str {
+            &self.hash
+        }
+        fn producer(&self) -> &str {
+            &self.producer
+        }
+        fn producer_identity(&self) -> &str {
+            &self.producer_identity
+        }
+        fn subject(&self) -> &str {
+            &self.subject
+        }
+        fn subject_id(&self) -> &str {
+            &self.subject_id
+        }
+        fn subject_revision(&self) -> u64 {
+            self.subject_revision
+        }
+        fn run(&self) -> &str {
+            &self.run
+        }
+        fn definition_hash(&self) -> &str {
+            &self.definition_hash
+        }
+        fn model_revision(&self) -> &str {
+            &self.model_revision
+        }
+        fn invocation(&self) -> &str {
+            &self.invocation
+        }
+        fn correlation(&self) -> &str {
+            &self.correlation
+        }
+        fn gate(&self) -> Option<(&str, u64)> {
+            self.gate
+                .as_ref()
+                .map(|(id, generation)| (id.as_str(), *generation))
+        }
+        fn decision(&self) -> &str {
+            &self.decision
+        }
+    }
+
+    struct NoAdvanceFixture {
+        run: String,
+        gate_id: String,
+        generation: u64,
+        deferred_event_id: String,
+        reservation: String,
+        ledger_head: String,
+    }
+
+    impl WorkflowNoAdvance for NoAdvanceFixture {
+        fn run(&self) -> &str {
+            &self.run
+        }
+        fn gate_id(&self) -> &str {
+            &self.gate_id
+        }
+        fn generation(&self) -> u64 {
+            self.generation
+        }
+        fn deferred_event_id(&self) -> &str {
+            &self.deferred_event_id
+        }
+        fn reservation(&self) -> &str {
+            &self.reservation
+        }
+        fn ledger_head(&self) -> &str {
+            &self.ledger_head
+        }
+    }
+
+    struct WorkflowReadFixture {
+        qualification: bool,
+        read_token: bool,
+        requested: WorkflowBinding,
+        admitted: WorkflowBinding,
+        admission: WorkflowEventFixture,
+        events: Vec<WorkflowEventFixture>,
+        no_advance: Option<NoAdvanceFixture>,
+    }
+
+    impl WorkflowQualificationRead for WorkflowReadFixture {
+        fn consumer_is_qualification(&self) -> bool {
+            self.qualification
+        }
+        fn read_token(&self) -> bool {
+            self.read_token
+        }
+        fn requested(&self) -> &WorkflowBinding {
+            &self.requested
+        }
+        fn admitted(&self) -> &WorkflowBinding {
+            &self.admitted
+        }
+        fn admission(&self) -> &dyn WorkflowOriginal {
+            &self.admission
+        }
+        fn original_count(&self) -> usize {
+            self.events.len()
+        }
+        fn original(&self, index: usize) -> Option<&dyn WorkflowOriginal> {
+            self.events
+                .get(index)
+                .map(|event| event as &dyn WorkflowOriginal)
+        }
+        fn no_advance_count(&self) -> usize {
+            usize::from(self.no_advance.is_some())
+        }
+        fn no_advance(&self, index: usize) -> Option<&dyn WorkflowNoAdvance> {
+            (index == 0)
+                .then_some(self.no_advance.as_ref())
+                .flatten()
+                .map(|absence| absence as &dyn WorkflowNoAdvance)
+        }
+    }
+
+    fn workflow_binding() -> WorkflowBinding {
+        WorkflowBinding {
+            run: "workflow-run-1".into(),
+            key: "admission-correlation-1".into(),
+            definition_hash: "definition-sha256".into(),
+            invocation: "invocation-1".into(),
+            revision: "1".into(),
+            model_revision: "model-revision-1".into(),
+        }
+    }
+
+    fn flow_receipt(event_kind: &str, id: &str) -> QualificationReceipt {
+        let (kind, subject_kind) = workflow_event_shape(event_kind).unwrap();
+        let gate = matches!(
+            event_kind,
+            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
+        )
+        .then(|| ix_flow::workflow::QualificationGateIdentity {
+            id: "workflow-gate-1".into(),
+            generation: 7,
+        });
+        let decision = match event_kind {
+            "E284" => QualificationDecision::Admission,
+            "E286" => QualificationDecision::Deferred,
+            "E287" => QualificationDecision::HumanAcknowledged,
+            "E288" => QualificationDecision::AutomaticAcknowledgement,
+            "E507" => QualificationDecision::Expired,
+            "E285" => QualificationDecision::PhaseCommitted,
+            "E504" => QualificationDecision::Cancelled,
+            _ => unreachable!(),
+        };
+        QualificationReceipt {
+            event: ix_flow::workflow::Proof {
+                authority: "ix-flow".into(),
+                reference: id.into(),
+            },
+            kind: kind.into(),
+            event_kind: event_kind.into(),
+            schema_version: "1".into(),
+            issuer: "ix-flow".into(),
+            hash: format!("hash-{id}"),
+            producer: "qualification-test".into(),
+            producer_identity: ix_flow::workflow::Principal {
+                issuer: "test-owner".into(),
+                id: "qualification-test".into(),
+            },
+            subject_kind: subject_kind.into(),
+            subject_id: matches!(event_kind, "E286" | "E287" | "E288" | "E507")
+                .then(|| gate.as_ref().expect("gate event has a gate").id.clone())
+                .unwrap_or_else(|| "workflow-run-1".into()),
+            subject_revision: 1,
+            run: "workflow-run-1".into(),
+            definition_hash: "definition-sha256".into(),
+            model_revision: "model-revision-1".into(),
+            invocation: "invocation-1".into(),
+            correlation_id: "admission-correlation-1".into(),
+            gate,
+            reservation: None,
+            decision,
+        }
+    }
+
+    #[trace("FR-1630-AC-2", "FR-1630-AC-5")]
+    #[test]
+    fn pinned_flow_projection_retains_deferred_gate_and_owner_negative_proof() {
+        let admission = flow_receipt("E284", "admission-1");
+        let deferred = flow_receipt("E286", "deferred-1");
+        let mut phase_commit = flow_receipt("E285", "phase-1");
+        phase_commit.gate = Some(ix_flow::workflow::QualificationGateIdentity {
+            id: "workflow-gate-2".into(),
+            generation: 8,
+        });
+        let request = ix_flow::workflow::Request {
+            run: "workflow-run-1".into(),
+            key: "request/N".into(),
+            revision: 1,
+            gate: None,
+            command: ix_flow::workflow::Command::Read,
+        };
+        let cut = QualificationReadCut {
+            original: request.clone(),
+            admission_request: request,
+            authorization: ix_flow::workflow::Proof {
+                authority: "ix-flow".into(),
+                reference: "grant-1".into(),
+            },
+            cause: ix_flow::workflow::Proof {
+                authority: "ix-flow".into(),
+                reference: "cause-1".into(),
+            },
+            invocation: "invocation-1".into(),
+            definition_hash: "definition-sha256".into(),
+            principal: "test-owner".into(),
+            issuer: "ix-flow".into(),
+            consumer: ix_flow::workflow::Consumer::Qualification,
+            read: true,
+            read_token: false,
+        };
+        let readback = QualificationReadback {
+            admission: admission.clone(),
+            receipts: vec![
+                admission.clone(),
+                deferred,
+                phase_commit,
+                flow_receipt("E504", "cancel-1"),
+            ],
+            accounting: Vec::new(),
+            no_phase_commits: vec![QualificationNoPhaseCommit {
+                deferred: ix_flow::workflow::Proof {
+                    authority: "ix-flow".into(),
+                    reference: "deferred-1".into(),
+                },
+                run: "workflow-run-1".into(),
+                gate: ix_flow::workflow::QualificationGateIdentity {
+                    id: "workflow-gate-1".into(),
+                    generation: 7,
+                },
+                reservation: ix_flow::workflow::Proof {
+                    authority: "ix-flow".into(),
+                    reference: "reservation-1".into(),
+                },
+                ledger_head: "ledger-head-1".into(),
+            }],
+        };
+        let projection = flow_projection(&cut, &readback);
+        let evidence = qualify_workflow_readback(&workflow_binding(), &projection).unwrap();
+        assert_eq!(evidence.originals.len(), 4);
+        assert_eq!(evidence.no_phase_commits.len(), 1);
+        assert_eq!(
+            evidence
+                .no_phase_commits
+                .iter()
+                .next()
+                .unwrap()
+                .reservation_id,
+            "reservation-1"
+        );
+    }
+
+    fn workflow_event(event_kind: &str, id: &str) -> WorkflowEventFixture {
+        let (kind, subject) = workflow_event_shape(event_kind).unwrap();
+        let is_gate = matches!(
+            event_kind,
+            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
+        );
+        let gate = is_gate.then(|| ("workflow-gate-1".into(), 7));
+        let decision = match event_kind {
+            "E284" => "admission",
+            "E285" => "phase_committed",
+            "E286" => "deferred",
+            "E287" => "human_acknowledged",
+            "E288" => "automatic_acknowledgement",
+            "E504" => "cancelled",
+            "E507" => "expired",
+            _ => unreachable!(),
+        };
+        WorkflowEventFixture {
+            id: id.into(),
+            kind: kind.into(),
+            event_kind: event_kind.into(),
+            schema_version: "1".into(),
+            issuer: "ix-flow".into(),
+            hash: format!("hash-{id}"),
+            producer: "workflow-owner".into(),
+            producer_identity: "principal-1".into(),
+            subject: subject.into(),
+            subject_id: if matches!(event_kind, "E286" | "E287" | "E288" | "E507") {
+                "workflow-gate-1".into()
+            } else {
+                "workflow-run-1".into()
+            },
+            subject_revision: 1,
+            run: "workflow-run-1".into(),
+            definition_hash: "definition-sha256".into(),
+            model_revision: "model-revision-1".into(),
+            invocation: "invocation-1".into(),
+            correlation: "admission-correlation-1".into(),
+            gate,
+            decision: decision.into(),
+        }
+    }
+
+    fn workflow_read() -> WorkflowReadFixture {
+        let binding = workflow_binding();
+        WorkflowReadFixture {
+            qualification: true,
+            read_token: false,
+            requested: binding.clone(),
+            admitted: binding,
+            admission: workflow_event("E284", "created-1"),
+            events: Vec::new(),
+            no_advance: None,
+        }
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-2")]
+    fn qualification_workflow_readback_preserves_original_m71_and_m72_identity() {
+        let mut read = workflow_read();
+        read.events.extend([
+            workflow_event("E287", "acknowledged-1"),
+            workflow_event("E288", "auto-acknowledged-1"),
+            workflow_event("E285", "advanced-1"),
+            workflow_event("E504", "cancelled-1"),
+            workflow_event("E507", "expired-1"),
+        ]);
+        let result = qualify_workflow_readback(&workflow_binding(), &read).unwrap();
+        assert_eq!(result.originals.len(), 6);
+        assert!(
+            result
+                .originals
+                .iter()
+                .any(|original| original.record.id == "created-1")
+        );
+        assert_eq!(result.binding, workflow_binding());
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-2", "FR-1630-AC-5")]
+    fn deferred_gate_requires_owner_absence_bound_to_the_same_run_and_generation() {
+        let mut read = workflow_read();
+        read.events.push(workflow_event("E286", "deferred-1"));
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Unknown)
+        );
+        read.no_advance = Some(NoAdvanceFixture {
+            run: "other-run".into(),
+            gate_id: "workflow-gate-1".into(),
+            generation: 7,
+            deferred_event_id: "deferred-1".into(),
+            reservation: "reservation-1".into(),
+            ledger_head: "ledger-head-1".into(),
+        });
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Scope)
+        );
+        read.no_advance.as_mut().unwrap().run = "workflow-run-1".into();
+        read.no_advance.as_mut().unwrap().generation = 8;
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Scope)
+        );
+        read.no_advance.as_mut().unwrap().generation = 7;
+        let result = qualify_workflow_readback(&workflow_binding(), &read).unwrap();
+        assert_eq!(result.originals.len(), 2);
+        assert_eq!(result.no_phase_commits.len(), 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-2", "FR-1630-AC-5")]
+    fn qualification_readback_refuses_changed_scope_tokens_versions_and_replay_conflicts() {
+        let mut read = workflow_read();
+        read.qualification = false;
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Authority)
+        );
+        read.qualification = true;
+        read.read_token = true;
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Authority)
+        );
+        read.read_token = false;
+        read.admission.schema_version = "2".into();
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Version)
+        );
+        read.admission.schema_version = "1".into();
+        read.admitted.invocation = "other-invocation".into();
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Scope)
+        );
+        read.admitted = read.requested.clone();
+        read.events.push(read.admission.clone());
+        let result = qualify_workflow_readback(&workflow_binding(), &read).unwrap();
+        assert_eq!(result.originals.len(), 1);
+        let mut changed_admission = read.admission.clone();
+        changed_admission.hash = "different-content".into();
+        read.events.push(changed_admission);
+        assert_eq!(
+            qualify_workflow_readback(&workflow_binding(), &read),
+            Err(Refusal::Conflict)
+        );
     }
 
     fn run() -> Run {
