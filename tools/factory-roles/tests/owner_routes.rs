@@ -9,6 +9,10 @@ use factory_roles::{
     Admission, Case, Decision, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Record,
     Refusal, renderer,
 };
+use ix_factory_contracts::{
+    event::{AssignmentEpoch, BuildCaseBindingV2},
+    identity::QualifiedRef,
+};
 use ix_trace_rs::trace;
 
 struct Store<E, S, F, Q> {
@@ -348,6 +352,61 @@ fn worktree() -> m35::Binding {
         base: "base".into(),
         editor: record("ix-runtime/M28", "child"),
         specification: record("quoin/M02", "approved"),
+    }
+}
+
+fn build_case_binding_v2(binding: &m35::Binding, operation: &Record) -> BuildCaseBindingV2 {
+    let assignment = QualifiedRef {
+        kind: "Assignment".into(),
+        issuer: "ix-board/assignment".into(),
+        issued_id: "assignment-1".into(),
+    };
+    BuildCaseBindingV2 {
+        assignment: assignment.clone(),
+        assignment_revision: "assignment-revision-1".into(),
+        case: QualifiedRef {
+            kind: "Case".into(),
+            issuer: binding.case.issuer.clone(),
+            issued_id: binding.case.id.clone(),
+        },
+        case_revision: binding.case.revision.clone(),
+        role_definition: QualifiedRef {
+            kind: "RoleDefinition".into(),
+            issuer: "ix-board/role".into(),
+            issued_id: "role-1".into(),
+        },
+        role_definition_revision: "role-revision-1".into(),
+        task_kind_definition: QualifiedRef {
+            kind: "TaskKindDefinition".into(),
+            issuer: "ix-board/task-kind".into(),
+            issued_id: "task-kind-1".into(),
+        },
+        task_kind_definition_revision: "task-kind-revision-1".into(),
+        assignment_epoch: AssignmentEpoch {
+            assignment,
+            epoch: 1,
+        },
+        requester: QualifiedRef {
+            kind: "Principal".into(),
+            issuer: "ix-build".into(),
+            issued_id: "builder-1".into(),
+        },
+        operation: QualifiedRef {
+            kind: "Operation".into(),
+            issuer: operation.issuer.clone(),
+            issued_id: operation.id.clone(),
+        },
+        program_revision: None,
+        ticket: Some(QualifiedRef {
+            kind: "Ticket".into(),
+            issuer: "linear".into(),
+            issued_id: binding.ticket.clone(),
+        }),
+        worktree: Some(QualifiedRef {
+            kind: "Worktree".into(),
+            issuer: "ix-board/worktree".into(),
+            issued_id: "worktree-1".into(),
+        }),
     }
 }
 
@@ -1638,6 +1697,10 @@ fn e163_requires_the_original_queue_scoped_occurrence() {
         owner: "queue-7".into(),
         operation: record("ix-build/M36", "original-operation"),
         worktree: worktree(),
+        case_binding: Some(build_case_binding_v2(
+            &worktree(),
+            &record("ix-build/M36", "original-operation"),
+        )),
         source: "original-source".into(),
         execution: None,
     };
@@ -1684,6 +1747,83 @@ fn e163_requires_the_original_queue_scoped_occurrence() {
 
 #[test]
 #[trace("FR-1596-AC-2")]
+fn e163_v2_requires_and_binds_the_board_case_binding() {
+    let build = m35::Build {
+        request: record("ix-build/M36", "request-v2"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "operation-v2"),
+        worktree: worktree(),
+        case_binding: Some(build_case_binding_v2(
+            &worktree(),
+            &record("ix-build/M36", "operation-v2"),
+        )),
+        source: "source-v2".into(),
+        execution: None,
+    };
+
+    let queue = |build: m35::Build| {
+        let mut store = worktree_store(m35::Phase::Editing);
+        store.evidence.original_build = Some(build.clone());
+        let mut event = input(
+            "ix-build:queue-7/queue-controller",
+            "request-v2/E163",
+            m35::Event::Queue(build),
+        );
+        event.version = 2;
+        m35::handle(&mut store, &event)
+    };
+
+    assert!(queue(build.clone()).is_ok());
+
+    let mut missing = build.clone();
+    missing.case_binding = None;
+    assert_eq!(queue(missing), Err(Refusal::Unknown));
+
+    let mut wrong_case = build.clone();
+    wrong_case.case_binding.as_mut().unwrap().case.issued_id = "other-case".into();
+    assert_eq!(queue(wrong_case), Err(Refusal::Scope));
+
+    let mut wrong_operation = build.clone();
+    wrong_operation
+        .case_binding
+        .as_mut()
+        .unwrap()
+        .operation
+        .issued_id = "other-operation".into();
+    assert_eq!(queue(wrong_operation), Err(Refusal::Scope));
+
+    let mut missing_ticket = build.clone();
+    missing_ticket.case_binding.as_mut().unwrap().ticket = None;
+    assert_eq!(queue(missing_ticket), Err(Refusal::Unknown));
+
+    let mut missing_worktree = build;
+    missing_worktree.case_binding.as_mut().unwrap().worktree = None;
+    assert_eq!(queue(missing_worktree), Err(Refusal::Unknown));
+
+    let mut mismatched_epoch = m35::Build {
+        request: record("ix-build/M36", "request-v2"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "operation-v2"),
+        worktree: worktree(),
+        case_binding: Some(build_case_binding_v2(
+            &worktree(),
+            &record("ix-build/M36", "operation-v2"),
+        )),
+        source: "source-v2".into(),
+        execution: None,
+    };
+    mismatched_epoch
+        .case_binding
+        .as_mut()
+        .unwrap()
+        .assignment_epoch
+        .assignment
+        .issued_id = "other-assignment".into();
+    assert_eq!(queue(mismatched_epoch), Err(Refusal::Scope));
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
 fn e165_must_join_the_original_queued_or_admitted_request() {
     fn end(
         store: &mut WorktreeStore,
@@ -1702,6 +1842,10 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
             owner: "queue-7".into(),
             operation: record("ix-build/M36", "original-operation"),
             worktree: worktree(),
+            case_binding: Some(build_case_binding_v2(
+                &worktree(),
+                &record("ix-build/M36", "original-operation"),
+            )),
             source: "original-source".into(),
             execution: None,
         };
@@ -2731,6 +2875,10 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
                 owner: "queue-7".into(),
                 operation: record("ix-build/M36", "original-operation"),
                 worktree: worktree(),
+                case_binding: Some(build_case_binding_v2(
+                    &worktree(),
+                    &record("ix-build/M36", "original-operation"),
+                )),
                 source: "original-source".into(),
                 execution: None,
             };

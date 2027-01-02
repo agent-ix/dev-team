@@ -306,6 +306,7 @@ name = "factory-roles"
 version = "0.1.0"
 dependencies = [
  "factory-machine",
+ "ix-factory-contracts",
  "ix-flow",
  "ix-trace-rs 0.1.0",
  "rusqlite",
@@ -655,6 +656,17 @@ name = "ix-cli-kit"
 version = "0.1.0"
 source = "git+https://github.com/agent-ix/ix-cli-kit?rev=3f61daa836ed4c786bb1ec8fb95ece056d526e4c#3f61daa836ed4c786bb1ec8fb95ece056d526e4c"
 dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "ix-factory-contracts"
+version = "0.1.0"
+source = "git+https://github.com/agent-ix/ix-board?rev=e26e7b836cec6d27515ac256e37c942548c47e59#e26e7b836cec6d27515ac256e37c942548c47e59"
+dependencies = [
+ "ix-trace-rs 0.1.0",
  "serde",
  "serde_json",
  "thiserror",
