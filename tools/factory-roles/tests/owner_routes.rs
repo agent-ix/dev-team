@@ -399,12 +399,12 @@ fn build_case_binding_v2(binding: &m35::Binding, operation: &Record) -> BuildCas
         },
         program_revision: None,
         ticket: Some(QualifiedRef {
-            kind: "Ticket".into(),
+            kind: "ticket".into(),
             issuer: "linear".into(),
             issued_id: binding.ticket.clone(),
         }),
         worktree: Some(QualifiedRef {
-            kind: "Worktree".into(),
+            kind: "worktree".into(),
             issuer: "ix-board/worktree".into(),
             issued_id: "worktree-1".into(),
         }),

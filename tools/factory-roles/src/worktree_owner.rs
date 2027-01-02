@@ -109,6 +109,12 @@ where
     fn read(&mut self, input: &Input<Event>) -> Result<(Case<State>, Evidence), Refusal> {
         let (case, mut evidence) = self.protected.read(input)?;
         evidence.authorized_case_binding = None;
+        if !matches!(
+            &input.body,
+            Event::Queue(_) | Event::BuildAdmitted(_) | Event::BuildEnded(_)
+        ) {
+            return Ok((case, evidence));
+        }
         let Some(build) = evidence.original_build.as_ref() else {
             return Ok((case, evidence));
         };

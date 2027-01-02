@@ -481,10 +481,10 @@ fn qualify_build(state: &State, build: &Build, evidence: &Evidence) -> Result<()
         build.operation.id.as_str(),
     )?;
     let ticket = need(case_binding.ticket.as_ref())?;
-    same(ticket.kind.as_str(), "Ticket")?;
+    same(ticket.kind.as_str(), "ticket")?;
     same(ticket.issued_id.as_str(), state.binding.ticket.as_str())?;
     let worktree = need(case_binding.worktree.as_ref())?;
-    same(worktree.kind.as_str(), "Worktree")?;
+    same(worktree.kind.as_str(), "worktree")?;
     same(ticket, need(evidence.reserved_ticket.as_ref())?)?;
     same(worktree, need(evidence.reserved_worktree.as_ref())?)?;
     same(build, need(evidence.original_build.as_ref())?)
