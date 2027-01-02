@@ -664,7 +664,7 @@ dependencies = [
 [[package]]
 name = "ix-factory-contracts"
 version = "0.1.0"
-source = "git+https://github.com/agent-ix/ix-board?rev=e26e7b836cec6d27515ac256e37c942548c47e59#e26e7b836cec6d27515ac256e37c942548c47e59"
+source = "git+https://github.com/agent-ix/ix-board?rev=a3f2a26550bbbf5d5604569d2d1a34b3397696c6#a3f2a26550bbbf5d5604569d2d1a34b3397696c6"
 dependencies = [
  "ix-trace-rs 0.1.0",
  "serde",

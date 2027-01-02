@@ -5,13 +5,14 @@ use factory_roles::assessment as m67;
 use factory_roles::guidance::{self, Role, Selection, Stop, StopDisposition, Turn, TurnOwner};
 use factory_roles::launch as m25;
 use factory_roles::worktree as m35;
+use factory_roles::worktree_owner::{self, CaseBindingReadbackV2};
 use factory_roles::{
     Admission, Case, Decision, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Record,
     Refusal, renderer,
 };
 use ix_factory_contracts::{
-    event::{AssignmentEpoch, BuildCaseBindingV2},
-    identity::QualifiedRef,
+    event::{AssignmentCaseBindingReadbackV2, AssignmentEpoch, BuildCaseBindingV2},
+    identity::{QualifiedRef, SubjectRevision},
 };
 use ix_trace_rs::trace;
 
@@ -357,15 +358,15 @@ fn worktree() -> m35::Binding {
 
 fn build_case_binding_v2(binding: &m35::Binding, operation: &Record) -> BuildCaseBindingV2 {
     let assignment = QualifiedRef {
-        kind: "Assignment".into(),
-        issuer: "ix-board/assignment".into(),
+        kind: "assignment".into(),
+        issuer: "Board".into(),
         issued_id: "assignment-1".into(),
     };
     BuildCaseBindingV2 {
         assignment: assignment.clone(),
         assignment_revision: "assignment-revision-1".into(),
         case: QualifiedRef {
-            kind: "Case".into(),
+            kind: "case".into(),
             issuer: binding.case.issuer.clone(),
             issued_id: binding.case.id.clone(),
         },
@@ -398,12 +399,12 @@ fn build_case_binding_v2(binding: &m35::Binding, operation: &Record) -> BuildCas
         },
         program_revision: None,
         ticket: Some(QualifiedRef {
-            kind: "Ticket".into(),
+            kind: "ticket".into(),
             issuer: "linear".into(),
             issued_id: binding.ticket.clone(),
         }),
         worktree: Some(QualifiedRef {
-            kind: "Worktree".into(),
+            kind: "worktree".into(),
             issuer: "ix-board/worktree".into(),
             issued_id: "worktree-1".into(),
         }),
@@ -1899,6 +1900,54 @@ fn e163_v2_requires_and_binds_the_board_case_binding() {
         m35::handle(&mut missing_readback, &event),
         Err(Refusal::Unknown)
     );
+}
+
+struct RefusingM12Readback {
+    called: bool,
+}
+
+impl CaseBindingReadbackV2 for RefusingM12Readback {
+    fn case_binding_readback_v2(
+        &mut self,
+        _: &QualifiedRef,
+        _: &SubjectRevision,
+    ) -> Result<AssignmentCaseBindingReadbackV2, Refusal> {
+        self.called = true;
+        Err(Refusal::Unknown)
+    }
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
+fn production_m35_entry_refuses_when_board_m12_readback_is_unavailable() {
+    let build = m35::Build {
+        request: record("ix-build/M36", "request-m12"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "operation-m12"),
+        worktree: worktree(),
+        case_binding: Some(build_case_binding_v2(
+            &worktree(),
+            &record("ix-build/M36", "operation-m12"),
+        )),
+        source: "source-m12".into(),
+        execution: None,
+    };
+    let mut store = worktree_store(m35::Phase::Editing);
+    set_original_build_evidence(&mut store, &build);
+    let mut event = input(
+        "ix-build:queue-7/queue-controller",
+        "request-m12/E163",
+        m35::Event::Queue(build),
+    );
+    event.version = 2;
+    let mut board = RefusingM12Readback { called: false };
+
+    assert_eq!(
+        worktree_owner::handle(&mut store, &mut board, &event),
+        Err(Refusal::Unknown)
+    );
+    assert!(board.called);
+    assert!(store.receipts.is_empty());
 }
 
 #[test]

@@ -6,7 +6,7 @@ license = "MIT"
 
 [dependencies]
 factory-machine = { path = "../factory-machine" }
-ix-factory-contracts = { git = "https://github.com/agent-ix/ix-board", rev = "e26e7b836cec6d27515ac256e37c942548c47e59", package = "ix-factory-contracts" }
+ix-factory-contracts = { git = "https://github.com/agent-ix/ix-board", rev = "a3f2a26550bbbf5d5604569d2d1a34b3397696c6", package = "ix-factory-contracts" }
 ix-flow = { git = "https://github.com/agent-ix/ix-flow", rev = "421c7405d2830ae033832aef17c78f9d3f14a243", package = "ix-flow" }
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
 serde = { version = "1", features = ["derive"] }
