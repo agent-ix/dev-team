@@ -523,6 +523,7 @@ fn action_receipts<'a>(state: &State, evidence: &'a Evidence) -> Result<Vec<&'a 
     Ok(receipts)
 }
 
+#[implements("FR-1622-AC-3")]
 fn transition(
     case: &Case<State>,
     input: &Input<Event>,
@@ -632,7 +633,11 @@ fn transition(
             actions(state, supplied, evidence)?;
             same(proposal, need(evidence.improvement.as_ref())?)?;
             same(&proposal.scope, &state.assessment)?;
-            if proposal.hypothesis.is_empty() || proposal.baseline.id.is_empty() {
+            if proposal.hypothesis.is_empty()
+                || proposal.baseline.issuer.is_empty()
+                || proposal.baseline.id.is_empty()
+                || proposal.baseline.revision.is_empty()
+            {
                 return Err(Refusal::Unknown);
             }
             next.actions.clone_from(supplied);
