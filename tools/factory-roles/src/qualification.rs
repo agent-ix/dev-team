@@ -354,8 +354,6 @@ pub fn admit_run(
     let run = &input.body.run;
     same(&input.occurrence.issuer, &run.admission.issuer)?;
     same(&input.occurrence.id, &run.admission.id)?;
-    same(input.subject.as_str(), run.id.id.as_str())?;
-    same(input.revision.as_str(), run.id.revision.as_str())?;
     admit(owner, input, select_admission)
 }
 
@@ -367,6 +365,8 @@ fn select_admission(
     if input.version != 1 {
         return Err(Refusal::Version);
     }
+    same(input.subject.as_str(), run.id.id.as_str())?;
+    same(input.revision.as_str(), run.id.revision.as_str())?;
     same(&run.id.issuer, &run.suite.issuer)?;
     let pinned = [
         &run.admission,
@@ -415,21 +415,17 @@ fn select_admission(
     same(&supervisor.deadline_tick, &run.deadline_tick)?;
     same(&supervisor.start_tick, &run.start_tick)?;
     same(&supervisor.unfenced_head, &supervisor.journal)?;
-    same(&supervisor.journal.issuer, &run.suite.issuer)?;
-    same(&supervisor.unfenced_read.issuer, &run.suite.issuer)?;
     if !has_identity(&supervisor.journal) || !has_identity(&supervisor.unfenced_read) {
         return Err(Refusal::Unknown);
     }
+    same(&supervisor.journal.issuer, &run.suite.issuer)?;
+    same(&supervisor.unfenced_read.issuer, &run.suite.issuer)?;
     if supervisor.start_tick >= supervisor.deadline_tick
         || supervisor.now_tick < supervisor.start_tick
         || supervisor.now_tick >= supervisor.deadline_tick
     {
         return Err(Refusal::Stale);
     }
-    if supervisor.unfenced_read.id.is_empty() {
-        return Err(Refusal::Unknown);
-    }
-
     let state = State {
         phase: Phase::Defined,
         run: run.clone(),
@@ -448,7 +444,7 @@ fn select_admission(
 }
 
 fn has_identity(record: &Record) -> bool {
-    !record.id.is_empty() && !record.revision.is_empty()
+    !record.issuer.is_empty() && !record.id.is_empty() && !record.revision.is_empty()
 }
 
 fn suite_owner(record: &Record, state: &State) -> Result<(), Refusal> {
@@ -999,6 +995,14 @@ mod tests {
         changed.body.run.plan = record("quoin/M70", "different-plan");
         assert_eq!(admit_run(&mut owner, &changed), Err(Refusal::Conflict));
         assert_eq!(owner.inserts, 1);
+
+        let mut changed_revision = input.clone();
+        changed_revision.revision = "r2".into();
+        assert_eq!(
+            admit_run(&mut owner, &changed_revision),
+            Err(Refusal::Conflict)
+        );
+        assert_eq!(owner.inserts, 1);
     }
 
     #[test]
@@ -1057,6 +1061,28 @@ mod tests {
 
         let (mut input, evidence) = admission_input();
         input.body.run.plan.revision.clear();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Unknown));
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2")]
+    fn admission_requires_issuers_for_pins_and_unfenced_records() {
+        let (mut input, evidence) = admission_input();
+        input.body.run.plan.issuer.clear();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Unknown));
+
+        let (input, mut evidence) = admission_input();
+        evidence.supervisor.unfenced_read.issuer.clear();
         let mut owner = AdmissionPort {
             evidence,
             original: None,
