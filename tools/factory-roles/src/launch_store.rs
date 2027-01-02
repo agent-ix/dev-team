@@ -397,16 +397,184 @@ impl M25Journal {
     }
 }
 
-/// Production owner combining durable state and the refusing peer boundary.
-pub struct ProductionOwner {
-    pub journal: M25Journal,
+/// Production M25 peer reads. Each callback owns only its named peer boundary
+/// and may populate the evidence returned by that peer's authenticated API.
+/// The callbacks are separate so a peer API can replace its refusing method
+/// without changing the M25 reducer or another peer's boundary.
+pub trait M25PeerReadbacks {
+    /// Read current Board assignment, placement and cleanup authority.
+    fn board_readback(
+        &mut self,
+        input: &Input<Event>,
+        evidence: &mut Evidence,
+    ) -> Result<(), Refusal>;
+
+    /// Read current Runtime preparation, claim, native and deadline evidence.
+    fn runtime_readback(
+        &mut self,
+        input: &Input<Event>,
+        evidence: &mut Evidence,
+    ) -> Result<(), Refusal>;
+
+    /// Read current Relay registration and native session evidence.
+    fn relay_readback(
+        &mut self,
+        input: &Input<Event>,
+        evidence: &mut Evidence,
+    ) -> Result<(), Refusal>;
 }
 
-impl ProductionOwner {
+/// Authenticated E380 and Board assignment qualification for M25 admission.
+/// The production callback stays refusing until those owner reads are exposed.
+pub trait M25DeclarationAuthorization {
+    fn qualify_declaration(&mut self, input: &Input<Declaration>) -> Result<Declaration, Refusal>;
+}
+
+/// Explicit refusing E380 and Board authorization callback.
+#[derive(Default)]
+pub struct UnavailableDeclarationAuthorization;
+
+impl M25DeclarationAuthorization for UnavailableDeclarationAuthorization {
+    fn qualify_declaration(&mut self, _: &Input<Declaration>) -> Result<Declaration, Refusal> {
+        Err(Refusal::Unknown)
+    }
+}
+
+/// Explicit refusing peer callbacks until the three owner APIs are available.
+#[derive(Default)]
+pub struct UnavailablePeerReadbacks;
+
+impl M25PeerReadbacks for UnavailablePeerReadbacks {
+    fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        Err(Refusal::Unknown)
+    }
+
+    fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        Err(Refusal::Unknown)
+    }
+
+    fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        Err(Refusal::Unknown)
+    }
+}
+
+/// Production owner combining the durable M25 journal and named peer reads.
+pub struct ProductionOwner<R = UnavailablePeerReadbacks, A = UnavailableDeclarationAuthorization> {
+    pub journal: M25Journal,
+    pub peer_readbacks: R,
+    pub declaration_authorization: A,
+}
+
+impl ProductionOwner<UnavailablePeerReadbacks, UnavailableDeclarationAuthorization> {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Refusal> {
         Ok(Self {
             journal: M25Journal::open(path)?,
+            peer_readbacks: UnavailablePeerReadbacks,
+            declaration_authorization: UnavailableDeclarationAuthorization,
         })
+    }
+}
+
+impl<R> ProductionOwner<R, UnavailableDeclarationAuthorization> {
+    /// Construct the production adapter with the current peer callbacks.
+    pub fn with_peer_readbacks(journal: M25Journal, peer_readbacks: R) -> Self {
+        Self {
+            journal,
+            peer_readbacks,
+            declaration_authorization: UnavailableDeclarationAuthorization,
+        }
+    }
+}
+
+impl<R, A> ProductionOwner<R, A> {
+    /// Construct the production declaration adapter with its current owner callback.
+    pub fn with_declaration_authorization<B>(
+        self,
+        declaration_authorization: B,
+    ) -> ProductionOwner<R, B> {
+        ProductionOwner {
+            journal: self.journal,
+            peer_readbacks: self.peer_readbacks,
+            declaration_authorization,
+        }
+    }
+
+    /// Enter M25 through its production owner and dispatch only durably
+    /// qualified effects for this exact input occurrence.
+    pub fn invoke(
+        &mut self,
+        input: &Input<Event>,
+        dispatcher: &mut impl M25Dispatcher,
+    ) -> Result<(), Refusal>
+    where
+        R: M25PeerReadbacks,
+    {
+        crate::launch::handle(self, input)?;
+        while self
+            .journal
+            .dispatch_occurrence(&input.occurrence, dispatcher)?
+        {}
+        Ok(())
+    }
+
+    /// Admit one E380 declaration through the production admission port.
+    pub fn declare(
+        &mut self,
+        input: &Input<Declaration>,
+    ) -> Result<crate::Delivery<Option<State>, Effect>, Refusal>
+    where
+        A: M25DeclarationAuthorization,
+    {
+        crate::launch::declare(self, input)
+    }
+}
+
+impl<R: M25PeerReadbacks, A> Owner<Event, State, Effect, Evidence> for ProductionOwner<R, A> {
+    fn original(
+        &mut self,
+        subject: &str,
+        occurrence: &Occurrence,
+    ) -> Result<Option<Receipt<Event, State, Effect>>, Refusal> {
+        Owner::original(&mut self.journal, subject, occurrence)
+    }
+
+    fn read(&mut self, input: &Input<Event>) -> Result<(Case<State>, Evidence), Refusal> {
+        let mut evidence = Evidence::default();
+        self.peer_readbacks.board_readback(input, &mut evidence)?;
+        self.peer_readbacks.runtime_readback(input, &mut evidence)?;
+        self.peer_readbacks.relay_readback(input, &mut evidence)?;
+        let case = self.journal.case(&input.subject)?.ok_or(Refusal::Unknown)?;
+        Ok((case, evidence))
+    }
+
+    fn persist(
+        &mut self,
+        receipt: Receipt<Event, State, Effect>,
+    ) -> Result<Persisted<Event, State, Effect>, Refusal> {
+        Owner::persist(&mut self.journal, receipt)
+    }
+}
+
+impl<R, A: M25DeclarationAuthorization> Admission<Declaration, Option<State>, Effect, Declaration>
+    for ProductionOwner<R, A>
+{
+    fn original(
+        &mut self,
+        subject: &str,
+        occurrence: &Occurrence,
+    ) -> Result<Option<Receipt<Declaration, Option<State>, Effect>>, Refusal> {
+        Admission::original(&mut self.journal, subject, occurrence)
+    }
+
+    fn qualify(&mut self, input: &Input<Declaration>) -> Result<Declaration, Refusal> {
+        self.declaration_authorization.qualify_declaration(input)
+    }
+
+    fn insert(
+        &mut self,
+        receipt: Receipt<Declaration, Option<State>, Effect>,
+    ) -> Result<Persisted<Declaration, Option<State>, Effect>, Refusal> {
+        Admission::insert(&mut self.journal, receipt)
     }
 }
 
@@ -415,7 +583,7 @@ mod tests {
     use super::*;
     use crate::{
         Decision, Delivery,
-        launch::{Assignment, Claim, Home, Native, Phase, Placement, Route, Scope},
+        launch::{Assignment, Claim, Declaration, Home, Native, Phase, Placement, Route, Scope},
     };
     use ix_trace_rs::trace;
     use std::collections::{BTreeMap, BTreeSet};
@@ -589,6 +757,148 @@ mod tests {
                 .readbacks
                 .get(&Self::key(occurrence, effect_index, effect))
                 .cloned())
+        }
+    }
+
+    #[derive(Clone, Copy, Eq, PartialEq)]
+    enum RefusingPeer {
+        Board,
+        Runtime,
+        Relay,
+    }
+
+    #[derive(Default)]
+    struct RecordingPeerReadbacks {
+        refusing: Option<RefusingPeer>,
+        calls: Vec<&'static str>,
+    }
+
+    impl M25PeerReadbacks for RecordingPeerReadbacks {
+        fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+            self.calls.push("board");
+            if self.refusing == Some(RefusingPeer::Board) {
+                Err(Refusal::Unknown)
+            } else {
+                Ok(())
+            }
+        }
+
+        fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+            self.calls.push("runtime");
+            if self.refusing == Some(RefusingPeer::Runtime) {
+                Err(Refusal::Unknown)
+            } else {
+                Ok(())
+            }
+        }
+
+        fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+            self.calls.push("relay");
+            if self.refusing == Some(RefusingPeer::Relay) {
+                Err(Refusal::Unknown)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    struct FixedDeclarationAuthorization(Declaration);
+
+    impl M25DeclarationAuthorization for FixedDeclarationAuthorization {
+        fn qualify_declaration(&mut self, _: &Input<Declaration>) -> Result<Declaration, Refusal> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn invalid_home_declaration() -> Declaration {
+        let state = initial_state(Phase::Declared);
+        Declaration {
+            scope: state.scope,
+            home: Home {
+                sessions: "/test/home/wrong-sessions".into(),
+                ..state.home
+            },
+            route: Route::Start,
+            preparation_bound: 1,
+        }
+    }
+
+    fn declaration_input(declaration: Declaration) -> Input<Declaration> {
+        Input {
+            occurrence: Occurrence {
+                issuer: "dev-team/launcher".into(),
+                id: "managed-declaration".into(),
+            },
+            subject: "m25/managed-declaration".into(),
+            revision: "m25-local/0".into(),
+            version: 1,
+            body: declaration,
+        }
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-1")]
+    fn production_entry_uses_admission_port_and_checks_home_with_authorized_declaration() {
+        let directory = tempfile::tempdir().unwrap();
+        let declaration = invalid_home_declaration();
+        let input = declaration_input(declaration.clone());
+        let journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
+        let mut owner = ProductionOwner::with_peer_readbacks(journal, UnavailablePeerReadbacks)
+            .with_declaration_authorization(FixedDeclarationAuthorization(declaration));
+
+        let delivery = owner.declare(&input).unwrap();
+        let Delivery::Recorded(decision) = delivery else {
+            panic!("the first declaration must be recorded")
+        };
+        assert_eq!(decision.row, "M25-T02");
+        assert_eq!(decision.refusal, Some(Refusal::Scope));
+        assert_eq!(decision.state, None);
+
+        let directory = tempfile::tempdir().unwrap();
+        let journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
+        let mut owner = ProductionOwner::with_peer_readbacks(journal, UnavailablePeerReadbacks);
+        assert_eq!(owner.declare(&input), Err(Refusal::Unknown));
+        let receipt_count: i64 = owner
+            .journal
+            .connection
+            .query_row("SELECT COUNT(*) FROM m25_receipts", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(receipt_count, 0);
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-2")]
+    fn production_entry_refuses_at_each_unavailable_peer_read_before_dispatch() {
+        for (refusing, expected_calls) in [
+            (RefusingPeer::Board, vec!["board"]),
+            (RefusingPeer::Runtime, vec!["board", "runtime"]),
+            (RefusingPeer::Relay, vec!["board", "runtime", "relay"]),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let input = event(
+                "managed-launch",
+                "m25/managed-case",
+                "m25-local/0",
+                &claim(),
+            );
+            let journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
+            seed_case(&journal, &input.subject);
+            let peer_readbacks = RecordingPeerReadbacks {
+                refusing: Some(refusing),
+                calls: Vec::new(),
+            };
+            let mut owner = ProductionOwner::with_peer_readbacks(journal, peer_readbacks);
+            let mut dispatcher = RecordingDispatcher::default();
+
+            assert_eq!(owner.invoke(&input, &mut dispatcher), Err(Refusal::Unknown));
+            assert_eq!(owner.peer_readbacks.calls, expected_calls);
+            assert!(dispatcher.calls.is_empty());
+            let receipt_count: i64 = owner
+                .journal
+                .connection
+                .query_row("SELECT COUNT(*) FROM m25_receipts", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(receipt_count, 0);
         }
     }
 
