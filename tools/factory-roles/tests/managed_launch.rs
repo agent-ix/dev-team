@@ -1,7 +1,8 @@
 //! The managed launch path: the real generator installs the role home and the
-//! built `factory-roles` binary reads it back. `ix-board`, `agent-msg` and
-//! `herdr` are stand-ins, so these tests show the launcher's decisions and no
-//! working connection to Board, Relay or Herdr.
+//! built `factory-roles` binary reads it back. The pinned `ix-board` and
+//! `agent-msg` and the `herdr` on PATH are stand-ins, so these tests show the
+//! launcher's decisions and no working connection to Board, Relay or Herdr.
+//! The `ix-board` and `agent-msg` on PATH always fail.
 
 use std::fs;
 use std::io::Write as _;
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 const LANE: &str = "titan:dev:auditor";
-const ROLE: &str = "performance-auditor";
+const ROLE: &str = "performance_auditor";
 const SUBJECT: &str = "m25/audit";
 
 struct Lab {
@@ -28,15 +29,19 @@ impl Lab {
         };
         let bin = lab.path("bin");
         fs::create_dir(&bin).unwrap();
+        fs::create_dir(lab.path("path")).unwrap();
         fs::create_dir(lab.path("host")).unwrap();
         fs::write(lab.path("host/auth.json"), "{}\n").unwrap();
         fs::write(lab.path("host/auth.lock"), "").unwrap();
         fs::write(lab.path("herdr-session"), "").unwrap();
+        for unpinned in ["path/ix-board", "path/agent-msg"] {
+            lab.script(unpinned, "exit 1");
+        }
         lab.script(
-            "herdr",
+            "path/herdr",
             "printf '%s\\n' '{\"running\":true,\"compatible\":true,\"socket\":\"/fixture/herdr.sock\"}'",
         );
-        lab.script("agent-msg", &format!("echo '{LANE}  (location)'"));
+        lab.script("bin/agent-msg", &format!("echo '{LANE}  (location)'"));
         lab.binding("audit-case-revision");
         lab
     }
@@ -46,7 +51,7 @@ impl Lab {
     }
 
     fn script(&self, name: &str, body: &str) {
-        let path = self.path("bin").join(name);
+        let path = self.path(name);
         fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).unwrap();
     }
@@ -70,7 +75,7 @@ impl Lab {
                 "revision": "program-1",
             },
         });
-        self.script("ix-board", &format!("echo '{binding}'"));
+        self.script("bin/ix-board", &format!("echo '{binding}'"));
     }
 
     fn generator() -> PathBuf {
@@ -131,7 +136,7 @@ impl Lab {
 
     fn run(&self, arguments: &[&Path], input: &Value) -> Output {
         let path = std::env::join_paths(
-            [self.path("bin")]
+            [self.path("path")]
                 .into_iter()
                 .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
         )
@@ -242,7 +247,7 @@ fn admission_refuses_what_the_launcher_or_board_does_not_read_back() {
     );
 
     let lab = Lab::new();
-    lab.script("agent-msg", "echo 'titan:dev:other  (location)'");
+    lab.script("bin/agent-msg", "echo 'titan:dev:other  (location)'");
     refused(&lab.setup(&lab.declaration(&GRANTS)), "wrong authority");
 
     let lab = Lab::new();
@@ -250,7 +255,7 @@ fn admission_refuses_what_the_launcher_or_board_does_not_read_back() {
     refused(&lab.setup(&lab.declaration(&GRANTS)), "does not match");
 
     let lab = Lab::new();
-    lab.script("ix-board", "exit 1");
+    lab.script("bin/ix-board", "exit 1");
     refused(&lab.setup(&lab.declaration(&GRANTS)), "unavailable");
 }
 
@@ -274,7 +279,7 @@ fn a_changed_hook_file_or_pin_is_not_the_installed_home() {
 
     let link = lab.path("home/.role-bin/ix-board");
     fs::remove_file(&link).unwrap();
-    symlink(lab.path("bin/herdr"), &link).unwrap();
+    symlink(lab.path("path/herdr"), &link).unwrap();
     refused(&admission("m25-local/1", "moved-pin"), "does not match");
     fs::remove_file(&link).unwrap();
     symlink(lab.path("bin/ix-board"), &link).unwrap();

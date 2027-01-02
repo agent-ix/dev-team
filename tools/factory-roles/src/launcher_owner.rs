@@ -29,19 +29,16 @@ use crate::{
 const ROLE_STATE_ROLES: [&str; 4] = ["coordinator", "code_lead", "coder", "reviewer"];
 const GRANTS: [&str; 4] = ["board_stop", "child_dispatch", "herdr_session", "relay"];
 
-/// The installed owner executables the launcher reads through.
+/// The launcher's owner reads. Board and Relay identity reads run the
+/// executables pinned in the verified role home; Herdr has no role pin.
 #[derive(Clone, Debug)]
 pub struct LauncherOwner {
-    pub board: PathBuf,
-    pub agent_msg: PathBuf,
     pub herdr: PathBuf,
 }
 
 impl Default for LauncherOwner {
     fn default() -> Self {
         Self {
-            board: "ix-board".into(),
-            agent_msg: "agent-msg".into(),
             herdr: "herdr".into(),
         }
     }
@@ -276,7 +273,7 @@ impl LauncherOwner {
         {
             return Err(Refusal::Scope);
         }
-        let identity = Self::output(&self.agent_msg, &["whoami"])?;
+        let identity = Self::output(Path::new(&home.relay), &["whoami"])?;
         if identity.split_whitespace().next() != Some(scope.lane.as_str()) {
             return Err(Refusal::Authority);
         }
@@ -300,7 +297,7 @@ impl LauncherOwner {
             revision: case.revision.clone(),
         };
         let binding =
-            BoardCliCaseBindingReadbackV2::with_executable(&definition.program, &self.board)
+            BoardCliCaseBindingReadbackV2::with_executable(&definition.program, &home.board)
                 .case_binding_readback_v2(&assignment, &selected)?;
         let program = binding.program_revision.as_ref().ok_or(Refusal::Unknown)?;
         if binding.assignment != assignment
@@ -382,7 +379,11 @@ impl M25DeclarationAuthorization for LauncherOwner {
     #[implements("FR-1577-AC-1")]
     fn qualify_declaration(&mut self, input: &Input<Declaration>) -> Result<Declaration, Refusal> {
         let (definition, home) = self.installed(&input.body.home.location)?;
-        self.assigned_scope(&input.body.scope, &definition, &home)?;
+        // A pin the declaration does not name is never run; the differing home
+        // alone refuses the declaration.
+        if home == input.body.home {
+            self.assigned_scope(&input.body.scope, &definition, &home)?;
+        }
         Ok(Declaration {
             home,
             ..input.body.clone()
@@ -400,6 +401,10 @@ impl M25PeerReadbacks for LauncherOwner {
         evidence: &mut Evidence,
     ) -> Result<(), Refusal> {
         let (definition, home) = self.installed(&state.home.location)?;
+        // Only the admitted pins may answer for the assignment.
+        if home != state.home {
+            return Err(Refusal::Scope);
+        }
         self.assigned_scope(&state.scope, &definition, &home)?;
         evidence.observed_home = Some(home);
         evidence.scope = Some(state.scope.clone());
@@ -481,10 +486,7 @@ esac
         )
         .unwrap();
         fs::set_permissions(&herdr, fs::Permissions::from_mode(0o700)).unwrap();
-        let owner = LauncherOwner {
-            herdr,
-            ..Default::default()
-        };
+        let owner = LauncherOwner { herdr };
         let native = Native {
             thread: "thread".into(),
             pane: "w1:p1".into(),

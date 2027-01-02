@@ -36,8 +36,8 @@ authority.
 
 `factory-roles managed-setup` installs a role home with `codex-role-lane setup`,
 admits its declaration and records the verified home. It and `managed` read the
-installed home, `agent-msg whoami`, Herdr and `ix-board coordinator
-case-binding-v2`. Runtime and Relay evidence has no connection this crate can
+installed home, then run `whoami` and `coordinator case-binding-v2` through the
+Relay and Board executables pinned in it, and read Herdr. Runtime and Relay evidence has no connection this crate can
 open, so a move that needs it is refused; a managed launch stops after the seat
 request is recorded. Idle scope is refused because Board publishes no verified
 absence read.

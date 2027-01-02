@@ -140,7 +140,7 @@ role_definition() {
   jq -ces '
     select(length == 1) | .[0] |
     select(type == "object" and keys == ["hooks","lane","program","role"]) |
-    select(.role | type == "string" and test("\\A[a-z][a-z0-9_-]*\\z")) |
+    select(.role | type == "string" and test("\\A[a-z][a-z0-9_]*\\z")) |
     select(.lane | test("\\A[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+:[^:/[:space:][:cntrl:]]+\\z")) |
     select(.program | test("\\A[A-Za-z0-9_-]+\\z")) |
     select(.hooks | type == "array" and
@@ -465,7 +465,7 @@ launch() {
   socket=$(herdr_socket) || die "A compatible local Herdr server must be running"
   role=$(jq -er --arg socket "$socket" '
     select(.socket == $socket) | .role |
-    select(type == "string" and test("\\A[a-z][a-z0-9_-]*\\z"))
+    select(type == "string" and test("\\A[a-z][a-z0-9_]*\\z"))
   ' "$binding") || die "This role home has an invalid role or belongs to a different Herdr socket"
   lane=$(jq -er '.lane | strings' "$binding") || die "Expected a configured role lane"
   child_dispatch=$(jq -er '(.hooks | index("child_dispatch") != null) | tostring' "$binding") ||

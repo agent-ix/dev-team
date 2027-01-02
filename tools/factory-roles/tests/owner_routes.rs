@@ -3538,13 +3538,17 @@ fn m25_cleanup_keeps_each_original_resource_with_its_owner() {
         }]
     );
 
-    // A successor's disposition does not settle the original resources.
-    let (mut store, mut event) = m25_row_case("m25_t20_cleaning_1_1");
-    store.case.state.residue = originals.clone();
-    event.body = m25::Event::CleanupConfirmed(originals.clone());
-    store.evidence.dispositions = Some(BTreeSet::from([residue("ix-runtime/M27")]));
-    assert_eq!(m25::handle(&mut store, &event), Err(Refusal::Scope));
-    assert_eq!(store.case.state.residue, originals);
+    // A successor's release does not settle the original resources, whether
+    // the confirmation names the originals or only the successor.
+    let successor = BTreeSet::from([residue("ix-runtime/M27")]);
+    for confirmed in [&originals, &successor] {
+        let (mut store, mut event) = m25_row_case("m25_t20_cleaning_1_1");
+        store.case.state.residue = originals.clone();
+        event.body = m25::Event::CleanupConfirmed(confirmed.clone());
+        store.evidence.dispositions = Some(successor.clone());
+        assert_eq!(m25::handle(&mut store, &event), Err(Refusal::Scope));
+        assert_eq!(store.case.state.residue, originals);
+    }
 
     for row in [
         "m25_t07_validating_1_1",

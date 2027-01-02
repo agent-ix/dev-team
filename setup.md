@@ -81,7 +81,7 @@ Supply absolute paths for the home and granted helper files. Use `-` for each un
 
 `factory-roles managed-setup` runs the same setup and then records the M25
 declaration and the verified home. It needs the assigned lane's verified Relay
-identity, the Board and Relay grants, and an `ix-board` that has
+identity, the Board and Relay grants, and a pinned `ix-board` that has
 `coordinator case-binding-v2`. The declaration on stdin names the program, role,
 assignment, case, profile `codex` and the generator revision, which is
 `sha256:` followed by the digest of `scripts/codex-role-lane`.
