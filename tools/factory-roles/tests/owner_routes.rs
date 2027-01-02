@@ -1770,9 +1770,13 @@ fn e163_v2_requires_and_binds_the_board_case_binding() {
     };
 
     let original = build.clone();
-    let queue = |build: m35::Build| {
+    let original_binding = original.case_binding.clone().unwrap();
+    let queue_with_binding = |build: m35::Build, authorized: Option<BuildCaseBindingV2>| {
         let mut store = worktree_store(m35::Phase::Editing);
-        set_original_build_evidence(&mut store, &original);
+        store.evidence.original_build = Some(build.clone());
+        store.evidence.authorized_case_binding = authorized;
+        store.evidence.reserved_ticket = original_binding.ticket.clone();
+        store.evidence.reserved_worktree = original_binding.worktree.clone();
         let mut event = input(
             "ix-build:queue-7/queue-controller",
             "request-v2/E163",
@@ -1781,6 +1785,7 @@ fn e163_v2_requires_and_binds_the_board_case_binding() {
         event.version = 2;
         m35::handle(&mut store, &event)
     };
+    let queue = |build: m35::Build| queue_with_binding(build, Some(original_binding.clone()));
 
     assert!(queue(build.clone()).is_ok());
 
@@ -1857,7 +1862,13 @@ fn e163_v2_requires_and_binds_the_board_case_binding() {
         .as_mut()
         .unwrap()
         .issuer = "other-ticket-owner".into();
-    assert_eq!(queue(rewritten_ticket_issuer), Err(Refusal::Scope));
+    assert_eq!(
+        queue_with_binding(
+            rewritten_ticket_issuer.clone(),
+            rewritten_ticket_issuer.case_binding.clone(),
+        ),
+        Err(Refusal::Scope)
+    );
 
     let mut rewritten_worktree = build.clone();
     rewritten_worktree
@@ -1868,7 +1879,13 @@ fn e163_v2_requires_and_binds_the_board_case_binding() {
         .as_mut()
         .unwrap()
         .issued_id = "other-worktree".into();
-    assert_eq!(queue(rewritten_worktree), Err(Refusal::Scope));
+    assert_eq!(
+        queue_with_binding(
+            rewritten_worktree.clone(),
+            rewritten_worktree.case_binding.clone(),
+        ),
+        Err(Refusal::Scope)
+    );
 
     let mut missing_readback = worktree_store(m35::Phase::Editing);
     missing_readback.evidence.original_build = Some(build.clone());
