@@ -292,6 +292,146 @@ pub trait M25Dispatcher {
     ) -> Result<Option<String>, Refusal>;
 }
 
+/// The production owner responsible for one M25 effect. This is deliberately
+/// derived from the typed effect rather than from caller-supplied routing data.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EffectOwner {
+    Board,
+    RuntimeStart,
+    RuntimeCleanup,
+    Relay,
+}
+
+#[implements("FR-1577-AC-2")]
+fn effect_owner(effect: &Effect) -> Result<EffectOwner, Refusal> {
+    match effect {
+        Effect::RequestAssignedSeat(_) | Effect::SubmitBoardResidue { .. } => {
+            Ok(EffectOwner::Board)
+        }
+        Effect::Start(_) => Ok(EffectOwner::RuntimeStart),
+        Effect::RequestRuntimeCleanup { .. } => Ok(EffectOwner::RuntimeCleanup),
+        Effect::RequestOwnerDisposition(residue) if residue.owner == "ix-runtime/M27" => {
+            Ok(EffectOwner::RuntimeCleanup)
+        }
+        Effect::RequestOwnerDisposition(residue) if residue.owner == "ix-relay/M16" => {
+            Ok(EffectOwner::Relay)
+        }
+        Effect::RequestOwnerDisposition(_) => Err(Refusal::Authority),
+    }
+}
+
+/// Explicit owner callbacks behind the production dispatcher. The route is
+/// selected from the M25 effect; each callback remains refusing until that
+/// owner publishes its authenticated API.
+pub trait M25EffectPorts {
+    fn qualify(
+        &mut self,
+        owner: EffectOwner,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<(), Refusal>;
+    fn dispatch(
+        &mut self,
+        owner: EffectOwner,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<String, Refusal>;
+    fn receipt(
+        &mut self,
+        owner: EffectOwner,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<Option<String>, Refusal>;
+}
+
+/// Production dispatcher for the persisted M25 outbox. It routes only to the
+/// owner named by the typed effect and preserves occurrence and index identity.
+pub struct ProductionDispatcher<P = UnavailableM25EffectPorts> {
+    pub ports: P,
+}
+
+impl Default for ProductionDispatcher<UnavailableM25EffectPorts> {
+    fn default() -> Self {
+        Self {
+            ports: UnavailableM25EffectPorts,
+        }
+    }
+}
+
+impl<P: M25EffectPorts> M25Dispatcher for ProductionDispatcher<P> {
+    #[implements("FR-1577-AC-2")]
+    fn qualify(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<(), Refusal> {
+        self.ports
+            .qualify(effect_owner(effect)?, occurrence, effect_index, effect)
+    }
+
+    #[implements("FR-1577-AC-2")]
+    fn dispatch(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<String, Refusal> {
+        self.ports
+            .dispatch(effect_owner(effect)?, occurrence, effect_index, effect)
+    }
+
+    #[implements("FR-1577-AC-2")]
+    fn receipt(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<Option<String>, Refusal> {
+        self.ports
+            .receipt(effect_owner(effect)?, occurrence, effect_index, effect)
+    }
+}
+
+/// Fail-closed callbacks for the current Board, Runtime and Relay owner APIs.
+#[derive(Default)]
+pub struct UnavailableM25EffectPorts;
+
+impl M25EffectPorts for UnavailableM25EffectPorts {
+    fn qualify(
+        &mut self,
+        _owner: EffectOwner,
+        _occurrence: &Occurrence,
+        _effect_index: u32,
+        _effect: &Effect,
+    ) -> Result<(), Refusal> {
+        Err(Refusal::Unknown)
+    }
+
+    fn dispatch(
+        &mut self,
+        _owner: EffectOwner,
+        _occurrence: &Occurrence,
+        _effect_index: u32,
+        _effect: &Effect,
+    ) -> Result<String, Refusal> {
+        Err(Refusal::Unknown)
+    }
+
+    fn receipt(
+        &mut self,
+        _owner: EffectOwner,
+        _occurrence: &Occurrence,
+        _effect_index: u32,
+        _effect: &Effect,
+    ) -> Result<Option<String>, Refusal> {
+        Err(Refusal::Unknown)
+    }
+}
+
 /// Peer adapter used while authenticated owner APIs are absent.
 pub struct UnavailableDispatcher;
 impl M25Dispatcher for UnavailableDispatcher {
