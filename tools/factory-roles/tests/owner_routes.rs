@@ -1631,6 +1631,59 @@ fn attachment_cannot_claim_or_delegate_the_existing_seat() {
 
 #[test]
 #[trace("FR-1596-AC-2")]
+fn e163_requires_the_original_queue_scoped_occurrence() {
+    let mut store = worktree_store(m35::Phase::Editing);
+    let build = m35::Build {
+        request: record("ix-build/M36", "original-request"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "original-operation"),
+        worktree: worktree(),
+        source: "original-source".into(),
+        execution: None,
+    };
+    store.evidence.original_build = Some(build.clone());
+    let original_state = store.case.state.clone();
+    for (index, (issuer, occurrence, refusal)) in [
+        (
+            "ix-build:other-queue/queue-controller",
+            "original-request/E163",
+            Refusal::Authority,
+        ),
+        (
+            "ix-build:queue-7/queue-controller",
+            "rewritten-request/E163",
+            Refusal::Scope,
+        ),
+        ("ix-build/M36", "original-request/E163", Refusal::Authority),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut event = input(issuer, occurrence, m35::Event::Queue(build.clone()));
+        event.version = 2;
+        assert_eq!(m35::handle(&mut store, &event), Err(refusal));
+        assert_eq!(store.case.state, original_state);
+        assert_eq!(store.receipts.len(), index + 1);
+        assert!(matches!(
+            &store.receipts.last().unwrap().result,
+            Err(actual) if *actual == refusal
+        ));
+    }
+    let mut event = input(
+        "ix-build:queue-7/queue-controller",
+        "original-request/E163",
+        m35::Event::Queue(build),
+    );
+    event.version = 2;
+    let queued = recorded(m35::handle(&mut store, &event).unwrap());
+    assert_eq!(queued.row, "m35_t08_editing_1_1");
+    assert_eq!(queued.state.phase, m35::Phase::Verifying);
+    assert!(queued.effects.is_empty());
+    assert!(queued.emits.is_empty());
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
 fn e165_must_join_the_original_queued_or_admitted_request() {
     fn end(
         store: &mut WorktreeStore,
@@ -1639,23 +1692,25 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
         store.evidence.original_build = Some(receipt.build.clone());
         store.evidence.terminal_build = Some(receipt.clone());
         let id = receipt.receipt.id.clone();
-        m35::handle(
-            store,
-            &input("ix-build/result", &id, m35::Event::BuildEnded(receipt)),
-        )
+        let issuer = receipt.receipt.issuer.clone();
+        m35::handle(store, &input(&issuer, &id, m35::Event::BuildEnded(receipt)))
     }
     for admitted in [false, true] {
         let mut store = worktree_store(m35::Phase::Editing);
         let mut build = m35::Build {
             request: record("ix-build/M36", "original-request"),
-            owner: "ix-build-instance".into(),
+            owner: "queue-7".into(),
             operation: record("ix-build/M36", "original-operation"),
             worktree: worktree(),
             source: "original-source".into(),
             execution: None,
         };
         store.evidence.original_build = Some(build.clone());
-        let mut queued = input("ix-build/M36", "E163", m35::Event::Queue(build.clone()));
+        let mut queued = input(
+            "ix-build:queue-7/queue-controller",
+            "original-request/E163",
+            m35::Event::Queue(build.clone()),
+        );
         queued.version = 2;
         let queued = recorded(m35::handle(&mut store, &queued).unwrap());
         assert_eq!(queued.row, "m35_t08_editing_1_1");
@@ -1675,7 +1730,10 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
         }
         let result = m35::BuildResult {
             build: build.clone(),
-            receipt: record("ix-build/result", "E165"),
+            receipt: record(
+                "ix-build:queue-7/result-authority",
+                "original-request/result/E165",
+            ),
             outcome: if admitted {
                 m35::BuildOutcome::Exited(0)
             } else {
@@ -1683,6 +1741,28 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
             },
         };
         let saved = store.case.state.clone();
+        for (issuer, occurrence, refusal) in [
+            (
+                "ix-build:other-queue/result-authority",
+                "original-request/result/E165",
+                Refusal::Authority,
+            ),
+            (
+                "ix-build:queue-7/result-authority",
+                "rewritten-result/E165",
+                Refusal::Scope,
+            ),
+            (
+                "ix-build/result",
+                "original-request/result/E165",
+                Refusal::Authority,
+            ),
+        ] {
+            let mut foreign = result.clone();
+            foreign.receipt = record(issuer, occurrence);
+            assert_eq!(end(&mut store, foreign), Err(refusal));
+            assert_eq!(store.case.state, saved);
+        }
         let mut foreign_builds = vec![
             m35::Build {
                 request: record("ix-build/M36", "foreign"),
@@ -1733,7 +1813,7 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
             };
             assert!(matches!(
                 end(&mut store, foreign),
-                Err(Refusal::Scope | Refusal::Unknown)
+                Err(Refusal::Authority | Refusal::Scope | Refusal::Unknown)
             ));
             assert_eq!(store.case.state, saved);
         }
@@ -2572,7 +2652,7 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
         Phase::Verifying => {
             let build = m35::Build {
                 request: record("ix-build/M36", "original-request"),
-                owner: "fixture".into(),
+                owner: "queue-7".into(),
                 operation: record("ix-build/M36", "original-operation"),
                 worktree: worktree(),
                 source: "original-source".into(),
@@ -2580,7 +2660,10 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
             };
             let terminal = m35::BuildResult {
                 build: build.clone(),
-                receipt: record("ix-build/result", "E165"),
+                receipt: record(
+                    "ix-build:queue-7/result-authority",
+                    "original-request/result/E165",
+                ),
                 outcome: m35::BuildOutcome::DidNotRun(record(
                     "ix-build/result",
                     "proved-no-execution",
@@ -2596,8 +2679,8 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
             store.evidence.terminal_build = Some(terminal.clone());
             (
                 input(
-                    "ix-build/result",
-                    "E165",
+                    "ix-build:queue-7/result-authority",
+                    "original-request/result/E165",
                     Event::BuildEnded(terminal.clone()),
                 ),
                 vec![],

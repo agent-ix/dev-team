@@ -62,6 +62,7 @@ pub enum CreationDisposition {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Build {
     pub request: Record,
+    /// Exact M36 queue instance that issued the request's event receipts.
     pub owner: String,
     pub operation: Record,
     pub worktree: Binding,
@@ -434,6 +435,28 @@ fn qualify_build(state: &State, build: &Build, evidence: &Evidence) -> Result<()
     same(build, need(evidence.original_build.as_ref())?)
 }
 
+#[implements("FR-1596-AC-2")]
+fn build_event_identity(
+    input: &Input<Event>,
+    build: &Build,
+    authority: &str,
+    event_suffix: &str,
+    version: u32,
+) -> Result<(), Refusal> {
+    if build.owner.is_empty() || build.request.id.is_empty() {
+        return Err(Refusal::Unknown);
+    }
+    let expected_issuer = format!("ix-build:{}/{authority}", build.owner);
+    if input.occurrence.issuer != expected_issuer {
+        return Err(Refusal::Authority);
+    }
+    if input.version != version {
+        return Err(Refusal::Version);
+    }
+    let expected_id = format!("{}/{}", build.request.id, event_suffix);
+    same(input.occurrence.id.as_str(), expected_id.as_str())
+}
+
 #[implements("FR-1596-AC-3")]
 fn qualify_delivery(
     state: &State,
@@ -693,7 +716,7 @@ fn transition(
             phase @ (Phase::Editing | Phase::Published | Phase::Revising | Phase::Verifying),
             Event::Queue(build),
         ) => {
-            issuer(input, "ix-build/M36", 2)?;
+            build_event_identity(input, build, "queue-controller", "E163", 2)?;
             qualify_build(state, build, evidence)?;
             same(build.execution.as_ref(), None)?;
             if next
@@ -725,7 +748,7 @@ fn transition(
             ("m35_t09_verifying_2_1", Phase::Verifying)
         }
         (Phase::Verifying, Event::BuildEnded(terminal)) => {
-            issuer(input, "ix-build/result", 1)?;
+            build_event_identity(input, &terminal.build, "result-authority", "result/E165", 1)?;
             same(terminal, need(evidence.terminal_build.as_ref())?)?;
             same(&terminal.receipt.issuer, &input.occurrence.issuer)?;
             same(&terminal.receipt.id, &input.occurrence.id)?;
