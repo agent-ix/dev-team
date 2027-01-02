@@ -297,6 +297,7 @@ pub trait M25Dispatcher {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EffectOwner {
     Board,
+    RuntimeAdmission,
     RuntimeStart,
     RuntimeCleanup,
     Relay,
@@ -305,11 +306,13 @@ pub enum EffectOwner {
 #[implements("FR-1577-AC-2")]
 fn effect_owner(effect: &Effect) -> Result<EffectOwner, Refusal> {
     match effect {
-        Effect::RequestAssignedSeat(_) | Effect::SubmitBoardResidue { .. } => {
-            Ok(EffectOwner::Board)
-        }
+        Effect::RequestAssignedSeat(_) => Ok(EffectOwner::RuntimeAdmission),
+        Effect::SubmitBoardResidue { .. } => Ok(EffectOwner::Board),
         Effect::Start(_) => Ok(EffectOwner::RuntimeStart),
         Effect::RequestRuntimeCleanup { .. } => Ok(EffectOwner::RuntimeCleanup),
+        Effect::RequestOwnerDisposition(residue) if residue.owner == "ix-runtime/M26" => {
+            Ok(EffectOwner::RuntimeCleanup)
+        }
         Effect::RequestOwnerDisposition(residue) if residue.owner == "ix-runtime/M27" => {
             Ok(EffectOwner::RuntimeCleanup)
         }
@@ -827,6 +830,126 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
+    struct ProductionEffectPorts {
+        calls: Vec<(EffectOwner, &'static str, Occurrence, u32, Effect)>,
+        dispatches: usize,
+        receipt: Option<String>,
+    }
+
+    impl M25EffectPorts for ProductionEffectPorts {
+        fn qualify(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<(), Refusal> {
+            self.calls.push((
+                owner,
+                "qualify",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            Ok(())
+        }
+
+        fn dispatch(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<String, Refusal> {
+            self.calls.push((
+                owner,
+                "dispatch",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            self.dispatches += 1;
+            self.receipt = Some("runtime-start-receipt".into());
+            Err(Refusal::Unknown)
+        }
+
+        fn receipt(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<Option<String>, Refusal> {
+            self.calls.push((
+                owner,
+                "receipt",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            Ok(self.receipt.clone())
+        }
+    }
+
+    #[derive(Default)]
+    struct RouteRecordingPorts {
+        calls: Vec<(EffectOwner, &'static str, Occurrence, u32, Effect)>,
+    }
+
+    impl M25EffectPorts for RouteRecordingPorts {
+        fn qualify(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<(), Refusal> {
+            self.calls.push((
+                owner,
+                "qualify",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            Ok(())
+        }
+
+        fn dispatch(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<String, Refusal> {
+            self.calls.push((
+                owner,
+                "dispatch",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            Ok("owner-receipt".into())
+        }
+
+        fn receipt(
+            &mut self,
+            owner: EffectOwner,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<Option<String>, Refusal> {
+            self.calls.push((
+                owner,
+                "receipt",
+                occurrence.clone(),
+                effect_index,
+                effect.clone(),
+            ));
+            Ok(Some("owner-receipt".into()))
+        }
+    }
+
     fn seed_case(journal: &M25Journal, subject: &str) {
         journal
             .connection
@@ -839,6 +962,153 @@ mod tests {
                 ],
             )
             .unwrap();
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-2")]
+    fn production_dispatcher_routes_effects_to_their_declared_owners() {
+        let state = initial_state(Phase::Prepared);
+        let native = claim().native;
+        let disposition = |owner: &str| {
+            Effect::RequestOwnerDisposition(crate::launch::Residue {
+                resource: record(owner, "resource"),
+                owner: owner.into(),
+            })
+        };
+        let effects = [
+            (
+                Effect::RequestAssignedSeat(state.scope.clone()),
+                EffectOwner::RuntimeAdmission,
+            ),
+            (
+                Effect::SubmitBoardResidue {
+                    original: record("dev-team/launcher", "launch"),
+                    residue: BTreeSet::new(),
+                },
+                EffectOwner::Board,
+            ),
+            (Effect::Start(claim()), EffectOwner::RuntimeStart),
+            (
+                Effect::RequestRuntimeCleanup {
+                    native,
+                    authority: record("ix-runtime/M27", "grant"),
+                },
+                EffectOwner::RuntimeCleanup,
+            ),
+            (disposition("ix-runtime/M26"), EffectOwner::RuntimeCleanup),
+            (disposition("ix-runtime/M27"), EffectOwner::RuntimeCleanup),
+            (disposition("ix-relay/M16"), EffectOwner::Relay),
+        ];
+        let occurrence = Occurrence {
+            issuer: "ix-runtime/M26".into(),
+            id: "routing".into(),
+        };
+        let mut dispatcher = ProductionDispatcher {
+            ports: RouteRecordingPorts::default(),
+        };
+        for (effect, _) in &effects {
+            dispatcher.qualify(&occurrence, 7, effect).unwrap();
+            assert_eq!(
+                dispatcher.dispatch(&occurrence, 7, effect),
+                Ok("owner-receipt".into())
+            );
+            assert_eq!(
+                dispatcher.receipt(&occurrence, 7, effect),
+                Ok(Some("owner-receipt".into()))
+            );
+        }
+        for (index, (_, expected_owner)) in effects.iter().enumerate() {
+            for phase_offset in 0..3 {
+                assert_eq!(
+                    dispatcher.ports.calls[index * 3 + phase_offset].0,
+                    *expected_owner
+                );
+            }
+        }
+        assert!(
+            dispatcher
+                .ports
+                .calls
+                .iter()
+                .all(|call| call.2 == occurrence && call.3 == 7)
+        );
+        assert_eq!(
+            effect_owner(&disposition("unregistered-owner")),
+            Err(Refusal::Authority)
+        );
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-2", "FR-020-AC-5")]
+    fn production_dispatcher_reads_back_uncertain_start_without_a_second_dispatch() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("m25.sqlite");
+        let occurrence = Occurrence {
+            issuer: "ix-runtime/M26".into(),
+            id: "start-uncertain".into(),
+        };
+        let input = event(&occurrence.id, "m25/test-case", "m25-local/0", &claim());
+        let mut journal = M25Journal::open(&database).unwrap();
+        seed_case(&journal, &input.subject);
+        journal
+            .commit(
+                start_receipt(input, &claim()),
+                "event",
+                Some("m25-local/0"),
+                None,
+            )
+            .unwrap();
+
+        let mut dispatcher = ProductionDispatcher {
+            ports: ProductionEffectPorts::default(),
+        };
+        assert_eq!(
+            journal.dispatch_occurrence(&occurrence, &mut dispatcher),
+            Err(Refusal::Unknown)
+        );
+        assert!(
+            journal
+                .dispatch_occurrence(&occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        assert!(
+            !journal
+                .dispatch_occurrence(&occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        assert_eq!(dispatcher.ports.dispatches, 1);
+        assert_eq!(
+            dispatcher.ports.calls,
+            vec![
+                (
+                    EffectOwner::RuntimeStart,
+                    "qualify",
+                    occurrence.clone(),
+                    0,
+                    Effect::Start(claim())
+                ),
+                (
+                    EffectOwner::RuntimeStart,
+                    "dispatch",
+                    occurrence.clone(),
+                    0,
+                    Effect::Start(claim())
+                ),
+                (
+                    EffectOwner::RuntimeStart,
+                    "receipt",
+                    occurrence.clone(),
+                    0,
+                    Effect::Start(claim())
+                ),
+            ]
+        );
+
+        let mut refusing = ProductionDispatcher::default();
+        assert_eq!(
+            refusing.qualify(&occurrence, 1, &Effect::Start(claim())),
+            Err(Refusal::Unknown)
+        );
     }
 
     #[derive(Default)]
