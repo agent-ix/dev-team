@@ -78,7 +78,7 @@ printf '%s\\n' '{"running":true,"compatible":true,"socket":"/fixture/herdr.sock"
         valid = self.define("reviewer", ["board_stop"])
         cases = (
             json.dumps({**valid, "extra": "arbitrary command"}),
-            json.dumps({**valid, "role": "coordinator"}),
+            json.dumps({**valid, "role": "Not A Role"}),
             json.dumps({**valid, "lane": "missing:segment"}),
             json.dumps({**valid, "program": "AIDLC\n"}),
             json.dumps({**valid, "hooks": []}),

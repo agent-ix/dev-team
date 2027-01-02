@@ -77,6 +77,20 @@ scripts/codex-role-lane setup "$role_home" "$role_definition" \
 
 Supply absolute paths for the home and granted helper files. Use `-` for each ungranted helper. To resume a host thread, append the exact `$HOME/.codex/sessions/YYYY/MM/DD/rollout-….jsonl` path to setup. Only that rollout is linked. Generate a new home when moving a lane to a different definition.
 
+### Managed admission
+
+`factory-roles managed-setup` runs the same setup and then records the M25
+declaration and the verified home. It needs the assigned lane's verified Relay
+identity, the Board and Relay grants, and a pinned `ix-board` that has
+`coordinator case-binding-v2`. The declaration on stdin names the program, role,
+assignment, case, profile `codex` and the generator revision, which is
+`sha256:` followed by the digest of `scripts/codex-role-lane`.
+
+```sh
+factory-roles managed-setup "$journal" "$PWD/scripts/codex-role-lane" "$role_definition" \
+  "$ix_board_bin" "$agent_msg_bin" "$herdr_session_script" "$HOME/.codex" < declaration.json
+```
+
 With the target pane at its shell prompt, launch into its exact Herdr pane ID and give the agent a name. The launcher checks the configured Herdr socket and the lane's workspace and tab labels before starting in the requested checkout. Append the thread UUID to resume the linked thread.
 
 ```sh

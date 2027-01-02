@@ -34,6 +34,14 @@ without uniquely declared effects. SWM-1745 owns the shared tooling/specificatio
 resolution. A requirement identifier in an extracted row supplies no provider
 authority.
 
+`factory-roles managed-setup` installs a role home with `codex-role-lane setup`,
+admits its declaration and records the verified home. It and `managed` read the
+installed home, then run `whoami` and `coordinator case-binding-v2` through the
+Relay and Board executables pinned in it, and read Herdr. Runtime and Relay evidence has no connection this crate can
+open, so a move that needs it is refused; a managed launch stops after the seat
+request is recorded. Idle scope is refused because Board publishes no verified
+absence read.
+
 The active manual `codex-role-lane` setup, launch and resume routes retain
 their native safeguards. Preserve them until each replacement qualifies
 with the named providers, including original receipt replay and refusal.

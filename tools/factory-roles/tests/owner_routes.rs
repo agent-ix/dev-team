@@ -3197,3 +3197,368 @@ fn replay_assessment_case(pinned: &PinnedRow<'_>) {
         },
     );
 }
+
+/// The authenticated-evidence fixture for one M25 table row. The evidence is
+/// typed by hand: it drives the production reducer and supplies no proof that
+/// any peer owner published it.
+fn m25_row_case(row: &str) -> (LaunchStore, Input<m25::Event>) {
+    use m25::{Event, Phase, Placement, RegistrationChange, Route, Verification};
+
+    let idle = ["m25_t32_", "m25_t33_", "m25_t34_", "m25_t35_"]
+        .iter()
+        .any(|prefix| row.starts_with(prefix));
+    let placement = if row.ends_with("_2_1") {
+        Placement::Hosted
+    } else {
+        Placement::Local
+    };
+    let (mut store, claim) = launch(idle, placement);
+    let phase = match row.split('_').nth(1).unwrap() {
+        "t03" | "t04" => Phase::Declared,
+        "t05" | "t28" | "t32" => Phase::Prepared,
+        "t06" | "t07" | "t08" | "t27" | "t29" | "t33" => Phase::Validating,
+        "t09" | "t10" => Phase::Starting,
+        "t11" | "t12" | "t30" | "t34" => Phase::Detected,
+        "t13" | "t14" => Phase::Bound,
+        "t15" | "t16" | "t31" | "t35" => Phase::Verified,
+        "t19" => Phase::Failed,
+        "t20" | "t21" => Phase::Cleaning,
+        "t17" | "t18" | "t22" | "t23" | "t25" => match row.split('_').nth(2).unwrap() {
+            "declared" => Phase::Declared,
+            "prepared" => Phase::Prepared,
+            "validating" => Phase::Validating,
+            "starting" => Phase::Starting,
+            "detected" => Phase::Detected,
+            "bound" => Phase::Bound,
+            "verified" => Phase::Verified,
+            other => panic!("unknown phase {other} in {row}"),
+        },
+        other => panic!("M25 table row {row} ({other}) has no fixture"),
+    };
+    store.case.state.phase = phase;
+
+    // Every phase after dispatch holds the original native binding and claim.
+    let bound = !matches!(
+        phase,
+        Phase::Declared | Phase::Prepared | Phase::Validating | Phase::Failed
+    ) || matches!(row, "m25_t19_failed_1_1" | "m25_t22_validating_2_1");
+    if bound {
+        store.case.state.native = Some(native());
+        store.case.state.claim = Some(claim.record.clone());
+        store.evidence.binding = Some(native());
+        store.evidence.spent_claim = Some(claim.record.clone());
+    }
+
+    let none = BTreeSet::new();
+    let launcher = "dev-team/launcher";
+    let runtime = "ix-runtime/M26";
+    let relay = "ix-relay/M16";
+    let active = record("ix-runtime/M27", "active");
+    let failure = record(launcher, "failure");
+    let receipt = record(relay, "registration");
+    let (issuer, event) = match row.split('_').nth(1).unwrap() {
+        "t03" => (launcher, Event::HomePrepared(home())),
+        "t04" | "t08" | "t12" | "t14" => {
+            store.evidence.original_failure = Some(failure.clone());
+            store.evidence.residue = Some(none);
+            (launcher, Event::Failure(failure))
+        }
+        "t05" => (launcher, Event::AssignedAdmission),
+        "t32" => (runtime, Event::IdleAdmission),
+        "t06" | "t33" => (runtime, Event::Dispatch(Box::new(claim))),
+        "t07" | "t16" => {
+            store.evidence.original_failure = Some(failure.clone());
+            store.evidence.residue = Some(none);
+            ("ix-runtime/M27", Event::GrantRefused(failure))
+        }
+        "t09" => {
+            store.evidence.startup = Some(native());
+            ("ix-relay/session-start", Event::SessionStart(native()))
+        }
+        "t10" | "t25" => {
+            let deadline = m25::Deadline {
+                record: record(launcher, "deadline"),
+                launch: "scope".into(),
+                phase,
+                expires: 30,
+            };
+            store.evidence.deadline = Some(deadline.clone());
+            store.evidence.now = Some(30);
+            store.evidence.residue = Some(none);
+            (launcher, Event::Deadline(deadline))
+        }
+        "t11" | "t30" | "t34" => {
+            if row.starts_with("m25_t30_") {
+                store.case.state.route = Route::Attach;
+            }
+            verification_fixture(&mut store, &receipt);
+            (runtime, Event::Bound(native()))
+        }
+        "t13" => {
+            store.evidence.registration = Some(receipt.clone());
+            let clock = verification_fixture(&mut store, &receipt);
+            store.case.state.verification = Some(Verification::Armed(clock));
+            (
+                relay,
+                Event::Registered {
+                    native: native(),
+                    home: home(),
+                    receipt,
+                },
+            )
+        }
+        "t15" | "t35" => {
+            if idle {
+                let clock = verification_fixture(&mut store, &receipt);
+                store.case.state.verification =
+                    Some(Verification::Cancelled { clock, by: receipt });
+            }
+            store.evidence.active_grant = Some(active.clone());
+            (
+                runtime,
+                Event::Activated {
+                    native: native(),
+                    grant: active,
+                },
+            )
+        }
+        "t31" => {
+            store.case.state.route = Route::Attach;
+            store.evidence.active_grant = Some(active.clone());
+            (
+                runtime,
+                Event::ExistingActivation {
+                    native: native(),
+                    grant: active,
+                },
+            )
+        }
+        "t17" => {
+            let successor = m25::Native {
+                generation: "successor".into(),
+                ..native()
+            };
+            store.evidence.binding = Some(successor);
+            store.evidence.registration = Some(receipt.clone());
+            store.evidence.residue = Some(none);
+            let change = if row.ends_with("_2_1") {
+                RegistrationChange::Claimed
+            } else {
+                RegistrationChange::Replaced
+            };
+            (relay, Event::RegistrationChanged { receipt, change })
+        }
+        "t18" => {
+            let relinked = m25::Native {
+                pane: "relinked".into(),
+                ..native()
+            };
+            store.evidence.binding = Some(relinked.clone());
+            store.evidence.registration = Some(receipt.clone());
+            (
+                relay,
+                Event::Relinked {
+                    native: relinked,
+                    receipt,
+                },
+            )
+        }
+        "t19" => {
+            store.evidence.cleanup_authority = Some(record(launcher, "cleanup"));
+            (launcher, Event::CleanupRequested)
+        }
+        "t20" => {
+            store.evidence.dispositions = Some(none.clone());
+            (launcher, Event::CleanupConfirmed(none))
+        }
+        "t21" => {
+            let unresolved = record(launcher, "unresolved");
+            store.evidence.cleanup_authority = Some(unresolved.clone());
+            (launcher, Event::CleanupUnresolved(unresolved))
+        }
+        "t22" | "t23" => {
+            let request = record(launcher, "cancel");
+            store.evidence.cancellation = Some(request.clone());
+            store.evidence.residue = Some(none);
+            (launcher, Event::Cancel(request))
+        }
+        "t27" if row.ends_with("_2_1") => (
+            runtime,
+            Event::NativePrepared(record("ix-runtime/M26", "prepared")),
+        ),
+        "t27" => (
+            runtime,
+            Event::SeatReserved(record("ix-runtime/M27", "seat")),
+        ),
+        "t28" => {
+            store.case.state.route = Route::Attach;
+            store.evidence.binding = Some(native());
+            store.evidence.active_grant = Some(active);
+            (launcher, Event::AttachAdmission(native()))
+        }
+        "t29" => {
+            store.case.state.route = Route::Attach;
+            store.case.state.native = Some(native());
+            store.evidence.binding = Some(native());
+            (runtime, Event::Attached(native()))
+        }
+        other => panic!("M25 table row {row} ({other}) has no event"),
+    };
+    (store, input(issuer, row, event))
+}
+
+#[test]
+#[trace("FR-1577-AC-2", "FR-1577-AC-3", "FR-1577-AC-6", "FR-1577-AC-7")]
+fn every_m25_table_row_moves_and_refuses_in_the_production_reducer() {
+    let table = include_str!("../../../spec/machines/role-lane-launch/machine_m25.md");
+    let rows: Vec<Vec<&str>> = table
+        .lines()
+        .skip_while(|line| *line != "## Transitions")
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "))
+        .map(|line| line.trim_matches('|').split('|').map(str::trim).collect())
+        .filter(|fields: &Vec<&str>| fields.len() == 5 && fields[2].starts_with("m25_"))
+        .collect();
+    assert!(!rows.is_empty());
+    for fields in rows {
+        let (from, to, row) = (fields[0], fields[1], fields[2]);
+
+        // Without its authenticated evidence the row's event moves nothing.
+        let (mut store, event) = m25_row_case(row);
+        let before = store.case.state.clone();
+        assert_eq!(format!("{:?}", before.phase), from, "{row}");
+        store.evidence = m25::Evidence::default();
+        assert!(m25::handle(&mut store, &event).is_err(), "{row}");
+        assert_eq!(store.case.state, before, "{row}");
+
+        let (mut store, event) = m25_row_case(row);
+        let decision = recorded(m25::handle(&mut store, &event).unwrap());
+        assert_eq!(decision.row, row);
+        assert_eq!(format!("{:?}", decision.state.phase), to, "{row}");
+        // An attachment requests no grant, starts nothing and publishes nothing.
+        if ["m25_t28_", "m25_t29_", "m25_t30_", "m25_t31_"]
+            .iter()
+            .any(|attach| row.starts_with(attach))
+        {
+            assert!(decision.effects.is_empty(), "{row}");
+            assert!(decision.emits.is_empty(), "{row}");
+        }
+        assert_eq!(
+            m25::handle(&mut store, &event),
+            Ok(Delivery::Replayed(decision)),
+            "{row}"
+        );
+    }
+}
+
+fn residue(owner: &str) -> m25::Residue {
+    m25::Residue {
+        resource: record(owner, "resource"),
+        owner: owner.into(),
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-2", "FR-1577-AC-6")]
+fn m25_dispatch_refuses_each_mismatched_expired_spent_or_foreign_claim() {
+    type Change = fn(&mut m25::Evidence);
+    let cases: [(&str, Change, Refusal); 6] = [
+        (
+            "scope",
+            |evidence| evidence.scope.as_mut().unwrap().lane = "other".into(),
+            Refusal::Scope,
+        ),
+        (
+            "preparation",
+            |evidence| evidence.preparation = Some(record("ix-runtime/M26", "other")),
+            Refusal::Scope,
+        ),
+        (
+            "seat",
+            |evidence| evidence.seat = Some(record("ix-runtime/M27", "other")),
+            Refusal::Scope,
+        ),
+        (
+            "expired",
+            |evidence| evidence.now = Some(u64::MAX),
+            Refusal::Stale,
+        ),
+        (
+            "spent",
+            |evidence| evidence.spent_claim = Some(record("ix-runtime/M27", "spent")),
+            Refusal::Stale,
+        ),
+        (
+            "foreign",
+            |evidence| {
+                evidence.claim.as_mut().unwrap().record = record("ix-runtime/M26", "foreign")
+            },
+            Refusal::Scope,
+        ),
+    ];
+    for (name, change, refusal) in cases {
+        let (mut store, event) = m25_row_case("m25_t06_validating_1_1");
+        change(&mut store.evidence);
+        assert_eq!(m25::handle(&mut store, &event), Err(refusal), "{name}");
+        assert_eq!(store.case.state.phase, m25::Phase::Validating, "{name}");
+    }
+}
+
+#[test]
+#[trace("FR-1577-AC-4")]
+fn m25_cleanup_keeps_each_original_resource_with_its_owner() {
+    let originals = BTreeSet::from([residue("ix-runtime/M26"), residue("ix-relay/M16")]);
+
+    let (mut store, event) = m25_row_case("m25_t19_failed_1_1");
+    store.case.state.residue = originals.clone();
+    let decision = recorded(m25::handle(&mut store, &event).unwrap());
+    assert_eq!(
+        decision.effects,
+        std::iter::once(m25::Effect::RequestRuntimeCleanup {
+            native: native(),
+            authority: record("dev-team/launcher", "cleanup"),
+        })
+        .chain(
+            originals
+                .iter()
+                .cloned()
+                .map(m25::Effect::RequestOwnerDisposition)
+        )
+        .collect::<Vec<_>>()
+    );
+
+    let (mut store, event) = m25_row_case("m25_t21_cleaning_1_1");
+    store.case.state.residue = originals.clone();
+    let decision = recorded(m25::handle(&mut store, &event).unwrap());
+    assert_eq!(
+        decision.effects,
+        vec![m25::Effect::SubmitBoardResidue {
+            original: record("dev-team/launcher", "unresolved"),
+            residue: originals.clone(),
+        }]
+    );
+
+    // A successor's release does not settle the original resources, whether
+    // the confirmation names the originals or only the successor.
+    let successor = BTreeSet::from([residue("ix-runtime/M27")]);
+    for confirmed in [&originals, &successor] {
+        let (mut store, mut event) = m25_row_case("m25_t20_cleaning_1_1");
+        store.case.state.residue = originals.clone();
+        event.body = m25::Event::CleanupConfirmed(confirmed.clone());
+        store.evidence.dispositions = Some(successor.clone());
+        assert_eq!(m25::handle(&mut store, &event), Err(Refusal::Scope));
+        assert_eq!(store.case.state.residue, originals);
+    }
+
+    for row in [
+        "m25_t07_validating_1_1",
+        "m25_t16_verified_1_1",
+        "m25_t17_bound_1_1",
+        "m25_t22_prepared_1_1",
+        "m25_t23_starting_1_1",
+    ] {
+        let (mut store, event) = m25_row_case(row);
+        let decision = recorded(m25::handle(&mut store, &event).unwrap());
+        assert_eq!(decision.emits, vec!["E381".to_owned()], "{row}");
+    }
+}

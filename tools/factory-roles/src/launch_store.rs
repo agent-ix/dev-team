@@ -8,7 +8,11 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use crate::{
     Admission, Case, Input, Occurrence, Owner, Persisted, Receipt, Refusal,
     launch::{Declaration, Effect, Event, Evidence, State},
+    launcher_owner::LauncherOwner,
 };
+
+/// The revision admission gives every new M25 case.
+pub const INITIAL_REVISION: &str = "m25-local/0";
 
 /// SQLite-backed M25 journal. Peer evidence remains supplied by owner ports.
 pub struct M25Journal {
@@ -176,8 +180,8 @@ impl M25Journal {
         } else if let Some(state) = admission_state {
             let state_json = serde_json::to_string(&state).map_err(|_| Refusal::Unknown)?;
             tx.execute(
-                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, 'm25-local/0', 0, ?2)",
-                params![subject, state_json],
+                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, ?2, 0, ?3)",
+                params![subject, INITIAL_REVISION, state_json],
             ).map_err(|_| Refusal::Conflict)?;
         }
 
@@ -545,10 +549,12 @@ impl M25Journal {
 /// The callbacks are separate so a peer API can replace its refusing method
 /// without changing the M25 reducer or another peer's boundary.
 pub trait M25PeerReadbacks {
-    /// Read current Board assignment, placement and cleanup authority.
+    /// Read current Board assignment, placement and cleanup authority for the
+    /// protected case state.
     fn board_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 
@@ -556,6 +562,7 @@ pub trait M25PeerReadbacks {
     fn runtime_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 
@@ -563,6 +570,7 @@ pub trait M25PeerReadbacks {
     fn relay_readback(
         &mut self,
         input: &Input<Event>,
+        state: &State,
         evidence: &mut Evidence,
     ) -> Result<(), Refusal>;
 }
@@ -588,15 +596,30 @@ impl M25DeclarationAuthorization for UnavailableDeclarationAuthorization {
 pub struct UnavailablePeerReadbacks;
 
 impl M25PeerReadbacks for UnavailablePeerReadbacks {
-    fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn board_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 
-    fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn runtime_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 
-    fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+    fn relay_readback(
+        &mut self,
+        _: &Input<Event>,
+        _: &State,
+        _: &mut Evidence,
+    ) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
 }
@@ -614,6 +637,17 @@ impl ProductionOwner<UnavailablePeerReadbacks, UnavailableDeclarationAuthorizati
             journal: M25Journal::open(path)?,
             peer_readbacks: UnavailablePeerReadbacks,
             declaration_authorization: UnavailableDeclarationAuthorization,
+        })
+    }
+}
+
+impl ProductionOwner<LauncherOwner, LauncherOwner> {
+    /// Compose the journal with the launcher and Board readbacks.
+    pub fn managed(path: impl AsRef<Path>, launcher: LauncherOwner) -> Result<Self, Refusal> {
+        Ok(Self {
+            journal: M25Journal::open(path)?,
+            peer_readbacks: launcher.clone(),
+            declaration_authorization: launcher,
         })
     }
 }
@@ -682,11 +716,14 @@ impl<R: M25PeerReadbacks, A> Owner<Event, State, Effect, Evidence> for Productio
     }
 
     fn read(&mut self, input: &Input<Event>) -> Result<(Case<State>, Evidence), Refusal> {
-        let mut evidence = Evidence::default();
-        self.peer_readbacks.board_readback(input, &mut evidence)?;
-        self.peer_readbacks.runtime_readback(input, &mut evidence)?;
-        self.peer_readbacks.relay_readback(input, &mut evidence)?;
         let case = self.journal.case(&input.subject)?.ok_or(Refusal::Unknown)?;
+        let mut evidence = Evidence::default();
+        self.peer_readbacks
+            .board_readback(input, &case.state, &mut evidence)?;
+        self.peer_readbacks
+            .runtime_readback(input, &case.state, &mut evidence)?;
+        self.peer_readbacks
+            .relay_readback(input, &case.state, &mut evidence)?;
         Ok((case, evidence))
     }
 
@@ -1184,7 +1221,12 @@ mod tests {
     }
 
     impl M25PeerReadbacks for RecordingPeerReadbacks {
-        fn board_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn board_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("board");
             if self.refusing == Some(RefusingPeer::Board) {
                 Err(Refusal::Unknown)
@@ -1193,7 +1235,12 @@ mod tests {
             }
         }
 
-        fn runtime_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn runtime_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("runtime");
             if self.refusing == Some(RefusingPeer::Runtime) {
                 Err(Refusal::Unknown)
@@ -1202,7 +1249,12 @@ mod tests {
             }
         }
 
-        fn relay_readback(&mut self, _: &Input<Event>, _: &mut Evidence) -> Result<(), Refusal> {
+        fn relay_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
             self.calls.push("relay");
             if self.refusing == Some(RefusingPeer::Relay) {
                 Err(Refusal::Unknown)
@@ -1210,6 +1262,156 @@ mod tests {
                 Ok(())
             }
         }
+    }
+
+    /// Declaration authorization and peer reads are test-supplied here. The
+    /// test shows the production entry, journal and reducer hold no fixed role
+    /// set; it does not show a working peer connection.
+    struct SuppliedPeerReadbacks(Evidence);
+
+    impl M25PeerReadbacks for SuppliedPeerReadbacks {
+        fn board_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            into: &mut Evidence,
+        ) -> Result<(), Refusal> {
+            *into = self.0.clone();
+            Ok(())
+        }
+
+        fn runtime_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
+            Ok(())
+        }
+
+        fn relay_readback(
+            &mut self,
+            _: &Input<Event>,
+            _: &State,
+            _: &mut Evidence,
+        ) -> Result<(), Refusal> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-1", "FR-1577-AC-2", "FR-1577-AC-6")]
+    fn new_role_and_task_kind_launch_and_missing_placement_refuses() {
+        let prepared = initial_state(Phase::Prepared);
+        let mut scope = prepared.scope.clone();
+        scope.role = record("ix-board/registry", "performance-auditor");
+        let Assignment::Assigned { task_kind, .. } = &mut scope.assignment else {
+            panic!("the base scope is assigned")
+        };
+        *task_kind = record("ix-board/registry", "load-audit");
+        let declaration = Declaration {
+            scope: scope.clone(),
+            home: prepared.home.clone(),
+            route: Route::Start,
+            preparation_bound: 1,
+        };
+
+        let directory = tempfile::tempdir().unwrap();
+        let journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
+        let mut claim = claim();
+        claim.launch = "m25/managed-declaration".into();
+        let evidence = Evidence {
+            scope: Some(scope.clone()),
+            observed_home: Some(prepared.home.clone()),
+            preparation: Some(claim.preparation.clone()),
+            seat: claim.reservation.clone(),
+            now: Some(29),
+            ..Default::default()
+        };
+        let mut owner =
+            ProductionOwner::with_peer_readbacks(journal, SuppliedPeerReadbacks(evidence))
+                .with_declaration_authorization(FixedDeclarationAuthorization(declaration.clone()));
+        let Delivery::Recorded(declared) = owner.declare(&declaration_input(declaration)).unwrap()
+        else {
+            panic!("the first declaration must be recorded")
+        };
+        assert_eq!(declared.row, "M25-T01");
+
+        let mut dispatcher = RecordingDispatcher::default();
+        let mut step = |owner: &mut ProductionOwner<_, _>, issuer: &str, id: &str, body: Event| {
+            let revision = owner
+                .journal
+                .case("m25/managed-declaration")
+                .unwrap()
+                .unwrap()
+                .revision;
+            let input = Input {
+                occurrence: Occurrence {
+                    issuer: issuer.into(),
+                    id: id.into(),
+                },
+                subject: "m25/managed-declaration".into(),
+                revision,
+                version: 1,
+                body,
+            };
+            owner.invoke(&input, &mut dispatcher)
+        };
+        step(
+            &mut owner,
+            "dev-team/launcher",
+            "home",
+            Event::HomePrepared(prepared.home.clone()),
+        )
+        .unwrap();
+        step(
+            &mut owner,
+            "dev-team/launcher",
+            "admission",
+            Event::AssignedAdmission,
+        )
+        .unwrap();
+
+        // No approved placement claim has been read: the launch is refused.
+        assert_eq!(
+            step(
+                &mut owner,
+                "ix-runtime/M26",
+                "unplaced",
+                Event::Dispatch(Box::new(claim.clone())),
+            ),
+            Err(Refusal::Unknown)
+        );
+        let refused = owner
+            .journal
+            .case("m25/managed-declaration")
+            .unwrap()
+            .unwrap();
+        assert_eq!(refused.state.phase, Phase::Validating);
+
+        owner.peer_readbacks.0.claim = Some(claim.clone());
+        step(
+            &mut owner,
+            "ix-runtime/M26",
+            "placed",
+            Event::Dispatch(Box::new(claim.clone())),
+        )
+        .unwrap();
+        let started = owner
+            .journal
+            .case("m25/managed-declaration")
+            .unwrap()
+            .unwrap();
+        assert_eq!(started.state.phase, Phase::Starting);
+        assert_eq!(started.state.scope, scope);
+        let effects: Vec<_> = dispatcher.calls.iter().map(|call| &call.2).collect();
+        assert_eq!(
+            effects,
+            vec![
+                &Effect::RequestAssignedSeat(scope.clone()),
+                &Effect::Start(claim)
+            ]
+        );
     }
 
     struct FixedDeclarationAuthorization(Declaration);

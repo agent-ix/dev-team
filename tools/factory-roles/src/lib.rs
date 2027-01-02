@@ -5,6 +5,8 @@ pub mod guidance;
 pub mod launch;
 /// Durable M25 occurrence and effect-intent journal.
 pub mod launch_store;
+/// Production M25 launcher and Board readbacks.
+pub mod launcher_owner;
 /// Dev-team-owned M76 qualification run transitions.
 pub mod qualification;
 /// Durable M76 receipts and the production owner-reader composition.
