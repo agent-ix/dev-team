@@ -400,20 +400,160 @@ impl Manifest {
                     0,
                     format!("missing or different result for {}", case.id),
                 );
-                finding.row = case.rows.first().cloned();
+                finding.row = observed
+                    .results
+                    .get(&case.id)
+                    .and_then(|outcome| outcome.row.clone())
+                    .or_else(|| case.expected.row.clone());
                 findings.push(finding);
             }
         }
         for id in observed.results.keys() {
             if !known.contains(id.as_str()) {
-                findings.push(Finding::new(
+                let mut finding = Finding::new(
                     Code::Conformance,
                     machine,
                     0,
                     format!("unexpected observation {id}"),
-                ));
+                );
+                finding.row = observed
+                    .results
+                    .get(id)
+                    .and_then(|outcome| outcome.row.clone());
+                findings.push(finding);
             }
         }
         findings
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Observations, generate};
+    use crate::model::{Decision, Machine, ModelPin, Outcome, Policy, Row};
+    use ix_trace_rs::trace;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    fn machine(effect: &str) -> Machine {
+        Machine {
+            pin: ModelPin {
+                machine: "ix://fixture/M25".into(),
+                revision: "revision".into(),
+                common_revision: "common".into(),
+            },
+            owner: "ix://fixture/owner".into(),
+            repository: "fixture".into(),
+            guards: BTreeMap::new(),
+            artifact: "fixture:machine.md".into(),
+            initial: "Ready".into(),
+            states: BTreeSet::from(["Ready".into(), "Requested".into()]),
+            terminal: BTreeSet::from(["Requested".into()]),
+            actors: BTreeMap::from([("launcher".into(), "ix://fixture/launcher".into())]),
+            consumes: BTreeSet::from(["ix://fixture/E010".into()]),
+            raises: BTreeSet::new(),
+            rows: vec![Row {
+                id: "M25-T01".into(),
+                line: 1,
+                from: "Ready".into(),
+                to: "Requested".into(),
+                actor: "launcher".into(),
+                event: "ix://fixture/E010".into(),
+                guard: None,
+                effects: BTreeSet::from([effect.into()]),
+                emits: Vec::new(),
+            }],
+        }
+    }
+
+    #[test]
+    #[trace("FR-021-AC-3")]
+    fn omitted_transition_and_changed_effect_fail_on_the_exact_row() {
+        let original = machine("ix://fixture/effect");
+        let policy = Policy::default();
+        let mut manifest = generate(&original, &policy);
+        let case_id = manifest
+            .cases
+            .iter()
+            .find(|case| case.id == "group/M25-T01/all-false")
+            .expect("unconditional row case")
+            .id
+            .clone();
+        let expected = Outcome {
+            decision: Decision::Move,
+            row: Some("M25-T01".into()),
+            state: "Requested".into(),
+            effects: BTreeSet::from(["ix://fixture/effect".into()]),
+            emitted_events: Vec::new(),
+            obligations: BTreeSet::new(),
+        };
+        assert_eq!(
+            manifest
+                .cases
+                .iter()
+                .find(|case| case.id == case_id)
+                .expect("unconditional row case")
+                .expected,
+            expected
+        );
+        manifest.cases.retain(|case| case.id == case_id);
+        manifest.coverage = BTreeSet::from(["M25-T01".into()]);
+        manifest.unexercised.clear();
+        let observations = Observations {
+            identity: manifest.identity.clone(),
+            results: BTreeMap::from([(case_id, expected)]),
+        };
+        assert!(manifest.compare(&observations).is_empty());
+
+        let mut omitted = generate(
+            &Machine {
+                rows: Vec::new(),
+                ..machine("ix://fixture/effect")
+            },
+            &policy,
+        );
+        omitted
+            .cases
+            .retain(|case| case.id != "group/M25-T01/all-false");
+        let missing = omitted.compare(&observations);
+        assert!(missing.iter().any(|finding| {
+            finding.code == crate::Code::Conformance && finding.row.as_deref() == Some("M25-T01")
+        }));
+
+        let changed_effect = generate(&machine("ix://fixture/wrong-effect"), &policy);
+        let changed = changed_effect.compare(&observations);
+        assert!(changed.iter().any(|finding| {
+            finding.code == crate::Code::Conformance
+                && finding.row.as_deref() == Some("M25-T01")
+                && finding.detail.contains("group/M25-T01/all-false")
+        }));
+        assert_eq!(
+            serde_json::to_value(generate(&original, &policy)).unwrap(),
+            serde_json::to_value(generate(&original, &policy)).unwrap()
+        );
+    }
+
+    #[test]
+    #[trace("FR-021-AC-3")]
+    fn mismatch_diagnostic_uses_the_observed_nonfirst_row() {
+        let mut manifest = generate(&machine("ix://fixture/effect"), &Policy::default());
+        let case = manifest
+            .cases
+            .iter_mut()
+            .find(|case| case.expected.row.as_deref() == Some("M25-T01"))
+            .unwrap();
+        let case_id = case.id.clone();
+        case.rows = vec!["M25-T01".into(), "M25-T99".into()];
+        let mut actual = case.expected.clone();
+        actual.row = Some("M25-T99".into());
+        actual.effects = BTreeSet::from(["ix://fixture/wrong-effect".into()]);
+        manifest.cases.retain(|case| case.id == case_id);
+        manifest.coverage = BTreeSet::from(["M25-T01".into()]);
+        manifest.unexercised.clear();
+        let findings = manifest.compare(&Observations {
+            identity: manifest.identity.clone(),
+            results: BTreeMap::from([(case_id, actual)]),
+        });
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].row.as_deref(), Some("M25-T99"));
     }
 }

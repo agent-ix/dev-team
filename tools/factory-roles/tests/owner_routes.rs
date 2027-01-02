@@ -1068,12 +1068,17 @@ fn clean_request_does_not_remove_a_dirty_linked_git_worktree() {
 
 #[test]
 #[ignore = "requires the pinned Quire distribution and owner Git objects in a non-root Docker fixture"]
-#[trace("FR-1577-AC-2", "FR-1596-AC-3", "FR-1622-AC-2")]
+#[trace(
+    "FR-021-AC-1",
+    "FR-021-AC-3",
+    "FR-1577-AC-2",
+    "FR-1596-AC-3",
+    "FR-1622-AC-2"
+)]
 fn independent_owner_adapter_agrees_with_selected_generated_cases() {
     use std::io::Write as _;
     use std::process::{Command, Stdio};
 
-    use factory_machine::Code;
     use factory_machine::model::{Machine, Policy};
     use factory_machine::quire::{Artifact, Corpus};
     use serde_json::json;
@@ -1167,42 +1172,25 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
             id: machine.into(),
             revision: None,
         };
-        // A named requirement here is comparison data, not provider authority.
-        // Keep the shared tool's SWM-1745 diagnostic independently visible.
-        match Machine::load(&corpus, &artifact) {
-            Ok(model) => {
-                let manifest = factory_machine::cases::generate(&model, &Policy::default());
-                for row in required {
-                    assert!(
-                        manifest
-                            .cases
-                            .iter()
-                            .any(|case| case.expected.row.as_deref() == Some(row))
-                    );
-                }
-            }
-            Err(findings) => {
-                assert!(
-                    findings
-                        .iter()
-                        .all(|finding| finding.code == Code::Reference
-                            && finding
-                                .detail
-                                .contains("has no unique pinned effect declaration")),
-                    "{machine}: {findings:#?}"
-                );
-                eprintln!(
-                    "{machine} factory-machine authority finding: {}",
-                    findings[0]
-                );
-            }
+        let model = Machine::load(&corpus, &artifact).unwrap_or_else(|findings| {
+            panic!("{machine} factory-machine validation: {findings:#?}")
+        });
+        let manifest = factory_machine::cases::generate(&model, &Policy::default());
+        for row in required {
+            assert!(
+                manifest
+                    .cases
+                    .iter()
+                    .any(|case| case.expected.row.as_deref() == Some(row)),
+                "{machine}: generated cases omit {row}"
+            );
         }
         let extracted = extract_owner(
             &corpus,
             &snapshot_roots,
             &snapshot_roots[0].1.join(&artifact.path),
         );
-        verify_extracted_matrix(machine, &extracted, required);
+        verify_extracted_matrix(machine, &manifest, &extracted, required);
     }
     let guides = renderer::render(&root, &owners).unwrap();
     let mut source_cache = BTreeMap::new();
@@ -1643,6 +1631,59 @@ fn attachment_cannot_claim_or_delegate_the_existing_seat() {
 
 #[test]
 #[trace("FR-1596-AC-2")]
+fn e163_requires_the_original_queue_scoped_occurrence() {
+    let mut store = worktree_store(m35::Phase::Editing);
+    let build = m35::Build {
+        request: record("ix-build/M36", "original-request"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "original-operation"),
+        worktree: worktree(),
+        source: "original-source".into(),
+        execution: None,
+    };
+    store.evidence.original_build = Some(build.clone());
+    let original_state = store.case.state.clone();
+    for (index, (issuer, occurrence, refusal)) in [
+        (
+            "ix-build:other-queue/queue-controller",
+            "original-request/E163",
+            Refusal::Authority,
+        ),
+        (
+            "ix-build:queue-7/queue-controller",
+            "rewritten-request/E163",
+            Refusal::Scope,
+        ),
+        ("ix-build/M36", "original-request/E163", Refusal::Authority),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut event = input(issuer, occurrence, m35::Event::Queue(build.clone()));
+        event.version = 2;
+        assert_eq!(m35::handle(&mut store, &event), Err(refusal));
+        assert_eq!(store.case.state, original_state);
+        assert_eq!(store.receipts.len(), index + 1);
+        assert!(matches!(
+            &store.receipts.last().unwrap().result,
+            Err(actual) if *actual == refusal
+        ));
+    }
+    let mut event = input(
+        "ix-build:queue-7/queue-controller",
+        "original-request/E163",
+        m35::Event::Queue(build),
+    );
+    event.version = 2;
+    let queued = recorded(m35::handle(&mut store, &event).unwrap());
+    assert_eq!(queued.row, "m35_t08_editing_1_1");
+    assert_eq!(queued.state.phase, m35::Phase::Verifying);
+    assert!(queued.effects.is_empty());
+    assert!(queued.emits.is_empty());
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
 fn e165_must_join_the_original_queued_or_admitted_request() {
     fn end(
         store: &mut WorktreeStore,
@@ -1651,23 +1692,25 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
         store.evidence.original_build = Some(receipt.build.clone());
         store.evidence.terminal_build = Some(receipt.clone());
         let id = receipt.receipt.id.clone();
-        m35::handle(
-            store,
-            &input("ix-build/result", &id, m35::Event::BuildEnded(receipt)),
-        )
+        let issuer = receipt.receipt.issuer.clone();
+        m35::handle(store, &input(&issuer, &id, m35::Event::BuildEnded(receipt)))
     }
     for admitted in [false, true] {
         let mut store = worktree_store(m35::Phase::Editing);
         let mut build = m35::Build {
             request: record("ix-build/M36", "original-request"),
-            owner: "ix-build-instance".into(),
+            owner: "queue-7".into(),
             operation: record("ix-build/M36", "original-operation"),
             worktree: worktree(),
             source: "original-source".into(),
             execution: None,
         };
         store.evidence.original_build = Some(build.clone());
-        let mut queued = input("ix-build/M36", "E163", m35::Event::Queue(build.clone()));
+        let mut queued = input(
+            "ix-build:queue-7/queue-controller",
+            "original-request/E163",
+            m35::Event::Queue(build.clone()),
+        );
         queued.version = 2;
         let queued = recorded(m35::handle(&mut store, &queued).unwrap());
         assert_eq!(queued.row, "m35_t08_editing_1_1");
@@ -1687,7 +1730,10 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
         }
         let result = m35::BuildResult {
             build: build.clone(),
-            receipt: record("ix-build/result", "E165"),
+            receipt: record(
+                "ix-build:queue-7/result-authority",
+                "original-request/result/E165",
+            ),
             outcome: if admitted {
                 m35::BuildOutcome::Exited(0)
             } else {
@@ -1695,6 +1741,28 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
             },
         };
         let saved = store.case.state.clone();
+        for (issuer, occurrence, refusal) in [
+            (
+                "ix-build:other-queue/result-authority",
+                "original-request/result/E165",
+                Refusal::Authority,
+            ),
+            (
+                "ix-build:queue-7/result-authority",
+                "rewritten-result/E165",
+                Refusal::Scope,
+            ),
+            (
+                "ix-build/result",
+                "original-request/result/E165",
+                Refusal::Authority,
+            ),
+        ] {
+            let mut foreign = result.clone();
+            foreign.receipt = record(issuer, occurrence);
+            assert_eq!(end(&mut store, foreign), Err(refusal));
+            assert_eq!(store.case.state, saved);
+        }
         let mut foreign_builds = vec![
             m35::Build {
                 request: record("ix-build/M36", "foreign"),
@@ -1737,18 +1805,27 @@ fn e165_must_join_the_original_queued_or_admitted_request() {
                 ..build.clone()
             });
         }
-        for (index, foreign) in foreign_builds.into_iter().enumerate() {
+        for foreign in foreign_builds {
+            store.receipts.clear();
+            let expected_refusal = if foreign.request == build.request {
+                Refusal::Scope
+            } else {
+                Refusal::Unknown
+            };
+            let queue = foreign.owner.clone();
+            let request = foreign.request.id.clone();
             let foreign = m35::BuildResult {
                 build: foreign,
-                receipt: record("ix-build/result", &format!("foreign-E165-{index}")),
+                receipt: record(
+                    &format!("ix-build:{queue}/result-authority"),
+                    &format!("{request}/result/E165"),
+                ),
                 outcome: result.outcome.clone(),
             };
-            assert!(matches!(
-                end(&mut store, foreign),
-                Err(Refusal::Scope | Refusal::Unknown)
-            ));
+            assert_eq!(end(&mut store, foreign), Err(expected_refusal));
             assert_eq!(store.case.state, saved);
         }
+        store.receipts.clear();
         let decision = recorded(end(&mut store, result.clone()).unwrap());
         assert_eq!(decision.row, "m35_t10editing_verifying_1_1");
         assert_eq!(decision.state.phase, m35::Phase::Editing);
@@ -2316,7 +2393,12 @@ struct PinnedRow<'a> {
     emitted: Vec<&'a str>,
 }
 
-fn verify_extracted_matrix(machine: &str, artifact: &serde_json::Value, required: &[&str]) {
+fn verify_extracted_matrix(
+    machine: &str,
+    manifest: &factory_machine::cases::Manifest,
+    artifact: &serde_json::Value,
+    required: &[&str],
+) {
     let authored = artifact["semantic"]["record"]["operating_contract"]["transitions"]
         .as_array()
         .unwrap();
@@ -2344,6 +2426,36 @@ fn verify_extracted_matrix(machine: &str, artifact: &serde_json::Value, required
                 .map(|event| event.as_str().unwrap().rsplit('/').next().unwrap())
                 .collect(),
         };
+        let generated = manifest
+            .cases
+            .iter()
+            .find(|case| case.expected.row.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("{machine}: no generated expected outcome for {id}"));
+        let owner_effects: BTreeSet<_> = operation["permitted_effects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|effect| effect.as_str().unwrap().to_owned())
+            .collect();
+        let owner_emits: Vec<_> = operation["emitted_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|event| event.as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(generated.expected.state, pinned.to, "{machine} {id}: state");
+        assert_eq!(
+            generated.expected.effects, owner_effects,
+            "{machine} {id}: effects"
+        );
+        assert_eq!(
+            generated.expected.emitted_events, owner_emits,
+            "{machine} {id}: emitted events"
+        );
+        assert!(
+            generated.expected.obligations.is_empty(),
+            "{machine} {id}: default policy unexpectedly produced obligations"
+        );
         match machine {
             "M25" => replay_launch_case(&pinned),
             "M35" => replay_worktree_case(&pinned),
@@ -2584,7 +2696,7 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
         Phase::Verifying => {
             let build = m35::Build {
                 request: record("ix-build/M36", "original-request"),
-                owner: "fixture".into(),
+                owner: "queue-7".into(),
                 operation: record("ix-build/M36", "original-operation"),
                 worktree: worktree(),
                 source: "original-source".into(),
@@ -2592,7 +2704,10 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
             };
             let terminal = m35::BuildResult {
                 build: build.clone(),
-                receipt: record("ix-build/result", "E165"),
+                receipt: record(
+                    "ix-build:queue-7/result-authority",
+                    "original-request/result/E165",
+                ),
                 outcome: m35::BuildOutcome::DidNotRun(record(
                     "ix-build/result",
                     "proved-no-execution",
@@ -2608,8 +2723,8 @@ fn replay_worktree_case(pinned: &PinnedRow<'_>) {
             store.evidence.terminal_build = Some(terminal.clone());
             (
                 input(
-                    "ix-build/result",
-                    "E165",
+                    "ix-build:queue-7/result-authority",
+                    "original-request/result/E165",
                     Event::BuildEnded(terminal.clone()),
                 ),
                 vec![],

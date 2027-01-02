@@ -457,7 +457,11 @@ impl Machine {
                 .collect();
             for effect in &effects {
                 if !index.get(effect).is_some_and(|kinds| {
-                    kinds.len() == 1 && matches!(kinds[0].as_str(), "value_object" | "FR")
+                    kinds.len() == 1
+                        && matches!(
+                            kinds[0].as_str(),
+                            "value_object" | "FR" | "acceptance_criterion"
+                        )
                 }) {
                     findings.push(
                         Finding::new(
