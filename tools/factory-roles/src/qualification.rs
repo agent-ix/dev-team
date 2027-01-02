@@ -553,6 +553,35 @@ impl WorkflowNoAdvance for QualificationNoPhaseCommit {
     }
 }
 
+fn flow_projection<'a>(
+    cut: &'a QualificationReadCut,
+    readback: &'a QualificationReadback,
+) -> FlowQualificationRead<'a> {
+    let admission = &readback.admission;
+    FlowQualificationRead {
+        cut,
+        readback,
+        requested: WorkflowBinding {
+            run: cut.original.run.clone(),
+            // The current read key is not the M71 invocation correlation in
+            // E284. Flow authenticates the former; M76 binds the latter.
+            key: admission.correlation_id.clone(),
+            definition_hash: cut.definition_hash.clone(),
+            invocation: cut.invocation.clone(),
+            revision: cut.original.revision.to_string(),
+            model_revision: admission.model_revision.clone(),
+        },
+        admitted: WorkflowBinding {
+            run: admission.run.clone(),
+            key: admission.correlation_id.clone(),
+            definition_hash: admission.definition_hash.clone(),
+            invocation: admission.invocation.clone(),
+            revision: admission.subject_revision.to_string(),
+            model_revision: admission.model_revision.clone(),
+        },
+    }
+}
+
 /// Authenticated Flow originals retained by the M76 consumer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WorkflowEvidence {
@@ -631,7 +660,6 @@ fn same_workflow_context(
     actual: &WorkflowBinding,
 ) -> Result<(), Refusal> {
     same(&expected.run, &actual.run)?;
-    same(&expected.key, &actual.key)?;
     same(&expected.definition_hash, &actual.definition_hash)?;
     same(&expected.invocation, &actual.invocation)?;
     same(&expected.model_revision, &actual.model_revision)
@@ -650,29 +678,7 @@ pub fn with_flow_qualification_readback<T>(
     visit: impl FnOnce(WorkflowEvidence) -> Result<T, Refusal>,
 ) -> ix_flow::error::Result<Result<T, Refusal>> {
     runner.with_qualification_readback(request, query, |cut, _reply, _query, readback| {
-        let admission = &readback.admission;
-        let requested = WorkflowBinding {
-            run: cut.original.run.clone(),
-            key: cut.original.key.clone(),
-            definition_hash: cut.definition_hash.clone(),
-            invocation: cut.invocation.clone(),
-            revision: cut.original.revision.to_string(),
-            model_revision: admission.model_revision.clone(),
-        };
-        let admitted = WorkflowBinding {
-            run: admission.run.clone(),
-            key: admission.correlation_id.clone(),
-            definition_hash: admission.definition_hash.clone(),
-            invocation: admission.invocation.clone(),
-            revision: admission.subject_revision.to_string(),
-            model_revision: admission.model_revision.clone(),
-        };
-        let projection = FlowQualificationRead {
-            cut,
-            readback,
-            requested,
-            admitted,
-        };
+        let projection = flow_projection(cut, readback);
         qualify_workflow_readback(expected, &projection).and_then(|mut evidence| {
             if readback.accounting.len() != request.accounting_for.len() {
                 return Err(Refusal::Unknown);
@@ -768,6 +774,7 @@ pub(crate) fn qualify_workflow_readback(
     let mut occurrence_ids = BTreeSet::new();
     let mut deferred = Vec::new();
     let mut no_phase_commits = BTreeSet::new();
+    let mut explicit_admission = false;
     for index in 0..=read.original_count() {
         let event = if index == 0 {
             read.admission()
@@ -808,6 +815,14 @@ pub(crate) fn qualify_workflow_readback(
                 return Err(Refusal::Unknown);
             }
             same(event.subject_id(), gate_id)?;
+        } else if matches!(event.event_kind(), "E285" | "E504") {
+            let Some((gate_id, generation)) = gate else {
+                return Err(Refusal::Unknown);
+            };
+            if gate_id.is_empty() || generation == 0 {
+                return Err(Refusal::Unknown);
+            }
+            same(event.subject_id(), &expected.run)?;
         } else if gate.is_some() {
             return Err(Refusal::Scope);
         } else {
@@ -823,6 +838,16 @@ pub(crate) fn qualify_workflow_readback(
             schema_version: event.schema_version().to_owned(),
             hash: event.hash().to_owned(),
         };
+        if event.event_kind() == "E284" && index > 0 {
+            if !explicit_admission
+                && originals.contains(&original)
+                && occurrence_ids.contains(&original.record.id)
+            {
+                explicit_admission = true;
+                continue;
+            }
+            return Err(Refusal::Conflict);
+        }
         if !occurrence_ids.insert(original.record.id.clone()) || !originals.insert(original.clone())
         {
             return Err(Refusal::Conflict);
@@ -1506,21 +1531,23 @@ mod tests {
     fn workflow_binding() -> WorkflowBinding {
         WorkflowBinding {
             run: "workflow-run-1".into(),
-            key: "qualification/read/1".into(),
+            key: "admission-correlation-1".into(),
             definition_hash: "definition-sha256".into(),
             invocation: "invocation-1".into(),
-            revision: "revision-1".into(),
+            revision: "1".into(),
             model_revision: "model-revision-1".into(),
         }
     }
 
     fn flow_receipt(event_kind: &str, id: &str) -> QualificationReceipt {
         let (kind, subject_kind) = workflow_event_shape(event_kind).unwrap();
-        let gate = matches!(event_kind, "E286" | "E287" | "E288" | "E507").then(|| {
-            ix_flow::workflow::QualificationGateIdentity {
-                id: "workflow-gate-1".into(),
-                generation: 7,
-            }
+        let gate = matches!(
+            event_kind,
+            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
+        )
+        .then(|| ix_flow::workflow::QualificationGateIdentity {
+            id: "workflow-gate-1".into(),
+            generation: 7,
         });
         let decision = match event_kind {
             "E284" => QualificationDecision::Admission,
@@ -1548,15 +1575,15 @@ mod tests {
                 id: "qualification-test".into(),
             },
             subject_kind: subject_kind.into(),
-            subject_id: gate
-                .as_ref()
-                .map_or_else(|| "workflow-run-1".into(), |gate| gate.id.clone()),
+            subject_id: matches!(event_kind, "E286" | "E287" | "E288" | "E507")
+                .then(|| gate.as_ref().expect("gate event has a gate").id.clone())
+                .unwrap_or_else(|| "workflow-run-1".into()),
             subject_revision: 1,
             run: "workflow-run-1".into(),
             definition_hash: "definition-sha256".into(),
             model_revision: "model-revision-1".into(),
             invocation: "invocation-1".into(),
-            correlation_id: "qualification/read/1".into(),
+            correlation_id: "admission-correlation-1".into(),
             gate,
             reservation: None,
             decision,
@@ -1568,9 +1595,14 @@ mod tests {
     fn pinned_flow_projection_retains_deferred_gate_and_owner_negative_proof() {
         let admission = flow_receipt("E284", "admission-1");
         let deferred = flow_receipt("E286", "deferred-1");
+        let mut phase_commit = flow_receipt("E285", "phase-1");
+        phase_commit.gate = Some(ix_flow::workflow::QualificationGateIdentity {
+            id: "workflow-gate-2".into(),
+            generation: 8,
+        });
         let request = ix_flow::workflow::Request {
             run: "workflow-run-1".into(),
-            key: "qualification/read/1".into(),
+            key: "request/N".into(),
             revision: 1,
             gate: None,
             command: ix_flow::workflow::Command::Read,
@@ -1595,8 +1627,13 @@ mod tests {
             read_token: false,
         };
         let readback = QualificationReadback {
-            admission,
-            receipts: vec![deferred],
+            admission: admission.clone(),
+            receipts: vec![
+                admission.clone(),
+                deferred,
+                phase_commit,
+                flow_receipt("E504", "cancel-1"),
+            ],
             accounting: Vec::new(),
             no_phase_commits: vec![QualificationNoPhaseCommit {
                 deferred: ix_flow::workflow::Proof {
@@ -1615,14 +1652,9 @@ mod tests {
                 ledger_head: "ledger-head-1".into(),
             }],
         };
-        let projection = FlowQualificationRead {
-            cut: &cut,
-            readback: &readback,
-            requested: workflow_binding(),
-            admitted: workflow_binding(),
-        };
+        let projection = flow_projection(&cut, &readback);
         let evidence = qualify_workflow_readback(&workflow_binding(), &projection).unwrap();
-        assert_eq!(evidence.originals.len(), 2);
+        assert_eq!(evidence.originals.len(), 4);
         assert_eq!(evidence.no_phase_commits.len(), 1);
         assert_eq!(
             evidence
@@ -1637,7 +1669,10 @@ mod tests {
 
     fn workflow_event(event_kind: &str, id: &str) -> WorkflowEventFixture {
         let (kind, subject) = workflow_event_shape(event_kind).unwrap();
-        let is_gate = matches!(event_kind, "E286" | "E287" | "E288" | "E507");
+        let is_gate = matches!(
+            event_kind,
+            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
+        );
         let gate = is_gate.then(|| ("workflow-gate-1".into(), 7));
         let decision = match event_kind {
             "E284" => "admission",
@@ -1659,7 +1694,7 @@ mod tests {
             producer: "workflow-owner".into(),
             producer_identity: "principal-1".into(),
             subject: subject.into(),
-            subject_id: if is_gate {
+            subject_id: if matches!(event_kind, "E286" | "E287" | "E288" | "E507") {
                 "workflow-gate-1".into()
             } else {
                 "workflow-run-1".into()
@@ -1669,7 +1704,7 @@ mod tests {
             definition_hash: "definition-sha256".into(),
             model_revision: "model-revision-1".into(),
             invocation: "invocation-1".into(),
-            correlation: "qualification/read/1".into(),
+            correlation: "admission-correlation-1".into(),
             gate,
             decision: decision.into(),
         }
@@ -1772,6 +1807,11 @@ mod tests {
         );
         read.admitted = read.requested.clone();
         read.events.push(read.admission.clone());
+        let result = qualify_workflow_readback(&workflow_binding(), &read).unwrap();
+        assert_eq!(result.originals.len(), 1);
+        let mut changed_admission = read.admission.clone();
+        changed_admission.hash = "different-content".into();
+        read.events.push(changed_admission);
         assert_eq!(
             qualify_workflow_readback(&workflow_binding(), &read),
             Err(Refusal::Conflict)
