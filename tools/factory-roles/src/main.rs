@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use factory_roles::{
-    Input, Refusal,
+    Delivery, Input, Refusal,
     launch::{Declaration, Event},
     launch_store::{ProductionOwner, UnavailableDispatcher},
     renderer,
@@ -69,11 +69,60 @@ fn managed_declare(
         }
     };
     match owner.declare(&input) {
-        Ok(_) => ExitCode::SUCCESS,
+        Ok(delivery) => match declaration_refusal(&delivery) {
+            None => ExitCode::SUCCESS,
+            Some(reason) => {
+                eprintln!("managed declaration refused: {reason}");
+                ExitCode::FAILURE
+            }
+        },
         Err(reason) => {
             eprintln!("managed declaration refused: {reason}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn declaration_refusal(
+    delivery: &Delivery<Option<factory_roles::launch::State>, factory_roles::launch::Effect>,
+) -> Option<Refusal> {
+    match delivery {
+        Delivery::Recorded(decision) | Delivery::Replayed(decision) => decision.refusal,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use factory_roles::Decision;
+
+    fn decision(
+        refusal: Option<Refusal>,
+    ) -> Decision<Option<factory_roles::launch::State>, factory_roles::launch::Effect> {
+        Decision {
+            row: "M25-T02".into(),
+            state: None,
+            effects: Vec::new(),
+            emits: Vec::new(),
+            evidence: Vec::new(),
+            refusal,
+        }
+    }
+
+    #[test]
+    fn managed_declaration_exit_fails_for_recorded_and_replayed_refusals() {
+        assert_eq!(
+            declaration_refusal(&Delivery::Recorded(decision(Some(Refusal::Scope)))),
+            Some(Refusal::Scope)
+        );
+        assert_eq!(
+            declaration_refusal(&Delivery::Replayed(decision(Some(Refusal::Scope)))),
+            Some(Refusal::Scope)
+        );
+        assert_eq!(
+            declaration_refusal(&Delivery::Recorded(decision(None))),
+            None
+        );
     }
 }
 
