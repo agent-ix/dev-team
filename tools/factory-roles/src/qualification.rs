@@ -13,13 +13,15 @@ use ix_flow::{
     },
 };
 use ix_trace_rs::implements;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Admission, Case, Decision, Delivery, Input, Owner, Record, Refusal, admit, receive, same,
 };
 
 /// Protected M76 lifecycle phase.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Phase {
     Defined,
     Prepared,
@@ -32,7 +34,8 @@ pub enum Phase {
 }
 
 /// Immutable identity and pins fixed by the original Quoin E281 admission.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Run {
     /// The exact Quoin E281 that admitted this M76 run.
     pub admission: Record,
@@ -61,7 +64,8 @@ pub struct Run {
 /// The occurrence in `Input` is the original Quoin E281. The run identity and
 /// its pins are a proposal until the protected admission port authenticates
 /// the source agreement and supervisor cut below.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AdmissionEvent {
     pub run: Run,
 }
@@ -70,7 +74,8 @@ pub struct AdmissionEvent {
 ///
 /// `unfenced_read` is an owner-issued receipt for the same journal head. A
 /// missing fence cannot be inferred from an absent event or an empty journal.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct SupervisorAdmission {
     pub run: Record,
     pub generation: Record,
@@ -86,7 +91,8 @@ pub struct SupervisorAdmission {
 }
 
 /// Authenticated E281 and supervisor cut returned by the protected M76 owner.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AdmissionEvidence {
     pub e281: Record,
     pub plan: Record,
@@ -105,7 +111,8 @@ pub struct AdmissionEvidence {
 }
 
 /// The two published E318 payload versions pinned by the run.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ComparisonWireProfile {
     V1,
     V2,
@@ -121,7 +128,8 @@ impl ComparisonWireProfile {
 }
 
 /// Qualified original E316 preparation joined to the run's exact pinned inputs.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Preparation {
     pub original: Record,
     pub run: Record,
@@ -134,7 +142,8 @@ pub struct Preparation {
 }
 
 /// Qualified original E511 and the exact prepared fixture execution.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ExecutionStart {
     pub original: Record,
     pub run: Record,
@@ -146,7 +155,13 @@ pub struct ExecutionStart {
 
 /// Original owner event to qualify. Payloads remain those of their declared
 /// owner; this enum selects the M76 transition and carries only its occurrence.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(
+    deny_unknown_fields,
+    tag = "event",
+    content = "data",
+    rename_all = "snake_case"
+)]
 pub enum Event {
     BindPreparation(Record),
     BindExecutionStart(Record),
@@ -160,7 +175,8 @@ pub enum Event {
 }
 
 /// Verified original M76 state and its retained evidence references.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct State {
     pub phase: Phase,
     pub run: Run,
@@ -179,7 +195,8 @@ pub struct State {
 
 /// Comparator's original classified outcome, after its typed E318/cut has
 /// been authenticated by the owner reader.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Comparison {
     pub record: Record,
     pub run: Record,
@@ -201,7 +218,8 @@ pub struct Comparison {
 }
 
 /// One authenticated M75 original linked to its generated case.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct Observation {
     pub kind: ObservationKind,
     pub original: Record,
@@ -210,7 +228,8 @@ pub struct Observation {
 }
 
 /// Original E317 and complete case disposition at its compare revision.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ObservationSeal {
     pub original: Record,
     pub run: Record,
@@ -220,7 +239,8 @@ pub struct ObservationSeal {
 }
 
 /// M75 originals consumed by M76-T07/T08.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ObservationKind {
     E305,
     E306,
@@ -236,7 +256,8 @@ pub enum ObservationKind {
 }
 
 /// Frozen qualification outcome from the accepted M76 contract.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Passed,
     Failed,
@@ -244,7 +265,8 @@ pub enum Outcome {
 }
 
 /// Original result-ready fact and settled custody references from E001.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResultRecord {
     pub fact: Record,
     pub fact_key: String,
@@ -255,13 +277,16 @@ pub struct ResultRecord {
     pub subject: Record,
     pub expected_revision: String,
     pub outcome: Outcome,
+    /// Exact M71/M72 source cut captured through Flow's owner-fenced reader.
+    pub workflow: WorkflowEvidence,
     pub limits: BTreeSet<Record>,
     pub custody: CustodyDisposition,
     pub evidence: BTreeSet<Record>,
 }
 
 /// Exact settled fixture disposition read back from the owning adapter.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, tag = "disposition", rename_all = "snake_case")]
 pub enum CustodyDisposition {
     Cleaned {
         receipt: Record,
@@ -337,13 +362,16 @@ pub struct Evidence {
     pub now: Option<u64>,
     pub run_deadline: Option<u64>,
     pub deadline: Option<Record>,
+    /// M71/M72 originals qualified inside Flow's protected read callback.
+    pub workflow: Option<WorkflowEvidence>,
 }
 
 /// The M71/M72 context M76 expects from an authenticated Flow read.
 ///
 /// This is an internal comparison key, not a wire type. Flow owns its public
 /// projection and the adapter must supply these values from that owner cut.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorkflowBinding {
     pub run: String,
     pub key: String,
@@ -583,7 +611,8 @@ fn flow_projection<'a>(
 }
 
 /// Authenticated Flow originals retained by the M76 consumer.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorkflowEvidence {
     pub binding: WorkflowBinding,
     pub originals: BTreeSet<WorkflowOriginalIdentity>,
@@ -594,7 +623,8 @@ pub struct WorkflowEvidence {
 /// Exact M72 non-event accounting source and its M71 disposition, retained
 /// without importing the source payload or treating an accounting row as an
 /// M71/M72 event.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorkflowAccountingIdentity {
     pub reservation_issuer: String,
     pub reservation_id: String,
@@ -610,7 +640,8 @@ pub struct WorkflowAccountingIdentity {
 
 /// Stable replay key for one owner original; the payload itself stays private
 /// to Flow and is never copied into M76.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorkflowOriginalIdentity {
     pub record: Record,
     pub event_kind: String,
@@ -619,7 +650,8 @@ pub struct WorkflowOriginalIdentity {
 }
 
 /// Stable identity for Flow's owner-verified E286 negative receipt.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct WorkflowNegativeIdentity {
     pub run: String,
     pub gate_id: String,
@@ -899,7 +931,8 @@ pub(crate) fn qualify_workflow_readback(
 }
 
 /// Outputs committed with an M76 original receipt.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, tag = "effect", rename_all = "snake_case")]
 pub enum Effect {
     /// E319 is allocated only in the same owner transaction that records the
     /// result and fixture disposition. The owner supplies its stable identity.
@@ -1302,6 +1335,11 @@ fn select(
             same(&result.plan, &case.state.run.plan)?;
             same(&result.subject, &case.state.run.subject)?;
             same(&result.expected_revision, &case.revision)?;
+            let workflow = evidence.workflow.as_ref().ok_or(Refusal::Unknown)?;
+            same(&result.workflow, workflow)?;
+            if workflow.originals.is_empty() {
+                return Err(Refusal::Unknown);
+            }
             let comparison = case.state.comparison.as_ref().ok_or(Refusal::Unknown)?;
             same(&result.limits, &comparison.limits)?;
             if !comparison.evidence.is_subset(&result.evidence) {
@@ -1322,6 +1360,7 @@ fn select(
                 result.custody.receipt(),
             ];
             required_evidence.extend(result.custody.evidence_refs());
+            required_evidence.extend(workflow.originals.iter().map(|original| &original.record));
             includes_all(&result.evidence, &required_evidence)?;
             let expected = match case.state.phase {
                 Phase::Passed => Outcome::Passed,
@@ -1536,6 +1575,20 @@ mod tests {
             invocation: "invocation-1".into(),
             revision: "1".into(),
             model_revision: "model-revision-1".into(),
+        }
+    }
+
+    fn workflow_evidence() -> WorkflowEvidence {
+        WorkflowEvidence {
+            binding: workflow_binding(),
+            originals: BTreeSet::from([WorkflowOriginalIdentity {
+                record: record("ix-flow/M71", "admission-1"),
+                event_kind: "E284".into(),
+                schema_version: "1".into(),
+                hash: "e284-hash".into(),
+            }]),
+            accounting: BTreeSet::new(),
+            no_phase_commits: BTreeSet::new(),
         }
     }
 
@@ -2328,6 +2381,7 @@ mod tests {
             execution: fixture_execution,
             custodian: record(&adapter.issuer, "custodian-1"),
         };
+        let workflow = workflow_evidence();
         let mut result_evidence = comparison.evidence.clone();
         result_evidence.extend([
             comparison.record.clone(),
@@ -2339,6 +2393,13 @@ mod tests {
             custody.receipt().clone(),
         ]);
         result_evidence.extend(custody.evidence_refs().into_iter().cloned());
+        result_evidence.extend(
+            workflow
+                .originals
+                .iter()
+                .map(|original| original.record.clone()),
+        );
+        port.evidence.workflow = Some(workflow.clone());
         let ready = ResultRecord {
             fact: fact.clone(),
             fact_key: "m76.result_ready".into(),
@@ -2348,6 +2409,7 @@ mod tests {
             subject: port.case.state.run.subject.clone(),
             expected_revision: port.case.revision.clone(),
             outcome: Outcome::Passed,
+            workflow,
             limits: comparison.limits,
             custody,
             evidence: result_evidence,
@@ -2431,6 +2493,7 @@ mod tests {
                 subject: current.run.subject.clone(),
                 expected_revision: "r1".into(),
                 outcome: Outcome::Passed,
+                workflow: workflow_evidence(),
                 limits: BTreeSet::new(),
                 custody: CustodyDisposition::Cleaned {
                     receipt: record("source-adapter/fixtures", "cleanup-1"),

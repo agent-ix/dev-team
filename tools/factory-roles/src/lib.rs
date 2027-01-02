@@ -7,6 +7,8 @@ pub mod launch;
 pub mod launch_store;
 /// Dev-team-owned M76 qualification run transitions.
 pub mod qualification;
+/// Durable M76 receipts and the production owner-reader composition.
+pub mod qualification_store;
 pub mod renderer;
 pub mod worktree;
 
