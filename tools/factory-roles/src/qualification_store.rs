@@ -62,7 +62,12 @@ impl<S: QualificationSources, C: QualificationWorkflowContext> QualificationSour
 
     fn evidence(&mut self, input: &Input<Event>, state: &State) -> Result<Evidence, Refusal> {
         let mut evidence = self.sources.evidence(input, state)?;
+        // Workflow qualification can only be minted by the Flow callback below.
+        evidence.workflow = None;
         let Some((request, expected)) = self.workflow.request(input, state)? else {
+            if matches!(input.body, Event::RecordResult(_)) {
+                return Err(Refusal::Unknown);
+            }
             return Ok(evidence);
         };
         let verified = with_flow_qualification_readback(&self.runner, &request, &(), &expected, Ok)
@@ -166,10 +171,18 @@ impl<S: QualificationSources> QualificationJournal<S> {
         if case.state.run.id != *run {
             return Err(Refusal::Conflict);
         }
+        let revision = match <Self as Owner<Event, State, Effect, Evidence>>::original(
+            self,
+            &case.subject,
+            &occurrence,
+        )? {
+            Some(original) => original.original.revision,
+            None => case.revision,
+        };
         let input = Input {
             occurrence,
             subject: case.subject,
-            revision: case.revision,
+            revision,
             version,
             body,
         };
@@ -412,6 +425,7 @@ mod tests {
 
     use super::*;
     use crate::{Decision, Record};
+    use qualification::{WorkflowEvidence, WorkflowOriginalIdentity};
 
     fn record(id: &str) -> Record {
         Record {
@@ -458,11 +472,69 @@ mod tests {
         }
     }
 
+    fn result_record(state: &State) -> qualification::ResultRecord {
+        qualification::ResultRecord {
+            fact: record("result-ready"),
+            fact_key: "m76.result_ready".into(),
+            source_adapter: record("source-adapter"),
+            run: state.run.id.clone(),
+            plan: state.run.plan.clone(),
+            subject: state.run.subject.clone(),
+            expected_revision: "m76-local/0".into(),
+            outcome: qualification::Outcome::Passed,
+            workflow: WorkflowEvidence {
+                binding: WorkflowBinding {
+                    run: "workflow-run-1".into(),
+                    key: "m76-run-1".into(),
+                    definition_hash: "definition-hash".into(),
+                    invocation: "invocation-1".into(),
+                    revision: "1".into(),
+                    model_revision: "model-1".into(),
+                },
+                originals: BTreeSet::from([WorkflowOriginalIdentity {
+                    record: Record {
+                        issuer: "ix-flow/E284".into(),
+                        id: "admission-1".into(),
+                        revision: "1".into(),
+                    },
+                    event_kind: "E284".into(),
+                    schema_version: "1".into(),
+                    hash: "e284-hash".into(),
+                }]),
+                accounting: BTreeSet::new(),
+                no_phase_commits: BTreeSet::new(),
+            },
+            limits: BTreeSet::new(),
+            custody: qualification::CustodyDisposition::Cleaned {
+                receipt: record("cleanup-receipt"),
+                run: state.run.id.clone(),
+                fixtures: state.run.fixtures.clone(),
+                execution: record("fixture-execution"),
+                custodian: record("custodian"),
+            },
+            evidence: BTreeSet::new(),
+        }
+    }
+
     #[test]
     fn admission_receipt_and_initial_state_survive_owner_restart_once() {
         let directory = tempfile::tempdir().expect("temporary journal directory");
         let path = directory.path().join("m76.sqlite");
-        let initial = state();
+        let mut initial = state();
+        let observation = Record {
+            issuer: "ix-runtime/M75".into(),
+            id: "observation-1".into(),
+            revision: "1".into(),
+        };
+        initial.observations.insert(
+            observation.clone(),
+            qualification::Observation {
+                kind: qualification::ObservationKind::E305,
+                original: observation,
+                case: record("case-1"),
+                run: initial.run.id.clone(),
+            },
+        );
         let input = Input {
             occurrence: Occurrence {
                 issuer: initial.run.admission.issuer.clone(),
@@ -497,13 +569,50 @@ mod tests {
             >>::insert(&mut journal, receipt.clone())
             .expect("persist original admission");
             assert_eq!(stored, Persisted::Inserted(receipt.clone()));
+
+            let result = result_record(&initial);
+            let event_input = Input {
+                occurrence: Occurrence {
+                    issuer: result.fact.issuer.clone(),
+                    id: result.fact.id.clone(),
+                },
+                subject: initial.run.id.id.clone(),
+                revision: "m76-local/0".into(),
+                version: 1,
+                body: Event::RecordResult(result.fact.clone()),
+            };
+            let mut recorded = initial.clone();
+            recorded.phase = qualification::Phase::Recorded;
+            recorded.result = Some(result.clone());
+            let event_receipt = Receipt {
+                original: event_input,
+                result: Ok(Decision {
+                    row: "M76-T16-record-passed".into(),
+                    state: recorded,
+                    effects: vec![Effect::RecordE319 {
+                        result,
+                        comparison: None,
+                    }],
+                    emits: vec!["E319".into()],
+                    evidence: Vec::new(),
+                    refusal: None,
+                }),
+            };
+            assert!(matches!(
+                <QualificationJournal<_> as Owner<Event, State, Effect, Evidence>>::persist(
+                    &mut journal,
+                    event_receipt,
+                )
+                .expect("persist T16 and E319 intent"),
+                Persisted::Inserted(_)
+            ));
         }
         let mut journal = QualificationJournal::open(&path, HeldQualificationSources)
             .expect("reopen M76 journal");
-        assert_eq!(
-            journal.case("run-1").expect("read case").unwrap().state,
-            initial
-        );
+        let current = journal.case("run-1").expect("read case").unwrap();
+        assert_eq!(current.state.phase, qualification::Phase::Recorded);
+        assert_eq!(current.state.observations, initial.observations);
+        assert_eq!(current.revision, "m76-local/1");
         let original = <QualificationJournal<_> as Admission<
             AdmissionEvent,
             State,
@@ -512,5 +621,40 @@ mod tests {
         >>::original(&mut journal, "run-1", &input.occurrence)
         .expect("read original admission");
         assert_eq!(original, Some(receipt));
+        let occurrence = Occurrence {
+            issuer: "dev-team/M76-test".into(),
+            id: "result-ready".into(),
+        };
+        assert!(matches!(
+            journal
+                .handle_current(
+                    &current.state.run.id,
+                    occurrence.clone(),
+                    1,
+                    Event::RecordResult(record("result-ready")),
+                )
+                .expect("exact T16 replay after restart"),
+            Delivery::Replayed(_)
+        ));
+        assert_eq!(
+            journal
+                .connection
+                .query_row("SELECT COUNT(*) FROM m76_effect_intents", [], |row| {
+                    row.get::<_, i64>(0)
+                })
+                .expect("count durable E319 intents"),
+            1
+        );
+        let mut changed_record = record("result-ready");
+        changed_record.revision = "2".into();
+        assert_eq!(
+            journal.handle_current(
+                &current.state.run.id,
+                occurrence,
+                1,
+                Event::RecordResult(changed_record),
+            ),
+            Err(Refusal::Conflict)
+        );
     }
 }

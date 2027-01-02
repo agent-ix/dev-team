@@ -186,11 +186,52 @@ pub struct State {
     pub start: Option<Record>,
     pub fixture_execution: Option<Record>,
     /// Every original event is retained under its own issuer-qualified identity.
+    #[serde(with = "record_key_map")]
     pub observations: BTreeMap<Record, Observation>,
     pub seal: Option<Record>,
     pub comparison: Option<Comparison>,
     pub result: Option<ResultRecord>,
     pub e319: Option<Record>,
+}
+
+/// JSON object keys cannot represent structured issuer-qualified `Record`s.
+/// Persist this owner map as an ordered pair sequence and reject duplicate keys.
+mod record_key_map {
+    use std::collections::BTreeMap;
+
+    use serde::{Deserialize, Deserializer, Serializer, de::Error, ser::SerializeSeq};
+
+    use crate::Record;
+
+    use super::Observation;
+
+    pub fn serialize<S>(
+        observations: &BTreeMap<Record, Observation>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut sequence = serializer.serialize_seq(Some(observations.len()))?;
+        for (record, observation) in observations {
+            sequence.serialize_element(&(record, observation))?;
+        }
+        sequence.end()
+    }
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<BTreeMap<Record, Observation>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let entries = Vec::<(Record, Observation)>::deserialize(deserializer)?;
+        let mut observations = BTreeMap::new();
+        for (record, observation) in entries {
+            if observations.insert(record, observation).is_some() {
+                return Err(D::Error::custom("duplicate M76 observation identity"));
+            }
+        }
+        Ok(observations)
+    }
 }
 
 /// Comparator's original classified outcome, after its typed E318/cut has
