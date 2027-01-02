@@ -3,6 +3,8 @@
 pub mod assessment;
 pub mod guidance;
 pub mod launch;
+/// Dev-team-owned M76 qualification run transitions.
+pub mod qualification;
 pub mod renderer;
 pub mod worktree;
 

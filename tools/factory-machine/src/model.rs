@@ -36,6 +36,17 @@ struct Operating {
     clocks: Vec<Clock>,
 }
 
+/// Validate the complete typed operating contract used by the machine loader.
+///
+/// Renderers that project owner operations can call this before extracting
+/// their smaller view, so they reject declarations the machine loader rejects.
+#[implements("FR-021-AC-1")]
+pub fn validate_operating_contract(value: &serde_json::Value) -> Result<(), String> {
+    serde_json::from_value::<Operating>(value.clone())
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActorBinding {
