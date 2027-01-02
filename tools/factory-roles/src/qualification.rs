@@ -709,6 +709,9 @@ pub struct WorkflowAccountingIdentity {
     pub source_row: String,
     pub source_id: String,
     pub release_id: Option<String>,
+    /// E285 is joined to a later E505; E504 is joined to the reservation
+    /// canceled by the accounting row.
+    pub disposition_reservation_id: Option<String>,
     pub disposition: WorkflowOriginalIdentity,
 }
 
@@ -800,21 +803,25 @@ pub fn with_flow_qualification_readback<T>(
                         accounting.source.row.as_str(),
                         "M72-B18" | "M72-B20" | "M72-B21" | "M72-B23"
                     )
-                    || !matches!(
-                        accounting.disposition.event_kind.as_str(),
-                        "E285" | "E504"
-                    )
                 {
                     return Err(Refusal::Scope);
                 }
                 let release_id = accounting.release.as_ref().map(|release| {
                     release.record_id.clone()
                 });
-                if matches!(accounting.source.row.as_str(), "M72-B18" | "M72-B20")
-                    != release_id.is_some()
-                {
-                    return Err(Refusal::Unknown);
-                }
+                let disposition_reservation_id = accounting
+                    .disposition
+                    .reservation
+                    .as_ref()
+                    .map(|reservation| reservation.reference.clone());
+                qualify_accounting_relation(
+                    &accounting.source.row,
+                    &accounting.reservation.reference,
+                    &accounting.disposition.event_kind,
+                    disposition_reservation_id.as_deref(),
+                    release_id.is_some(),
+                    accounting.disposition.gate.is_some(),
+                )?;
                 let gate_state = match accounting.gate_state {
                     ix_flow::workflow::QualificationAccountingGateState::Proposed => "proposed",
                     ix_flow::workflow::QualificationAccountingGateState::Open => "open",
@@ -836,6 +843,7 @@ pub fn with_flow_qualification_readback<T>(
                     source_row: accounting.source.row.clone(),
                     source_id: accounting.source.record_id.clone(),
                     release_id,
+                    disposition_reservation_id,
                     disposition: WorkflowOriginalIdentity {
                         record: Record {
                             issuer: accounting.disposition.event.authority.clone(),
@@ -854,6 +862,38 @@ pub fn with_flow_qualification_readback<T>(
             visit(evidence)
         })
     })
+}
+
+#[implements("FR-1630-AC-2")]
+fn qualify_accounting_relation(
+    source_row: &str,
+    accounting_reservation: &str,
+    disposition_kind: &str,
+    disposition_reservation: Option<&str>,
+    has_release: bool,
+    has_disposition_gate: bool,
+) -> Result<(), Refusal> {
+    let displacement = matches!(source_row, "M72-B18" | "M72-B20");
+    if !displacement && !matches!(source_row, "M72-B21" | "M72-B23") {
+        return Err(Refusal::Version);
+    }
+    let expected_kind = if displacement { "E285" } else { "E504" };
+    if disposition_kind != expected_kind || displacement != has_release || has_disposition_gate {
+        return Err(Refusal::Scope);
+    }
+    let reservation_matches = disposition_reservation.is_some_and(|reservation| {
+        if displacement {
+            // Flow has already verified that this E285 reservation is the
+            // next committed generation after the displaced E505.
+            reservation != accounting_reservation
+        } else {
+            reservation == accounting_reservation
+        }
+    });
+    if !reservation_matches {
+        return Err(Refusal::Scope);
+    }
+    Ok(())
 }
 
 /// Validate and retain original M71/M72 records without granting a Flow write.
@@ -922,11 +962,8 @@ pub(crate) fn qualify_workflow_readback(
             }
             same(event.subject_id(), gate_id)?;
         } else if matches!(event.event_kind(), "E285" | "E504") {
-            let Some((gate_id, generation)) = gate else {
-                return Err(Refusal::Unknown);
-            };
-            if gate_id.is_empty() || generation == 0 {
-                return Err(Refusal::Unknown);
+            if gate.is_some() {
+                return Err(Refusal::Scope);
             }
             same(event.subject_id(), &expected.run)?;
         } else if gate.is_some() {
@@ -1666,15 +1703,84 @@ mod tests {
         }
     }
 
+    #[test]
+    #[trace("FR-1630-AC-2")]
+    fn accounting_disposition_follows_the_source_row_reservation_relation() {
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B18",
+                "e505-old",
+                "E285",
+                Some("e505-new"),
+                true,
+                false,
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B20",
+                "e505-old",
+                "E285",
+                Some("e505-old"),
+                true,
+                false,
+            ),
+            Err(Refusal::Scope)
+        );
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B21",
+                "e505-old",
+                "E504",
+                Some("e505-old"),
+                false,
+                false,
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B23",
+                "e505-old",
+                "E504",
+                Some("e505-new"),
+                false,
+                false,
+            ),
+            Err(Refusal::Scope)
+        );
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B18",
+                "e505-old",
+                "E504",
+                Some("e505-old"),
+                true,
+                false,
+            ),
+            Err(Refusal::Scope)
+        );
+        assert_eq!(
+            qualify_accounting_relation(
+                "M72-B21",
+                "e505-old",
+                "E504",
+                Some("e505-old"),
+                false,
+                true,
+            ),
+            Err(Refusal::Scope)
+        );
+    }
+
     fn flow_receipt(event_kind: &str, id: &str) -> QualificationReceipt {
         let (kind, subject_kind) = workflow_event_shape(event_kind).unwrap();
-        let gate = matches!(
-            event_kind,
-            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
-        )
-        .then(|| ix_flow::workflow::QualificationGateIdentity {
-            id: "workflow-gate-1".into(),
-            generation: 7,
+        let gate = matches!(event_kind, "E286" | "E287" | "E288" | "E507").then(|| {
+            ix_flow::workflow::QualificationGateIdentity {
+                id: "workflow-gate-1".into(),
+                generation: 7,
+            }
         });
         let decision = match event_kind {
             "E284" => QualificationDecision::Admission,
@@ -1722,11 +1828,7 @@ mod tests {
     fn pinned_flow_projection_retains_deferred_gate_and_owner_negative_proof() {
         let admission = flow_receipt("E284", "admission-1");
         let deferred = flow_receipt("E286", "deferred-1");
-        let mut phase_commit = flow_receipt("E285", "phase-1");
-        phase_commit.gate = Some(ix_flow::workflow::QualificationGateIdentity {
-            id: "workflow-gate-2".into(),
-            generation: 8,
-        });
+        let phase_commit = flow_receipt("E285", "phase-1");
         let request = ix_flow::workflow::Request {
             run: "workflow-run-1".into(),
             key: "request/N".into(),
@@ -1796,10 +1898,7 @@ mod tests {
 
     fn workflow_event(event_kind: &str, id: &str) -> WorkflowEventFixture {
         let (kind, subject) = workflow_event_shape(event_kind).unwrap();
-        let is_gate = matches!(
-            event_kind,
-            "E285" | "E286" | "E287" | "E288" | "E504" | "E507"
-        );
+        let is_gate = matches!(event_kind, "E286" | "E287" | "E288" | "E507");
         let gate = is_gate.then(|| ("workflow-gate-1".into(), 7));
         let decision = match event_kind {
             "E284" => "admission",
