@@ -78,7 +78,7 @@ impl BoardCliCaseBindingReadbackV2 {
         let case = serde_json::to_string(case).map_err(|_| Refusal::Scope)?;
         Ok([
             "coordinator".into(),
-            "CaseBindingV2".into(),
+            "case-binding-v2".into(),
             "--program".into(),
             self.program.clone(),
             "--assignment".into(),
@@ -293,7 +293,7 @@ mod board_cli_tests {
             cli.arguments(&assignment, &case).unwrap(),
             [
                 "coordinator",
-                "CaseBindingV2",
+                "case-binding-v2",
                 "--program",
                 "protected-program",
                 "--assignment",
