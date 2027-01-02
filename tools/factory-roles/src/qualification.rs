@@ -92,6 +92,8 @@ pub struct AdmissionEvidence {
     pub generator: Record,
     pub suite: Record,
     pub fixtures: Record,
+    /// Suite-owned comparison wire profile qualified by the E281 read.
+    pub comparison_wire_profile: ComparisonWireProfile,
     pub supervisor: SupervisorAdmission,
 }
 
@@ -354,9 +356,6 @@ pub fn admit_run(
     same(&input.occurrence.id, &run.admission.id)?;
     same(input.subject.as_str(), run.id.id.as_str())?;
     same(input.revision.as_str(), run.id.revision.as_str())?;
-    if input.version != 1 {
-        return Err(Refusal::Version);
-    }
     admit(owner, input, select_admission)
 }
 
@@ -365,22 +364,30 @@ fn select_admission(
     evidence: &AdmissionEvidence,
 ) -> Result<Decision<State, Effect>, Refusal> {
     let run = &input.body.run;
+    if input.version != 1 {
+        return Err(Refusal::Version);
+    }
     same(&run.id.issuer, &run.suite.issuer)?;
-    if run.id.id.is_empty()
-        || run.id.revision.is_empty()
-        || run.plan.id.is_empty()
-        || run.subject.id.is_empty()
-        || run.required_method.id.is_empty()
+    let pinned = [
+        &run.admission,
+        &run.id,
+        &run.plan,
+        &run.subject,
+        &run.required_method,
+        &run.model,
+        &run.implementation,
+        &run.generator,
+        &run.suite,
+        &run.fixtures,
+        &run.deadline,
+        &run.clock_policy,
+        &run.supervisor_generation,
+    ];
+    if pinned.iter().any(|record| !has_identity(record))
         || run.participants.is_empty()
+        || run.participants.iter().any(|record| !has_identity(record))
         || run.scope.is_empty()
-        || run.model.id.is_empty()
-        || run.implementation.id.is_empty()
-        || run.generator.id.is_empty()
-        || run.suite.id.is_empty()
-        || run.fixtures.id.is_empty()
-        || run.deadline.id.is_empty()
-        || run.clock_policy.id.is_empty()
-        || run.supervisor_generation.id.is_empty()
+        || run.scope.iter().any(|record| !has_identity(record))
     {
         return Err(Refusal::Unknown);
     }
@@ -395,6 +402,10 @@ fn select_admission(
     same(&evidence.generator, &run.generator)?;
     same(&evidence.suite, &run.suite)?;
     same(&evidence.fixtures, &run.fixtures)?;
+    same(
+        &evidence.comparison_wire_profile,
+        &run.comparison_wire_profile,
+    )?;
 
     let supervisor = &evidence.supervisor;
     same(&supervisor.run, &run.id)?;
@@ -406,6 +417,9 @@ fn select_admission(
     same(&supervisor.unfenced_head, &supervisor.journal)?;
     same(&supervisor.journal.issuer, &run.suite.issuer)?;
     same(&supervisor.unfenced_read.issuer, &run.suite.issuer)?;
+    if !has_identity(&supervisor.journal) || !has_identity(&supervisor.unfenced_read) {
+        return Err(Refusal::Unknown);
+    }
     if supervisor.start_tick >= supervisor.deadline_tick
         || supervisor.now_tick < supervisor.start_tick
         || supervisor.now_tick >= supervisor.deadline_tick
@@ -431,6 +445,10 @@ fn select_admission(
         e319: None,
     };
     Ok(Decision::new("M76-T01-admit-run", state).cite(&run.admission))
+}
+
+fn has_identity(record: &Record) -> bool {
+    !record.id.is_empty() && !record.revision.is_empty()
 }
 
 fn suite_owner(record: &Record, state: &State) -> Result<(), Refusal> {
@@ -837,6 +855,7 @@ mod tests {
             generator: run.generator.clone(),
             suite: run.suite.clone(),
             fixtures: run.fixtures.clone(),
+            comparison_wire_profile: run.comparison_wire_profile,
             supervisor: SupervisorAdmission {
                 run: run.id.clone(),
                 generation: run.supervisor_generation.clone(),
@@ -980,6 +999,70 @@ mod tests {
         changed.body.run.plan = record("quoin/M70", "different-plan");
         assert_eq!(admit_run(&mut owner, &changed), Err(Refusal::Conflict));
         assert_eq!(owner.inserts, 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2", "FR-1630-AC-5")]
+    fn admission_replay_reads_original_before_rejecting_changed_envelope_version() {
+        let (input, evidence) = admission_input();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        admit_run(&mut owner, &input).unwrap();
+
+        let mut changed_version = input.clone();
+        changed_version.version = 2;
+        assert_eq!(
+            admit_run(&mut owner, &changed_version),
+            Err(Refusal::Conflict)
+        );
+        assert_eq!(owner.inserts, 1);
+
+        assert!(matches!(
+            admit_run(&mut owner, &input),
+            Ok(Delivery::Replayed(_))
+        ));
+        assert_eq!(owner.inserts, 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2")]
+    fn admission_binds_the_suite_owned_comparison_profile() {
+        let (input, mut evidence) = admission_input();
+        evidence.comparison_wire_profile = ComparisonWireProfile::V2;
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Scope));
+        assert_eq!(owner.inserts, 1);
+    }
+
+    #[test]
+    #[trace("FR-1630-AC-1", "FR-1630-AC-2")]
+    fn admission_requires_revisions_for_pins_and_unfenced_journal_head() {
+        let (input, mut evidence) = admission_input();
+        evidence.supervisor.journal.revision.clear();
+        evidence.supervisor.unfenced_head = evidence.supervisor.journal.clone();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Unknown));
+
+        let (mut input, evidence) = admission_input();
+        input.body.run.plan.revision.clear();
+        let mut owner = AdmissionPort {
+            evidence,
+            original: None,
+            inserts: 0,
+        };
+        assert_eq!(admit_run(&mut owner, &input), Err(Refusal::Unknown));
     }
 
     fn state(phase: Phase) -> State {

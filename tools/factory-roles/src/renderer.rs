@@ -202,7 +202,6 @@ fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderEr
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
     use std::path::Path;
 
     use super::*;
@@ -281,10 +280,22 @@ mod tests {
             );
         }
 
-        let before: BTreeSet<_> = baseline[planner].lines().collect();
-        let after: BTreeSet<_> = altered[planner].lines().collect();
-        assert_eq!(before.difference(&after).count(), 1);
-        assert_eq!(after.difference(&before).count(), 1);
+        let before: Vec<_> = baseline[planner].lines().collect();
+        let after: Vec<_> = altered[planner].lines().collect();
+        assert_eq!(before.len(), after.len());
+        let changed: Vec<_> = before
+            .iter()
+            .zip(&after)
+            .enumerate()
+            .filter_map(|(index, (old, new))| (old != new).then_some(index))
+            .collect();
+        assert_eq!(changed.len(), 1, "exactly one ordered row must change");
+        let row = changed[0];
+        assert!(before[row].starts_with("| Clarify intake |"));
+        assert!(before[row].contains("ix://agent-ix/ix-board/E011"));
+        assert!(before[row].contains("Use only the current authorized owner command"));
+        assert!(after[row].starts_with("| Clarify intake |"));
+        assert!(after[row].contains("| — | Owner command or exact receipt unavailable |"));
     }
 }
 
