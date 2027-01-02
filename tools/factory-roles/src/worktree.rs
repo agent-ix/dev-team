@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ix_factory_contracts::{Validate, event::BuildCaseBindingV2, identity::QualifiedRef};
 use ix_trace_rs::implements;
 
 use crate::{
@@ -66,6 +67,8 @@ pub struct Build {
     pub owner: String,
     pub operation: Record,
     pub worktree: Binding,
+    /// Exact Board M12-backed E163 v2 managed case binding.
+    pub case_binding: Option<BuildCaseBindingV2>,
     pub source: String,
     pub execution: Option<(Record, Record)>,
 }
@@ -327,6 +330,12 @@ pub struct Evidence {
     pub successor_binding: Option<CommittedBinding>,
     pub case_blocked: Option<Record>,
     pub original_build: Option<Build>,
+    /// M12-qualified v2 binding joined to the original M36 request owner record.
+    pub authorized_case_binding: Option<BuildCaseBindingV2>,
+    /// Ticket identity independently recovered from the reserved M35 case.
+    pub reserved_ticket: Option<QualifiedRef>,
+    /// Native worktree identity independently recovered from the reserved M35 case.
+    pub reserved_worktree: Option<QualifiedRef>,
     pub terminal_build: Option<BuildResult>,
     pub current_candidate: Option<Candidate>,
     pub protected_freeze: Option<Record>,
@@ -432,6 +441,52 @@ fn binding(state: &State, evidence: &Evidence) -> Result<(), Refusal> {
 #[implements("FR-1596-AC-2")]
 fn qualify_build(state: &State, build: &Build, evidence: &Evidence) -> Result<(), Refusal> {
     same(&build.worktree, &state.binding)?;
+    let case_binding = need(build.case_binding.as_ref())?;
+    case_binding.validate().map_err(|_| Refusal::Scope)?;
+    same(
+        case_binding,
+        need(evidence.authorized_case_binding.as_ref())?,
+    )?;
+    same(case_binding.assignment.kind.as_str(), "Assignment")?;
+    same(
+        case_binding.assignment_epoch.assignment.kind.as_str(),
+        "Assignment",
+    )?;
+    same(case_binding.role_definition.kind.as_str(), "RoleDefinition")?;
+    same(
+        case_binding.task_kind_definition.kind.as_str(),
+        "TaskKindDefinition",
+    )?;
+    same(case_binding.requester.kind.as_str(), "Principal")?;
+    same(case_binding.case.kind.as_str(), "Case")?;
+    same(
+        case_binding.case.issuer.as_str(),
+        state.binding.case.issuer.as_str(),
+    )?;
+    same(
+        case_binding.case.issued_id.as_str(),
+        state.binding.case.id.as_str(),
+    )?;
+    same(
+        case_binding.case_revision.as_str(),
+        state.binding.case.revision.as_str(),
+    )?;
+    same(case_binding.operation.kind.as_str(), "Operation")?;
+    same(
+        case_binding.operation.issuer.as_str(),
+        build.operation.issuer.as_str(),
+    )?;
+    same(
+        case_binding.operation.issued_id.as_str(),
+        build.operation.id.as_str(),
+    )?;
+    let ticket = need(case_binding.ticket.as_ref())?;
+    same(ticket.kind.as_str(), "Ticket")?;
+    same(ticket.issued_id.as_str(), state.binding.ticket.as_str())?;
+    let worktree = need(case_binding.worktree.as_ref())?;
+    same(worktree.kind.as_str(), "Worktree")?;
+    same(ticket, need(evidence.reserved_ticket.as_ref())?)?;
+    same(worktree, need(evidence.reserved_worktree.as_ref())?)?;
     same(build, need(evidence.original_build.as_ref())?)
 }
 
