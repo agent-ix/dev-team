@@ -2094,6 +2094,38 @@ fn e490_cannot_change_its_original_outcome_or_borrow_another_review_grant() {
 
 #[test]
 #[trace("FR-1622-AC-3")]
+fn improvement_request_requires_an_immutable_baseline_revision() {
+    let mut store = assessment();
+    store.case.state.phase = m67::Phase::Reviewed;
+    let action = m67::Action {
+        finding: "finding".into(),
+        disposition: m67::ActionDisposition::NoAction("tracked separately".into()),
+    };
+    let actions = vec![action];
+    let proposal = m67::Improvement {
+        original: record("ix-board/M66", "original-improvement-request"),
+        hypothesis: "reduce the measured delay".into(),
+        scope: store.case.state.assessment.clone(),
+        baseline: Record {
+            issuer: "ix-board/M64".into(),
+            id: "baseline-sample".into(),
+            revision: String::new(),
+        },
+    };
+    store.evidence.actions = Some(actions.clone());
+    store.evidence.improvement = Some(proposal.clone());
+
+    let event = input(
+        "ix-board/assessment-owner",
+        "unversioned-baseline",
+        m67::Event::ActionsWithImprovement { actions, proposal },
+    );
+    assert_eq!(m67::handle(&mut store, &event), Err(Refusal::Unknown));
+    assert_eq!(store.case.state.phase, m67::Phase::Reviewed);
+}
+
+#[test]
+#[trace("FR-1622-AC-3")]
 fn completion_requires_each_original_action_owner_readback() {
     let mut store = assessment();
     let draft = store.case.state.draft.as_ref().unwrap().clone();
