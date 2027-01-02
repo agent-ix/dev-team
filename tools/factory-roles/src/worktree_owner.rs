@@ -6,6 +6,7 @@ use ix_factory_contracts::{
     identity::{QualifiedRef, SubjectRevision},
 };
 use ix_trace_rs::implements;
+use std::{path::PathBuf, process::Command};
 
 use crate::{
     Case, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Refusal,
@@ -36,6 +37,85 @@ impl CaseBindingReadbackV2 for UnavailableCaseBindingReadbackV2 {
         _: &SubjectRevision,
     ) -> Result<AssignmentCaseBindingReadbackV2, Refusal> {
         Err(Refusal::Unknown)
+    }
+}
+
+/// Board M12 readback over the authenticated `ix-board` CLI boundary.
+///
+/// The CLI resolves caller identity from the running protected program and
+/// verifies current assignment custody. This adapter supplies only the exact
+/// lookup coordinates and never derives owner facts from them.
+#[derive(Clone, Debug)]
+pub struct BoardCliCaseBindingReadbackV2 {
+    program: String,
+    executable: PathBuf,
+}
+
+impl BoardCliCaseBindingReadbackV2 {
+    /// Use the installed `ix-board` executable for this protected program.
+    pub fn new(program: impl Into<String>) -> Self {
+        Self {
+            program: program.into(),
+            executable: PathBuf::from("ix-board"),
+        }
+    }
+
+    /// Select an executable path, primarily for deployments with a pinned
+    /// installation location. This still executes the binary directly.
+    pub fn with_executable(program: impl Into<String>, executable: impl Into<PathBuf>) -> Self {
+        Self {
+            program: program.into(),
+            executable: executable.into(),
+        }
+    }
+
+    fn arguments(
+        &self,
+        assignment: &QualifiedRef,
+        case: &SubjectRevision,
+    ) -> Result<[String; 8], Refusal> {
+        let assignment = serde_json::to_string(assignment).map_err(|_| Refusal::Scope)?;
+        let case = serde_json::to_string(case).map_err(|_| Refusal::Scope)?;
+        Ok([
+            "coordinator".into(),
+            "case-binding-v2".into(),
+            "--program".into(),
+            self.program.clone(),
+            "--assignment".into(),
+            assignment,
+            "--case".into(),
+            case,
+        ])
+    }
+}
+
+impl CaseBindingReadbackV2 for BoardCliCaseBindingReadbackV2 {
+    fn case_binding_readback_v2(
+        &mut self,
+        assignment: &QualifiedRef,
+        case: &SubjectRevision,
+    ) -> Result<AssignmentCaseBindingReadbackV2, Refusal> {
+        let args = self.arguments(assignment, case)?;
+        // Keep each CLI option and value in its own argv entry. In particular,
+        // JSON selector strings must never be reinterpreted by a shell.
+        let output = Command::new(&self.executable)
+            .arg(&args[0])
+            .arg(&args[1])
+            .arg(&args[2])
+            .arg(&args[3])
+            .arg(&args[4])
+            .arg(&args[5])
+            .arg(&args[6])
+            .arg(&args[7])
+            .output()
+            .map_err(|_| Refusal::Unknown)?;
+        if !output.status.success() {
+            return Err(Refusal::Unknown);
+        }
+        let binding: AssignmentCaseBindingReadbackV2 =
+            serde_json::from_slice(&output.stdout).map_err(|_| Refusal::Unknown)?;
+        binding.validate().map_err(|_| Refusal::Scope)?;
+        Ok(binding)
     }
 }
 
@@ -181,4 +261,73 @@ pub fn handle(
         &mut ProductionOwner::new(BorrowedOwner(protected), BorrowedReadback(board)),
         input,
     )
+}
+
+#[cfg(test)]
+mod board_cli_tests {
+    use super::*;
+
+    fn selector() -> (QualifiedRef, SubjectRevision) {
+        let assignment = QualifiedRef {
+            kind: "assignment".into(),
+            issuer: "ix-board/M12".into(),
+            issued_id: "assignment-7".into(),
+        };
+        let case = SubjectRevision {
+            subject: QualifiedRef {
+                kind: "case".into(),
+                issuer: "ix-board/M12".into(),
+                issued_id: "case-9".into(),
+            },
+            revision: "rev-3".into(),
+        };
+        (assignment, case)
+    }
+
+    #[test]
+    fn board_cli_arguments_preserve_exact_selector_json() {
+        let cli = BoardCliCaseBindingReadbackV2::new("protected-program");
+        let (assignment, case) = selector();
+
+        assert_eq!(
+            cli.arguments(&assignment, &case).unwrap(),
+            [
+                "coordinator",
+                "case-binding-v2",
+                "--program",
+                "protected-program",
+                "--assignment",
+                r#"{"kind":"assignment","issuer":"ix-board/M12","issued_id":"assignment-7"}"#,
+                "--case",
+                r#"{"subject":{"kind":"case","issuer":"ix-board/M12","issued_id":"case-9"},"revision":"rev-3"}"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn board_cli_refuses_missing_binary_nonzero_exit_and_malformed_output() {
+        let (assignment, case) = selector();
+        let missing = BoardCliCaseBindingReadbackV2::with_executable(
+            "protected-program",
+            "/missing/ix-board-test-binary",
+        );
+        assert_eq!(
+            missing.clone().case_binding_readback_v2(&assignment, &case),
+            Err(Refusal::Unknown)
+        );
+
+        let nonzero =
+            BoardCliCaseBindingReadbackV2::with_executable("protected-program", "/usr/bin/false");
+        assert_eq!(
+            nonzero.clone().case_binding_readback_v2(&assignment, &case),
+            Err(Refusal::Unknown)
+        );
+
+        let mut malformed =
+            BoardCliCaseBindingReadbackV2::with_executable("protected-program", "/usr/bin/echo");
+        assert_eq!(
+            malformed.case_binding_readback_v2(&assignment, &case),
+            Err(Refusal::Unknown)
+        );
+    }
 }
