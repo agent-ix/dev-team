@@ -192,6 +192,7 @@ fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
     let mut in_acceptance = false;
     let mut in_fence: Option<(char, usize)> = None;
     let mut in_table = false;
+    let mut table_seen = false;
     let mut declared = Vec::new();
     for line in source.lines() {
         let trimmed = line.trim_start();
@@ -231,6 +232,7 @@ fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
             if level <= 2 {
                 in_acceptance = title.eq_ignore_ascii_case("acceptance criteria");
                 in_table = false;
+                table_seen = false;
             } else if in_acceptance {
                 in_acceptance = false;
                 in_table = false;
@@ -241,16 +243,17 @@ fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
             continue;
         }
         let Some(cells) = markdown_cells(line) else {
-            if !line.trim().is_empty() {
-                in_table = false;
-            }
+            in_table = false;
             continue;
         };
         if cells.len() >= 2
             && cells[0].eq_ignore_ascii_case("id")
             && cells[1].eq_ignore_ascii_case("criteria")
         {
-            in_table = true;
+            if !table_seen {
+                in_table = true;
+                table_seen = true;
+            }
             continue;
         }
         if !in_table
@@ -321,7 +324,7 @@ mod tests {
     #[test]
     #[trace("FR-021-AC-1")]
     fn requirement_index_includes_only_declared_acceptance_criteria() {
-        let source = "# FR-1577\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-90 | unrelated table |\n\n## Acceptance Criteria\n\n| ID | Criteria | Verification |\n|---|---|---|\n| FR-1577-AC-1 | First | Test |\n| FR-1577-AC-2 | Second | Test |\n| FR-1577-AC-nope | Invalid | Test |\n| FR-15770-AC-3 | Other requirement | Test |\n\nExample: FR-1577-AC-4\n\n```markdown\n| FR-1577-AC-5 | Example | Test |\n```\n\n## Dependencies\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-6 | unrelated table |\n";
+        let source = "# FR-1577\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-90 | unrelated table |\n\n## Acceptance Criteria\n\n| ID | Criteria | Verification |\n|---|---|---|\n| FR-1577-AC-1 | First | Test |\n| FR-1577-AC-2 | Second | Test |\n| FR-1577-AC-nope | Invalid | Test |\n| FR-15770-AC-3 | Other requirement | Test |\n\n| ID | Criteria | Change |\n|---|---|---|\n| FR-1577-AC-9 | retired history row | Retired |\n\nExample: FR-1577-AC-4\n\n```markdown\n| FR-1577-AC-5 | Example | Test |\n```\n\n## Dependencies\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-6 | unrelated table |\n";
         assert_eq!(
             acceptance_criteria(source, "FR-1577"),
             ["FR-1577-AC-1", "FR-1577-AC-2"]

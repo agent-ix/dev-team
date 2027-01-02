@@ -161,6 +161,7 @@ impl Boundary {
                 file,
                 item: String::new(),
                 files: &files,
+                module_context: Vec::new(),
                 test_only_file: test_only_files.contains(file),
                 test_only_module: false,
                 used: &mut used,
@@ -192,16 +193,14 @@ fn test_only_modules(
 ) -> BTreeSet<PathBuf> {
     fn visit_modules(
         source_file: &Path,
-        source: &str,
+        items: &[syn::Item],
         files: &BTreeSet<PathBuf>,
         read: &impl Fn(&Path) -> Result<String, Finding>,
         inherited_test: bool,
+        module_context: &[String],
         seen: &mut BTreeSet<PathBuf>,
     ) {
-        let Ok(syntax) = syn::parse_file(source) else {
-            return;
-        };
-        for item in &syntax.items {
+        for item in items {
             let syn::Item::Mod(module) = item else {
                 continue;
             };
@@ -213,39 +212,51 @@ fn test_only_modules(
                             .is_ok_and(|meta| meta.path().is_ident("test"))
                 });
             if let Some((_, contents)) = &module.content {
-                if test_only {
-                    for nested in contents {
-                        if let syn::Item::Mod(nested) = nested
-                            && nested.content.is_none()
-                            && let Some(path) = external_module_path(source_file, nested, files)
-                            && seen.insert(path.clone())
-                            && let Ok(source) = read(&path)
-                        {
-                            visit_modules(&path, &source, files, read, true, seen);
-                        }
-                    }
-                }
+                let mut nested_context = module_context.to_vec();
+                nested_context.push(module.ident.to_string());
+                visit_modules(
+                    source_file,
+                    contents,
+                    files,
+                    read,
+                    test_only,
+                    &nested_context,
+                    seen,
+                );
                 continue;
             }
             if !test_only {
                 continue;
             }
-            if let Some(path) = external_module_path(source_file, module, files)
+            if let Some(path) = external_module_path(source_file, module, module_context, files)
                 && seen.insert(path.clone())
                 && let Ok(source) = read(&path)
             {
-                visit_modules(&path, &source, files, read, true, seen);
+                if let Ok(syntax) = syn::parse_file(&source) {
+                    visit_modules(&path, &syntax.items, files, read, true, &[], seen);
+                }
             }
         }
     }
     let mut result = BTreeSet::new();
-    visit_modules(source_file, source, files, &read, false, &mut result);
+    if let Ok(syntax) = syn::parse_file(source) {
+        visit_modules(
+            source_file,
+            &syntax.items,
+            files,
+            &read,
+            false,
+            &[],
+            &mut result,
+        );
+    }
     result
 }
 
 fn external_module_path(
     source_file: &Path,
     module: &syn::ItemMod,
+    module_context: &[String],
     files: &BTreeSet<PathBuf>,
 ) -> Option<PathBuf> {
     let parent = source_file.parent().unwrap_or_else(|| Path::new(""));
@@ -262,7 +273,11 @@ fn external_module_path(
         let syn::Lit::Str(path) = &expression.lit else {
             return None;
         };
-        Some(parent.join(path.value()))
+        let mut base = parent.to_path_buf();
+        for part in module_context {
+            base.push(part);
+        }
+        Some(base.join(path.value()))
     });
     let name = module.ident.to_string();
     let base = if source_file
@@ -274,6 +289,10 @@ fn external_module_path(
     } else {
         parent.join(source_file.file_stem()?)
     };
+    let mut base = base;
+    for part in module_context {
+        base.push(part);
+    }
     explicit.or_else(|| {
         let flat = base.join(format!("{name}.rs"));
         let nested = base.join(&name).join("mod.rs");
@@ -325,6 +344,7 @@ struct Scanner<'a> {
     file: &'a Path,
     item: String,
     files: &'a BTreeSet<PathBuf>,
+    module_context: Vec<String>,
     test_only_file: bool,
     test_only_module: bool,
     used: &'a mut BTreeSet<Site>,
@@ -490,21 +510,8 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
 
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         if node.content.is_none() {
-            let parent = self.file.parent().unwrap_or_else(|| Path::new(""));
-            let name = node.ident.to_string();
-            let ordinary = [
-                parent.join(format!("{name}.rs")),
-                parent.join(&name).join("mod.rs"),
-            ];
-            let nested = self
-                .file
-                .file_stem()
-                .map(|stem| parent.join(stem).join(format!("{name}.rs")));
             if node.attrs.iter().any(|attr| attr.path().is_ident("path"))
-                || !ordinary
-                    .iter()
-                    .chain(nested.iter())
-                    .any(|file| self.files.contains(file))
+                || external_module_path(self.file, node, &self.module_context, self.files).is_none()
             {
                 self.uncovered(
                     node.span(),
@@ -519,7 +526,14 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
                     .parse_args::<syn::Meta>()
                     .is_ok_and(|meta| meta.path().is_ident("test"))
         });
+        let inline = node.content.is_some();
+        if inline {
+            self.module_context.push(node.ident.to_string());
+        }
         self.item(&node.ident, |scanner| visit::visit_item_mod(scanner, node));
+        if inline {
+            self.module_context.pop();
+        }
         self.test_only_module = was_test_only;
     }
 
@@ -716,6 +730,7 @@ mod tests {
             file: Path::new("src/machines/m36.rs"),
             item: "Writer::decide".into(),
             files: &files,
+            module_context: Vec::new(),
             test_only_file: true,
             test_only_module: false,
             used: &mut used,
@@ -764,6 +779,7 @@ mod tests {
             file: Path::new("src/lib.rs"),
             item: String::new(),
             files: &files,
+            module_context: Vec::new(),
             test_only_file: false,
             test_only_module: false,
             used: &mut used,
@@ -773,5 +789,69 @@ mod tests {
         assert!(used.is_empty());
         assert_eq!(findings.len(), 1);
         assert!(findings[0].detail.contains("test-only module"));
+    }
+
+    #[test]
+    #[trace("FR-021-AC-5")]
+    fn inline_test_child_resolves_in_its_module_context() {
+        use syn::visit::Visit;
+
+        let files = BTreeSet::from([
+            Path::new("src/lib.rs").to_path_buf(),
+            Path::new("src/writer.rs").to_path_buf(),
+            Path::new("src/tests/writer.rs").to_path_buf(),
+        ]);
+        let root = "mod writer;\n#[cfg(test)] mod tests { mod writer; }";
+        let test_writer = "impl Writer { fn decide(&self) { self.allocate(); } }";
+        let sources = BTreeMap::from([(
+            Path::new("src/tests/writer.rs").to_path_buf(),
+            test_writer.to_owned(),
+        )]);
+        let test_only = test_only_modules(Path::new("src/lib.rs"), root, &files, |path| {
+            sources
+                .get(path)
+                .cloned()
+                .ok_or_else(|| crate::Finding::new(crate::Code::Input, "fixture", 0, "missing"))
+        });
+        assert!(test_only.contains(Path::new("src/tests/writer.rs")));
+        assert!(!test_only.contains(Path::new("src/writer.rs")));
+
+        let boundary = Boundary {
+            model: crate::model::ModelPin {
+                machine: "ix://fixture/M41".into(),
+                revision: "revision".into(),
+                common_revision: "common".into(),
+            },
+            repository: "fixture".into(),
+            targets: vec!["src/lib.rs".into()],
+            roots: vec!["src".into()],
+            state_types: BTreeMap::new(),
+            state_fields: BTreeMap::new(),
+            effect_ports: BTreeMap::from([("allocate".into(), "M41-T01".into())]),
+            allowed: BTreeSet::from([Site {
+                file: "src/writer.rs".into(),
+                item: "<Writer>::decide".into(),
+                surface: Surface::EffectCall,
+                symbol: "allocate".into(),
+            }]),
+        };
+        let syntax = syn::parse_file(test_writer).unwrap();
+        let mut used = BTreeSet::new();
+        let mut findings = Vec::new();
+        let mut scanner = Scanner {
+            boundary: &boundary,
+            file: Path::new("src/tests/writer.rs"),
+            item: String::new(),
+            files: &files,
+            module_context: Vec::new(),
+            test_only_file: true,
+            test_only_module: false,
+            used: &mut used,
+            findings: &mut findings,
+        };
+        scanner.visit_file(&syntax);
+        assert!(used.is_empty());
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].code, crate::Code::Boundary);
     }
 }

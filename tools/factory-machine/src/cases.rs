@@ -542,10 +542,10 @@ mod tests {
             .find(|case| case.expected.row.as_deref() == Some("M25-T01"))
             .unwrap();
         let case_id = case.id.clone();
-        case.rows = vec!["M25-T99".into(), "M25-T01".into()];
+        case.rows = vec!["M25-T01".into(), "M25-T99".into()];
         let mut actual = case.expected.clone();
         actual.row = Some("M25-T99".into());
-        actual.state = "WrongState".into();
+        actual.effects = BTreeSet::from(["ix://fixture/wrong-effect".into()]);
         manifest.cases.retain(|case| case.id == case_id);
         manifest.coverage = BTreeSet::from(["M25-T01".into()]);
         manifest.unexercised.clear();
