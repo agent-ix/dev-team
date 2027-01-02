@@ -11,6 +11,8 @@ pub mod qualification;
 pub mod qualification_store;
 pub mod renderer;
 pub mod worktree;
+/// Production M35 owner composition and Board M12 readback boundary.
+pub mod worktree_owner;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

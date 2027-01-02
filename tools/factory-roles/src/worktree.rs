@@ -447,10 +447,10 @@ fn qualify_build(state: &State, build: &Build, evidence: &Evidence) -> Result<()
         case_binding,
         need(evidence.authorized_case_binding.as_ref())?,
     )?;
-    same(case_binding.assignment.kind.as_str(), "Assignment")?;
+    same(case_binding.assignment.kind.as_str(), "assignment")?;
     same(
         case_binding.assignment_epoch.assignment.kind.as_str(),
-        "Assignment",
+        "assignment",
     )?;
     same(case_binding.role_definition.kind.as_str(), "RoleDefinition")?;
     same(
@@ -458,7 +458,7 @@ fn qualify_build(state: &State, build: &Build, evidence: &Evidence) -> Result<()
         "TaskKindDefinition",
     )?;
     same(case_binding.requester.kind.as_str(), "Principal")?;
-    same(case_binding.case.kind.as_str(), "Case")?;
+    same(case_binding.case.kind.as_str(), "case")?;
     same(
         case_binding.case.issuer.as_str(),
         state.binding.case.issuer.as_str(),
