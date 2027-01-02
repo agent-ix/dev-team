@@ -1068,12 +1068,17 @@ fn clean_request_does_not_remove_a_dirty_linked_git_worktree() {
 
 #[test]
 #[ignore = "requires the pinned Quire distribution and owner Git objects in a non-root Docker fixture"]
-#[trace("FR-1577-AC-2", "FR-1596-AC-3", "FR-1622-AC-2")]
+#[trace(
+    "FR-021-AC-1",
+    "FR-021-AC-3",
+    "FR-1577-AC-2",
+    "FR-1596-AC-3",
+    "FR-1622-AC-2"
+)]
 fn independent_owner_adapter_agrees_with_selected_generated_cases() {
     use std::io::Write as _;
     use std::process::{Command, Stdio};
 
-    use factory_machine::Code;
     use factory_machine::model::{Machine, Policy};
     use factory_machine::quire::{Artifact, Corpus};
     use serde_json::json;
@@ -1167,35 +1172,18 @@ fn independent_owner_adapter_agrees_with_selected_generated_cases() {
             id: machine.into(),
             revision: None,
         };
-        // A named requirement here is comparison data, not provider authority.
-        // Keep the shared tool's SWM-1745 diagnostic independently visible.
-        match Machine::load(&corpus, &artifact) {
-            Ok(model) => {
-                let manifest = factory_machine::cases::generate(&model, &Policy::default());
-                for row in required {
-                    assert!(
-                        manifest
-                            .cases
-                            .iter()
-                            .any(|case| case.expected.row.as_deref() == Some(row))
-                    );
-                }
-            }
-            Err(findings) => {
-                assert!(
-                    findings
-                        .iter()
-                        .all(|finding| finding.code == Code::Reference
-                            && finding
-                                .detail
-                                .contains("has no unique pinned effect declaration")),
-                    "{machine}: {findings:#?}"
-                );
-                eprintln!(
-                    "{machine} factory-machine authority finding: {}",
-                    findings[0]
-                );
-            }
+        let model = Machine::load(&corpus, &artifact).unwrap_or_else(|findings| {
+            panic!("{machine} factory-machine validation: {findings:#?}")
+        });
+        let manifest = factory_machine::cases::generate(&model, &Policy::default());
+        for row in required {
+            assert!(
+                manifest
+                    .cases
+                    .iter()
+                    .any(|case| case.expected.row.as_deref() == Some(row)),
+                "{machine}: generated cases omit {row}"
+            );
         }
         let extracted = extract_owner(
             &corpus,

@@ -6,6 +6,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::quire::{CorpusIndex, Repository, frontmatter, input, output, qualify};
@@ -74,6 +75,7 @@ impl Snapshot {
     }
 }
 
+#[implements("FR-021-AC-1")]
 fn materialize(
     repo: &Repository,
     destination: &Path,
@@ -155,6 +157,14 @@ fn materialize(
                             .entry(qualify(&repo.identity, id))
                             .or_default()
                             .push(kind.into());
+                        if kind == "FR" {
+                            for criterion in acceptance_criteria(&source, id) {
+                                index
+                                    .entry(qualify(&repo.identity, &criterion))
+                                    .or_default()
+                                    .push("acceptance_criterion".into());
+                            }
+                        }
                     }
                 }
             }
@@ -175,6 +185,20 @@ fn materialize(
         ));
     }
     Ok(())
+}
+
+fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
+    let prefix = format!("{requirement}-AC-");
+    source
+        .lines()
+        .filter_map(|line| {
+            let mut cells = line.trim().strip_prefix('|')?.split('|');
+            let id = cells.next()?.trim();
+            let number = id.strip_prefix(&prefix)?;
+            (!number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
+                .then(|| id.to_owned())
+        })
+        .collect()
 }
 
 fn copy_blob(
@@ -206,4 +230,20 @@ fn copy_blob(
         return Err(io::Error::other("invalid Git blob separator"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::acceptance_criteria;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("FR-021-AC-1")]
+    fn requirement_index_includes_only_declared_acceptance_criteria() {
+        let source = "# FR-1577\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-1 | First |\n| FR-1577-AC-2 | Second |\n| FR-1577-AC-nope | Invalid |\n| FR-15770-AC-3 | Other requirement |\n";
+        assert_eq!(
+            acceptance_criteria(source, "FR-1577"),
+            ["FR-1577-AC-1", "FR-1577-AC-2"]
+        );
+    }
 }
