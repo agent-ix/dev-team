@@ -82,7 +82,7 @@ pub struct NativeCommand {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VerifiedOperation {
     pub(crate) role: Role,
-    pub(crate) machine: &'static str,
+    pub(crate) machine: String,
     pub(crate) operation: String,
     pub(crate) model_revision: &'static str,
     pub(crate) actor: String,
@@ -173,7 +173,7 @@ pub fn selected_move(
         })
         .ok_or(Refusal::NoMove)?;
     let command = need(selection.command.as_ref())?;
-    same(command.owner.as_str(), binding.machine)?;
+    same(command.owner.as_str(), binding.machine.as_str())?;
     same(&command.row, &binding.operation)?;
     same(command.revision.as_str(), binding.model_revision)?;
     same(&command.actor, &binding.actor)?;
@@ -209,16 +209,17 @@ pub fn allow_stop(
 }
 
 pub(crate) struct Binding {
-    pub role: &'static str,
-    pub label: &'static str,
-    pub owner: &'static str,
-    pub row: &'static str,
-    pub kind: &'static str,
-    pub receipt: &'static str,
+    pub role: String,
+    pub label: String,
+    pub owner: String,
+    pub row: String,
+    pub kind: String,
+    pub receipt: String,
 }
 
-pub(crate) fn bindings() -> impl Iterator<Item = Binding> {
-    include_str!("../role-bindings.tsv")
+#[implements("FR-019-AC-1")]
+pub(crate) fn bindings_from(declarations: &str) -> Vec<Binding> {
+    declarations
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
         .filter_map(|line| {
@@ -227,12 +228,17 @@ pub(crate) fn bindings() -> impl Iterator<Item = Binding> {
                 return None;
             };
             Some(Binding {
-                role,
-                label,
-                owner,
-                row,
-                kind,
-                receipt,
+                role: (*role).to_owned(),
+                label: (*label).to_owned(),
+                owner: (*owner).to_owned(),
+                row: (*row).to_owned(),
+                kind: (*kind).to_owned(),
+                receipt: (*receipt).to_owned(),
             })
         })
+        .collect()
+}
+
+pub(crate) fn bindings() -> Vec<Binding> {
+    bindings_from(include_str!("../role-bindings.tsv"))
 }
