@@ -33,6 +33,7 @@ impl M25Journal {
              CREATE TABLE IF NOT EXISTS m25_receipts (
                issuer TEXT NOT NULL,
                occurrence_id TEXT NOT NULL,
+               kind TEXT NOT NULL,
                subject TEXT NOT NULL,
                receipt_json TEXT NOT NULL,
                PRIMARY KEY (issuer, occurrence_id)
@@ -40,10 +41,11 @@ impl M25Journal {
              CREATE TABLE IF NOT EXISTS m25_effect_intents (
                issuer TEXT NOT NULL,
                occurrence_id TEXT NOT NULL,
-               effects_json TEXT NOT NULL,
+               effect_index INTEGER NOT NULL,
+               effect_json TEXT NOT NULL,
                status TEXT NOT NULL CHECK(status IN ('pending','attempted','settled')),
                dispatch_receipt TEXT,
-               PRIMARY KEY (issuer, occurrence_id),
+               PRIMARY KEY (issuer, occurrence_id, effect_index),
                FOREIGN KEY (issuer, occurrence_id)
                  REFERENCES m25_receipts(issuer, occurrence_id)
              );",
@@ -77,6 +79,7 @@ impl M25Journal {
         &self,
         _subject: &str,
         occurrence: &Occurrence,
+        expected_kind: &str,
     ) -> Result<Option<Receipt<E, S, F>>, Refusal>
     where
         E: serde::de::DeserializeOwned,
@@ -86,20 +89,28 @@ impl M25Journal {
         let json = self
             .connection
             .query_row(
-                "SELECT receipt_json FROM m25_receipts WHERE issuer=?1 AND occurrence_id=?2",
+                "SELECT kind, receipt_json FROM m25_receipts WHERE issuer=?1 AND occurrence_id=?2",
                 params![occurrence.issuer, occurrence.id],
-                |row| row.get::<_, String>(0),
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
             )
             .optional()
             .map_err(|_| Refusal::Unknown)?;
-        json.map(|value| serde_json::from_str(&value).map_err(|_| Refusal::Unknown))
-            .transpose()
+        let Some((kind, json)) = json else {
+            return Ok(None);
+        };
+        if kind != expected_kind {
+            return Err(Refusal::Conflict);
+        }
+        serde_json::from_str(&json)
+            .map(Some)
+            .map_err(|_| Refusal::Unknown)
     }
 
     #[implements("FR-1577-AC-2")]
     fn commit<E, S, F>(
         &mut self,
         receipt: Receipt<E, S, F>,
+        kind: &str,
         expected_revision: Option<&str>,
         admission_state: Option<S>,
     ) -> Result<Persisted<E, S, F>, Refusal>
@@ -115,13 +126,17 @@ impl M25Journal {
         let occurrence = &receipt.original.occurrence;
         let existing = tx
             .query_row(
-                "SELECT receipt_json FROM m25_receipts WHERE issuer=?1 AND occurrence_id=?2",
+                "SELECT kind, receipt_json FROM m25_receipts WHERE issuer=?1 AND occurrence_id=?2",
                 params![occurrence.issuer, occurrence.id],
-                |row| row.get::<_, String>(0),
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
             )
             .optional()
             .map_err(|_| Refusal::Unknown)?;
-        if let Some(json) = existing {
+        if let Some((stored_kind, json)) = existing {
+            if stored_kind != kind {
+                tx.rollback().map_err(|_| Refusal::Unknown)?;
+                return Err(Refusal::Conflict);
+            }
             let prior = serde_json::from_str(&json).map_err(|_| Refusal::Unknown)?;
             tx.rollback().map_err(|_| Refusal::Unknown)?;
             return Ok(Persisted::Existing(prior));
@@ -161,27 +176,36 @@ impl M25Journal {
         } else if let Some(state) = admission_state {
             let state_json = serde_json::to_string(&state).map_err(|_| Refusal::Unknown)?;
             tx.execute(
-                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, ?2, 0, ?3)",
-                params![subject, receipt.original.revision, state_json],
+                "INSERT INTO m25_cases(subject, revision, sequence, state_json) VALUES (?1, 'm25-local/0', 0, ?2)",
+                params![subject, state_json],
             ).map_err(|_| Refusal::Conflict)?;
         }
 
         let receipt_json = serde_json::to_string(&receipt).map_err(|_| Refusal::Unknown)?;
         tx.execute(
-            "INSERT INTO m25_receipts(issuer, occurrence_id, subject, receipt_json) VALUES (?1, ?2, ?3, ?4)",
-            params![occurrence.issuer, occurrence.id, subject, receipt_json],
-        ).map_err(|_| Refusal::Unknown)?;
+            "INSERT INTO m25_receipts(issuer, occurrence_id, kind, subject, receipt_json)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                occurrence.issuer,
+                occurrence.id,
+                kind,
+                subject,
+                receipt_json
+            ],
+        )
+        .map_err(|_| Refusal::Unknown)?;
         let effects = receipt
             .result
             .as_ref()
             .map(|decision| decision.effects.clone())
             .unwrap_or_default();
-        if !effects.is_empty() {
-            let effects_json = serde_json::to_string(&effects).map_err(|_| Refusal::Unknown)?;
+        for (effect_index, effect) in effects.iter().enumerate() {
+            let effect_index = i64::try_from(effect_index).map_err(|_| Refusal::Unknown)?;
+            let effect_json = serde_json::to_string(effect).map_err(|_| Refusal::Unknown)?;
             tx.execute(
-                "INSERT INTO m25_effect_intents(issuer, occurrence_id, effects_json, status)
-                 VALUES (?1, ?2, ?3, 'pending')",
-                params![occurrence.issuer, occurrence.id, effects_json],
+                "INSERT INTO m25_effect_intents(issuer, occurrence_id, effect_index, effect_json, status)
+                 VALUES (?1, ?2, ?3, ?4, 'pending')",
+                params![occurrence.issuer, occurrence.id, effect_index, effect_json],
             )
             .map_err(|_| Refusal::Unknown)?;
         }
@@ -197,7 +221,7 @@ impl Owner<Event, State, Effect, Evidence> for M25Journal {
         subject: &str,
         occurrence: &Occurrence,
     ) -> Result<Option<Receipt<Event, State, Effect>>, Refusal> {
-        self.receipt(subject, occurrence)
+        self.receipt(subject, occurrence, "event")
     }
 
     fn read(&mut self, _input: &Input<Event>) -> Result<(Case<State>, Evidence), Refusal> {
@@ -211,7 +235,7 @@ impl Owner<Event, State, Effect, Evidence> for M25Journal {
         receipt: Receipt<Event, State, Effect>,
     ) -> Result<Persisted<Event, State, Effect>, Refusal> {
         let expected = receipt.original.revision.clone();
-        self.commit(receipt, Some(&expected), None)
+        self.commit(receipt, "event", Some(&expected), None)
     }
 }
 
@@ -221,7 +245,7 @@ impl Admission<Declaration, Option<State>, Effect, Declaration> for M25Journal {
         subject: &str,
         occurrence: &Occurrence,
     ) -> Result<Option<Receipt<Declaration, Option<State>, Effect>>, Refusal> {
-        self.receipt(subject, occurrence)
+        self.receipt(subject, occurrence, "declaration")
     }
 
     fn qualify(&mut self, _input: &Input<Declaration>) -> Result<Declaration, Refusal> {
@@ -238,28 +262,46 @@ impl Admission<Declaration, Option<State>, Effect, Declaration> for M25Journal {
             .as_ref()
             .ok()
             .and_then(|decision| decision.state.clone());
-        self.commit(receipt, None, state.map(Some))
+        self.commit(receipt, "declaration", None, state.map(Some))
     }
 }
 
 /// Production effect dispatch boundary. Implementations qualify the exact
 /// effect and claim before a provider call.
 pub trait M25Dispatcher {
-    fn qualify(&mut self, effects: &[Effect]) -> Result<(), Refusal>;
-    fn dispatch(&mut self, effects: &[Effect]) -> Result<String, Refusal>;
-    fn receipt(&mut self, effects: &[Effect]) -> Result<Option<String>, Refusal>;
+    /// Qualify one effect against its original occurrence and stable row index.
+    fn qualify(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<(), Refusal>;
+    /// Invoke exactly the qualified effect.
+    fn dispatch(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<String, Refusal>;
+    /// Read the exact effect receipt after an uncertain invocation.
+    fn receipt(
+        &mut self,
+        occurrence: &Occurrence,
+        effect_index: u32,
+        effect: &Effect,
+    ) -> Result<Option<String>, Refusal>;
 }
 
 /// Peer adapter used while authenticated owner APIs are absent.
 pub struct UnavailableDispatcher;
 impl M25Dispatcher for UnavailableDispatcher {
-    fn qualify(&mut self, _effects: &[Effect]) -> Result<(), Refusal> {
+    fn qualify(&mut self, _: &Occurrence, _: u32, _: &Effect) -> Result<(), Refusal> {
         Err(Refusal::Unknown)
     }
-    fn dispatch(&mut self, _effects: &[Effect]) -> Result<String, Refusal> {
+    fn dispatch(&mut self, _: &Occurrence, _: u32, _: &Effect) -> Result<String, Refusal> {
         Err(Refusal::Unknown)
     }
-    fn receipt(&mut self, _effects: &[Effect]) -> Result<Option<String>, Refusal> {
+    fn receipt(&mut self, _: &Occurrence, _: u32, _: &Effect) -> Result<Option<String>, Refusal> {
         Err(Refusal::Unknown)
     }
 }
@@ -267,56 +309,90 @@ impl M25Dispatcher for UnavailableDispatcher {
 impl M25Journal {
     /// Resolve one durable intent; an uncertain attempt is read back, never retried.
     #[implements("FR-1577-AC-2")]
-    pub fn dispatch_next(&mut self, dispatcher: &mut impl M25Dispatcher) -> Result<bool, Refusal> {
+    pub fn dispatch_occurrence(
+        &mut self,
+        occurrence: &Occurrence,
+        dispatcher: &mut impl M25Dispatcher,
+    ) -> Result<bool, Refusal> {
+        let kind = self
+            .connection
+            .query_row(
+                "SELECT kind FROM m25_receipts WHERE issuer=?1 AND occurrence_id=?2",
+                params![occurrence.issuer, occurrence.id],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(|_| Refusal::Unknown)?;
+        let Some(kind) = kind else {
+            return Ok(false);
+        };
+        if kind != "event" {
+            return Err(Refusal::Conflict);
+        }
         let row = self
             .connection
             .query_row(
-                "SELECT issuer, occurrence_id, effects_json, status FROM m25_effect_intents
-             WHERE status != 'settled' ORDER BY rowid LIMIT 1",
-                [],
+                "SELECT effect_index, effect_json, status FROM m25_effect_intents
+             WHERE issuer=?1 AND occurrence_id=?2 AND status != 'settled'
+             ORDER BY effect_index LIMIT 1",
+                params![occurrence.issuer, occurrence.id],
                 |row| {
                     Ok((
-                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
-                        row.get::<_, String>(3)?,
                     ))
                 },
             )
             .optional()
             .map_err(|_| Refusal::Unknown)?;
-        let Some((issuer, id, json, status)) = row else {
+        let Some((effect_index, json, status)) = row else {
             return Ok(false);
         };
-        let effects: Vec<Effect> = serde_json::from_str(&json).map_err(|_| Refusal::Unknown)?;
+        let effect: Effect = serde_json::from_str(&json).map_err(|_| Refusal::Unknown)?;
+        let effect_index = u32::try_from(effect_index).map_err(|_| Refusal::Unknown)?;
         if status == "attempted" {
-            if let Some(receipt) = dispatcher.receipt(&effects)? {
-                self.connection.execute(
-                    "UPDATE m25_effect_intents SET status='settled', dispatch_receipt=?1 WHERE issuer=?2 AND occurrence_id=?3 AND status='attempted'",
-                    params![receipt, issuer, id],
+            if let Some(receipt) = dispatcher.receipt(occurrence, effect_index, &effect)? {
+                let changed = self.connection.execute(
+                    "UPDATE m25_effect_intents SET status='settled', dispatch_receipt=?1
+                     WHERE issuer=?2 AND occurrence_id=?3 AND effect_index=?4 AND status='attempted'",
+                    params![receipt, occurrence.issuer, occurrence.id, effect_index],
                 ).map_err(|_| Refusal::Unknown)?;
+                if changed != 1 {
+                    return Err(Refusal::Conflict);
+                }
                 return Ok(true);
             }
             return Err(Refusal::Unknown);
         }
-        dispatcher.qualify(&effects)?;
+        dispatcher.qualify(occurrence, effect_index, &effect)?;
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| Refusal::Unknown)?;
-        let changed = tx.execute(
-            "UPDATE m25_effect_intents SET status='attempted' WHERE issuer=?1 AND occurrence_id=?2 AND status='pending'",
-            params![issuer, id],
-        ).map_err(|_| Refusal::Unknown)?;
+        let changed = tx
+            .execute(
+                "UPDATE m25_effect_intents SET status='attempted'
+             WHERE issuer=?1 AND occurrence_id=?2 AND effect_index=?3 AND status='pending'",
+                params![occurrence.issuer, occurrence.id, effect_index],
+            )
+            .map_err(|_| Refusal::Unknown)?;
         if changed != 1 {
             return Err(Refusal::Conflict);
         }
         tx.commit().map_err(|_| Refusal::Unknown)?;
-        let receipt = dispatcher.dispatch(&effects)?;
-        self.connection.execute(
-            "UPDATE m25_effect_intents SET status='settled', dispatch_receipt=?1 WHERE issuer=?2 AND occurrence_id=?3 AND status='attempted'",
-            params![receipt, issuer, id],
-        ).map_err(|_| Refusal::Unknown)?;
+        let receipt = dispatcher.dispatch(occurrence, effect_index, &effect)?;
+        let changed = self
+            .connection
+            .execute(
+                "UPDATE m25_effect_intents SET status='settled', dispatch_receipt=?1
+             WHERE issuer=?2 AND occurrence_id=?3 AND effect_index=?4 AND status='attempted'",
+                params![receipt, occurrence.issuer, occurrence.id, effect_index],
+            )
+            .map_err(|_| Refusal::Unknown)?;
+        if changed != 1 {
+            return Err(Refusal::Conflict);
+        }
         Ok(true)
     }
 }
@@ -337,119 +413,435 @@ impl ProductionOwner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Decision;
+    use crate::{
+        Decision, Delivery,
+        launch::{Assignment, Claim, Home, Native, Phase, Placement, Route, Scope},
+    };
     use ix_trace_rs::trace;
+    use std::collections::{BTreeMap, BTreeSet};
 
-    fn input(id: &str, body: &str, revision: &str) -> Input<String> {
-        Input {
-            occurrence: Occurrence {
-                issuer: "dev-team/test-owner".into(),
-                id: id.into(),
-            },
-            subject: "m25/test-case".into(),
-            revision: revision.into(),
-            version: 1,
-            body: body.into(),
+    // These tests seed typed receipts to isolate journal replay and intent
+    // bookkeeping. They do not qualify M33 claims or establish peer evidence.
+
+    fn record(issuer: &str, id: &str) -> crate::Record {
+        crate::Record {
+            issuer: issuer.into(),
+            id: id.into(),
+            revision: "r1".into(),
         }
     }
 
-    fn accepted(
-        input: Input<String>,
-        state: &str,
-        effects: Vec<String>,
-    ) -> Receipt<String, String, String> {
+    fn initial_state(phase: Phase) -> State {
+        State {
+            phase,
+            route: Route::Start,
+            scope: Scope {
+                program: record("ix-board/M03", "factory"),
+                role: record("ix-board/registry", "coder"),
+                profile: record("ix-runtime/profiles", "codex"),
+                lane: "lab:factory:coder".into(),
+                assignment: Assignment::Assigned {
+                    order: record("ix-board/M12", "order"),
+                    epoch: "epoch".into(),
+                    task_kind: record("ix-board/registry", "task-kind"),
+                    case: record("ix-board/M06", "case"),
+                },
+            },
+            home: Home {
+                location: "/test/home".into(),
+                sessions: "/test/home/sessions".into(),
+                board: "/test/bin/ix-board".into(),
+                relay: "/test/bin/agent-msg".into(),
+                hooks: BTreeSet::new(),
+                generator: record("dev-team/launcher", "home"),
+            },
+            native: None,
+            claim: None,
+            verification: None,
+            residue: BTreeSet::new(),
+        }
+    }
+
+    fn claim() -> Claim {
+        Claim {
+            record: record("ix-runtime/M33", "claim"),
+            launch: "m25/test-case".into(),
+            preparation: record("ix-runtime/M26", "prepared"),
+            reservation: Some(record("ix-runtime/M27", "seat")),
+            grant: record("ix-runtime/M27", "grant"),
+            operation: record("ix-runtime/M33", "operation"),
+            fence: record("ix-runtime/M26", "fence"),
+            native: Native {
+                thread: "thread".into(),
+                pane: "pane".into(),
+                process: "process".into(),
+                generation: "native-generation".into(),
+                provider_generation: "provider-generation".into(),
+            },
+            placement: Placement::Local,
+            expires: 30,
+        }
+    }
+
+    fn event(id: &str, subject: &str, revision: &str, claim: &Claim) -> Input<Event> {
+        Input {
+            occurrence: Occurrence {
+                issuer: "ix-runtime/M26".into(),
+                id: id.into(),
+            },
+            subject: subject.into(),
+            revision: revision.into(),
+            version: 1,
+            body: Event::Dispatch(Box::new(claim.clone())),
+        }
+    }
+
+    fn start_receipt(input: Input<Event>, claim: &Claim) -> Receipt<Event, State, Effect> {
         Receipt {
             original: input,
             result: Ok(Decision {
-                row: "m25-test-transition".into(),
-                state: state.into(),
-                effects,
+                row: "m25_t06_validating_1_1".into(),
+                state: State {
+                    phase: Phase::Starting,
+                    native: Some(claim.native.clone()),
+                    claim: Some(claim.record.clone()),
+                    ..initial_state(Phase::Validating)
+                },
+                effects: vec![Effect::Start(claim.clone())],
                 emits: Vec::new(),
-                evidence: Vec::new(),
+                evidence: vec![
+                    claim.record.clone(),
+                    claim.grant.clone(),
+                    claim.preparation.clone(),
+                ],
                 refusal: None,
             }),
         }
     }
 
+    fn seed_case(journal: &M25Journal, subject: &str) {
+        journal
+            .connection
+            .execute(
+                "INSERT INTO m25_cases(subject, revision, sequence, state_json)
+             VALUES (?1, 'm25-local/0', 0, ?2)",
+                params![
+                    subject,
+                    serde_json::to_string(&initial_state(Phase::Validating)).unwrap()
+                ],
+            )
+            .unwrap();
+    }
+
+    #[derive(Default)]
+    struct RecordingDispatcher {
+        calls: Vec<(Occurrence, u32, Effect)>,
+        readbacks: BTreeMap<String, String>,
+        uncertain_after_call: bool,
+    }
+
+    impl RecordingDispatcher {
+        fn key(occurrence: &Occurrence, effect_index: u32, effect: &Effect) -> String {
+            format!(
+                "{}:{}:{}:{}",
+                occurrence.issuer,
+                occurrence.id,
+                effect_index,
+                serde_json::to_string(effect).unwrap()
+            )
+        }
+    }
+
+    impl M25Dispatcher for RecordingDispatcher {
+        fn qualify(
+            &mut self,
+            _occurrence: &Occurrence,
+            _effect_index: u32,
+            _effect: &Effect,
+        ) -> Result<(), Refusal> {
+            Ok(())
+        }
+
+        fn dispatch(
+            &mut self,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<String, Refusal> {
+            self.calls
+                .push((occurrence.clone(), effect_index, effect.clone()));
+            if self.uncertain_after_call {
+                return Err(Refusal::Unknown);
+            }
+            let receipt = format!("owner-receipt-{}", self.calls.len());
+            self.readbacks
+                .insert(Self::key(occurrence, effect_index, effect), receipt.clone());
+            Ok(receipt)
+        }
+
+        fn receipt(
+            &mut self,
+            occurrence: &Occurrence,
+            effect_index: u32,
+            effect: &Effect,
+        ) -> Result<Option<String>, Refusal> {
+            Ok(self
+                .readbacks
+                .get(&Self::key(occurrence, effect_index, effect))
+                .cloned())
+        }
+    }
+
     #[test]
-    #[trace("FR-1577-AC-2")]
-    fn receipt_state_and_single_effect_intent_commit_atomically_with_exact_replay() {
+    #[trace("FR-1577-AC-2", "FR-020-AC-5")]
+    fn typed_start_replay_conflict_reopen_and_invocation_are_occurrence_scoped() {
         let directory = tempfile::tempdir().unwrap();
-        let mut journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
-        let created = accepted(
-            input("e380", "declaration", "owner-rev-1"),
-            "declared",
-            Vec::new(),
+        let database = directory.path().join("m25.sqlite");
+        let mut journal = M25Journal::open(&database).unwrap();
+        let claim = claim();
+        let event_a = event("dispatch-a", "m25/case-a", "m25-local/0", &claim);
+        let event_b = event("dispatch-b", "m25/case-b", "m25-local/0", &claim);
+        seed_case(&journal, &event_a.subject);
+        seed_case(&journal, &event_b.subject);
+        let receipt_a = start_receipt(event_a.clone(), &claim);
+        let receipt_b = start_receipt(event_b.clone(), &claim);
+        assert!(matches!(
+            journal
+                .commit(receipt_a, "event", Some("m25-local/0"), None)
+                .unwrap(),
+            Persisted::Inserted(_)
+        ));
+        journal
+            .commit(receipt_b.clone(), "event", Some("m25-local/0"), None)
+            .unwrap();
+        drop(journal);
+
+        let mut journal = M25Journal::open(&database).unwrap();
+        assert_eq!(
+            crate::launch::handle(&mut journal, &event_b),
+            Ok(Delivery::Replayed(receipt_b.result.clone().unwrap()))
         );
-        assert!(matches!(
+        let mut changed = event_b.clone();
+        let mut changed_claim = claim.clone();
+        changed_claim.expires += 1;
+        changed.body = Event::Dispatch(Box::new(changed_claim));
+        assert_eq!(
+            crate::launch::handle(&mut journal, &changed),
+            Err(Refusal::Conflict)
+        );
+
+        let mut dispatcher = RecordingDispatcher::default();
+        assert!(
             journal
-                .commit(created, None, Some("declared".to_owned()))
-                .unwrap(),
-            Persisted::Inserted(_)
-        ));
-
-        let event = input("e141", "seat-request", "owner-rev-1");
-        let receipt = accepted(event.clone(), "validating", vec!["request-seat".into()]);
-        assert!(matches!(
-            journal
-                .commit(receipt.clone(), Some("owner-rev-1"), None)
-                .unwrap(),
-            Persisted::Inserted(_)
-        ));
-        let stored: (String, String) = journal
-            .connection
-            .query_row(
-                "SELECT revision, state_json FROM m25_cases WHERE subject=?1",
-                ["m25/test-case"],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .unwrap();
-        assert_eq!(stored.0, "m25-local/1");
-        assert_eq!(stored.1, "\"validating\"");
-
-        let replay = journal
-            .receipt::<String, String, String>("m25/test-case", &event.occurrence)
-            .unwrap()
-            .unwrap();
-        assert_eq!(replay, receipt);
-        let changed = input("e141", "different-seat-request", "owner-rev-1");
-        assert_ne!(replay.original, changed);
-        let effect_status: String = journal
-            .connection
-            .query_row(
-                "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2",
-                params![event.occurrence.issuer, event.occurrence.id],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(effect_status, "pending");
-
-        let stale = accepted(
-            input("e145", "activation", "old-revision"),
-            "active",
-            Vec::new(),
+                .dispatch_occurrence(&event_b.occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        assert!(
+            !journal
+                .dispatch_occurrence(&event_b.occurrence, &mut dispatcher)
+                .unwrap()
         );
         assert_eq!(
-            journal.commit(stale, Some("old-revision"), None),
+            dispatcher.calls,
+            vec![(event_b.occurrence.clone(), 0, Effect::Start(claim))]
+        );
+        let status_a: String = journal.connection.query_row(
+            "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2 AND effect_index=0",
+            params![event_a.occurrence.issuer, event_a.occurrence.id],
+            |row| row.get(0),
+        ).unwrap();
+        let status_b: String = journal.connection.query_row(
+            "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2 AND effect_index=0",
+            params![event_b.occurrence.issuer, event_b.occurrence.id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(status_a, "pending");
+        assert_eq!(status_b, "settled");
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-2", "FR-020-AC-5")]
+    fn uncertain_start_readback_after_reopen_never_invokes_twice() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("m25.sqlite");
+        let claim = claim();
+        let input = event("dispatch-uncertain", "m25/test-case", "m25-local/0", &claim);
+        let mut journal = M25Journal::open(&database).unwrap();
+        seed_case(&journal, &input.subject);
+        journal
+            .commit(
+                start_receipt(input.clone(), &claim),
+                "event",
+                Some("m25-local/0"),
+                None,
+            )
+            .unwrap();
+
+        let mut first = RecordingDispatcher {
+            uncertain_after_call: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            journal.dispatch_occurrence(&input.occurrence, &mut first),
+            Err(Refusal::Unknown)
+        );
+        assert_eq!(
+            first.calls,
+            vec![(input.occurrence.clone(), 0, Effect::Start(claim.clone()))]
+        );
+        drop(journal);
+
+        let mut journal = M25Journal::open(&database).unwrap();
+        let mut readback = RecordingDispatcher::default();
+        readback.readbacks.insert(
+            RecordingDispatcher::key(&input.occurrence, 0, &Effect::Start(claim)),
+            "m33-owner-receipt".into(),
+        );
+        assert!(
+            journal
+                .dispatch_occurrence(&input.occurrence, &mut readback)
+                .unwrap()
+        );
+        assert!(readback.calls.is_empty());
+        assert!(
+            !journal
+                .dispatch_occurrence(&input.occurrence, &mut readback)
+                .unwrap()
+        );
+        let status: String = journal.connection.query_row(
+            "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2 AND effect_index=0",
+            params![input.occurrence.issuer, input.occurrence.id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(status, "settled");
+    }
+
+    #[test]
+    #[trace("FR-020-AC-5")]
+    fn cleanup_effects_settle_independently_by_occurrence_and_effect_index() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("m25.sqlite");
+        let input = event("cleanup", "m25/test-case", "m25-local/0", &claim());
+        let first = crate::launch::Residue {
+            resource: record("ix-runtime/M27", "seat-a"),
+            owner: "ix-runtime/M27".into(),
+        };
+        let second = crate::launch::Residue {
+            resource: record("ix-relay/M16", "pane-b"),
+            owner: "ix-relay/M16".into(),
+        };
+        let receipt = Receipt {
+            original: input.clone(),
+            result: Ok(Decision {
+                row: "m25_t19_failed_1_1".into(),
+                state: initial_state(Phase::Cleaning),
+                effects: vec![
+                    Effect::RequestOwnerDisposition(first.clone()),
+                    Effect::RequestOwnerDisposition(second.clone()),
+                ],
+                emits: Vec::new(),
+                evidence: Vec::new(),
+                refusal: None,
+            }),
+        };
+        let mut journal = M25Journal::open(&database).unwrap();
+        seed_case(&journal, &input.subject);
+        journal
+            .commit(receipt, "event", Some("m25-local/0"), None)
+            .unwrap();
+        let mut dispatcher = RecordingDispatcher::default();
+        assert!(
+            journal
+                .dispatch_occurrence(&input.occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        let mut statuses: Vec<String> = journal.connection.prepare(
+            "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2 ORDER BY effect_index",
+        ).unwrap().query_map(params![input.occurrence.issuer, input.occurrence.id], |row| row.get(0))
+            .unwrap().map(Result::unwrap).collect();
+        assert_eq!(statuses, vec!["settled", "pending"]);
+        assert!(
+            journal
+                .dispatch_occurrence(&input.occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        statuses = journal.connection.prepare(
+            "SELECT status FROM m25_effect_intents WHERE issuer=?1 AND occurrence_id=?2 ORDER BY effect_index",
+        ).unwrap().query_map(params![input.occurrence.issuer, input.occurrence.id], |row| row.get(0))
+            .unwrap().map(Result::unwrap).collect();
+        assert_eq!(statuses, vec!["settled", "settled"]);
+        assert_eq!(
+            dispatcher.calls,
+            vec![
+                (
+                    input.occurrence.clone(),
+                    0,
+                    Effect::RequestOwnerDisposition(first)
+                ),
+                (
+                    input.occurrence.clone(),
+                    1,
+                    Effect::RequestOwnerDisposition(second)
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    #[trace("FR-1577-AC-2", "FR-020-AC-5")]
+    fn first_transition_revision_is_monotone_and_wrong_kind_conflicts_before_decode() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
+        let claim = claim();
+        let input = event("first", "m25/test-case", "m25-local/0", &claim);
+        seed_case(&journal, &input.subject);
+        journal
+            .commit(
+                start_receipt(input.clone(), &claim),
+                "event",
+                Some("m25-local/0"),
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            journal.case(&input.subject).unwrap().unwrap().revision,
+            "m25-local/1"
+        );
+        let stale = start_receipt(
+            event("stale", &input.subject, "m25-local/0", &claim),
+            &claim,
+        );
+        assert_eq!(
+            journal.commit(stale, "event", Some("m25-local/0"), None),
             Err(Refusal::Stale)
+        );
+
+        journal
+            .connection
+            .execute(
+                "INSERT INTO m25_receipts(issuer, occurrence_id, kind, subject, receipt_json)
+             VALUES (?1, ?2, 'declaration', ?3, 'not-json')",
+                params!["ix-runtime/M26", "cross-kind", input.subject],
+            )
+            .unwrap();
+        let reused = event("cross-kind", &input.subject, "m25-local/1", &claim);
+        assert_eq!(
+            <M25Journal as Owner<Event, State, Effect, Evidence>>::original(
+                &mut journal,
+                &reused.subject,
+                &reused.occurrence
+            ),
+            Err(Refusal::Conflict)
+        );
+        assert_eq!(
+            journal.commit(start_receipt(reused, &claim), "event", None, None),
+            Err(Refusal::Conflict)
         );
     }
 
     #[test]
     #[trace("FR-1577-AC-2")]
     fn managed_owner_refuses_missing_peer_reads_before_dispatch() {
-        struct NeverCalled;
-        impl M25Dispatcher for NeverCalled {
-            fn qualify(&mut self, _: &[Effect]) -> Result<(), Refusal> {
-                panic!("peer is unavailable")
-            }
-            fn dispatch(&mut self, _: &[Effect]) -> Result<String, Refusal> {
-                panic!("provider must not run")
-            }
-            fn receipt(&mut self, _: &[Effect]) -> Result<Option<String>, Refusal> {
-                panic!("no attempted intent")
-            }
-        }
         let directory = tempfile::tempdir().unwrap();
         let mut journal = M25Journal::open(directory.path().join("m25.sqlite")).unwrap();
         let input = Input {
@@ -460,17 +852,18 @@ mod tests {
             subject: "m25/test-case".into(),
             revision: "owner-revision".into(),
             version: 1,
-            body: Event::Cancel(crate::Record {
-                issuer: "dev-team/launcher".into(),
-                id: "cancel".into(),
-                revision: "1".into(),
-            }),
+            body: Event::Cancel(record("dev-team/launcher", "cancel")),
         };
         assert_eq!(
             crate::launch::handle(&mut journal, &input),
             Err(Refusal::Unknown)
         );
-        let mut dispatcher = NeverCalled;
-        assert_eq!(journal.dispatch_next(&mut dispatcher), Ok(false));
+        let mut dispatcher = RecordingDispatcher::default();
+        assert!(
+            !journal
+                .dispatch_occurrence(&input.occurrence, &mut dispatcher)
+                .unwrap()
+        );
+        assert!(dispatcher.calls.is_empty());
     }
 }

@@ -185,7 +185,7 @@ fn launch(idle: bool, placement: m25::Placement) -> (LaunchStore, m25::Claim) {
 }
 
 #[test]
-#[trace("FR-1577-AC-2", "FR-1577-AC-6")]
+#[trace("FR-1577-AC-2", "FR-1577-AC-6", "FR-020-AC-5")]
 fn start_uses_original_claim_once_and_replay_returns_the_original() {
     let (mut store, claim) = launch(false, m25::Placement::Local);
     let event = input(
@@ -214,7 +214,7 @@ fn start_uses_original_claim_once_and_replay_returns_the_original() {
 }
 
 #[test]
-#[trace("FR-1577-AC-2")]
+#[trace("FR-1577-AC-2", "FR-020-AC-5")]
 fn commit_race_returns_only_the_other_attempts_recorded_intent() {
     let (mut owner, claim) = launch(false, m25::Placement::Local);
     let (mut winner, _) = launch(false, m25::Placement::Local);

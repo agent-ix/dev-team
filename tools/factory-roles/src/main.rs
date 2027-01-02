@@ -65,12 +65,14 @@ fn managed(database: Option<std::ffi::OsString>, extra: Option<std::ffi::OsStrin
     match launch::handle(&mut journal, &input) {
         Ok(_) => {
             let mut dispatcher = UnavailableDispatcher;
-            match journal.dispatch_next(&mut dispatcher) {
-                Ok(false) => ExitCode::SUCCESS,
-                Ok(true) => ExitCode::SUCCESS,
-                Err(reason) => {
-                    eprintln!("managed invocation refused: {reason}");
-                    ExitCode::FAILURE
+            loop {
+                match journal.dispatch_occurrence(&input.occurrence, &mut dispatcher) {
+                    Ok(false) => return ExitCode::SUCCESS,
+                    Ok(true) => continue,
+                    Err(reason) => {
+                        eprintln!("managed invocation refused: {reason}");
+                        return ExitCode::FAILURE;
+                    }
                 }
             }
         }
