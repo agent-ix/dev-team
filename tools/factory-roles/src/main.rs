@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use factory_roles::{
     Delivery, Input, Refusal,
     launch::{Declaration, Event},
-    launch_store::{ProductionOwner, UnavailableDispatcher},
+    launch_store::{ProductionDispatcher, ProductionOwner},
     renderer,
 };
 
@@ -149,7 +149,7 @@ fn managed(database: Option<std::ffi::OsString>, extra: Option<std::ffi::OsStrin
             return ExitCode::FAILURE;
         }
     };
-    let mut dispatcher = UnavailableDispatcher;
+    let mut dispatcher = ProductionDispatcher::default();
     match owner.invoke(&input, &mut dispatcher) {
         Ok(()) => ExitCode::SUCCESS,
         Err(reason) => {
