@@ -10,7 +10,7 @@ use ix_trace_rs::implements;
 use serde::Deserialize;
 
 use crate::guidance::{
-    Binding, BindingMode, Role, VerifiedOperation, VerifiedOperations, bindings,
+    Binding, BindingMode, Role, VerifiedOperation, VerifiedOperations, bindings, bindings_from,
 };
 
 const DEV_TEAM: &str = "f253da83143947cdcf21f562fb2183aa29cd51f0";
@@ -202,7 +202,9 @@ fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderEr
 
 #[cfg(test)]
 mod tests {
-    use super::owner_contract;
+    use std::path::Path;
+
+    use super::*;
     use ix_trace_rs::trace;
 
     const M25: &str = include_str!("../../../spec/machines/role-lane-launch/machine_m25.md");
@@ -244,6 +246,56 @@ mod tests {
             Some("ix://agent-ix/dev-team/FR-1630")
         );
         assert_eq!(authority(&first), authority(&second));
+    }
+
+    #[test]
+    #[ignore = "requires exact pinned owner repositories"]
+    #[trace("FR-019-AC-1")]
+    fn changing_one_binding_declaration_changes_only_its_role_output() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let repos = std::env::var_os("FACTORY_OWNER_REPOS").expect("owner repositories");
+        let repos = Path::new(&repos);
+        let original = include_str!("../role-bindings.tsv");
+        let changed = original.replace(
+            "planner\tClarify intake\tM01\tm01_t03\tmove\tE011",
+            "planner\tClarify intake\tM01\tm01_t03\tmove\tE012",
+        );
+        assert_ne!(original, changed);
+
+        let baseline = render_with_declarations(&root, repos, original).unwrap();
+        let repeated = render_with_declarations(&root, repos, original).unwrap();
+        let altered = render_with_declarations(&root, repos, &changed).unwrap();
+        assert_eq!(baseline, repeated);
+        assert_eq!(baseline.len(), Role::ALL.len());
+
+        let planner = Path::new(Role::Planner.installed());
+        assert_ne!(baseline[planner], altered[planner]);
+        for role in Role::ALL.into_iter().filter(|role| *role != Role::Planner) {
+            let path = Path::new(role.installed());
+            assert_eq!(
+                baseline[path],
+                altered[path],
+                "{} output changed",
+                role.name()
+            );
+        }
+
+        let before: Vec<_> = baseline[planner].lines().collect();
+        let after: Vec<_> = altered[planner].lines().collect();
+        assert_eq!(before.len(), after.len());
+        let changed: Vec<_> = before
+            .iter()
+            .zip(&after)
+            .enumerate()
+            .filter_map(|(index, (old, new))| (old != new).then_some(index))
+            .collect();
+        assert_eq!(changed.len(), 1, "exactly one ordered row must change");
+        let row = changed[0];
+        assert!(before[row].starts_with("| Clarify intake |"));
+        assert!(before[row].contains("ix://agent-ix/ix-board/E011"));
+        assert!(before[row].contains("Use only the current authorized owner command"));
+        assert!(after[row].starts_with("| Clarify intake |"));
+        assert!(after[row].contains("| — | Owner command or exact receipt unavailable |"));
     }
 }
 
@@ -316,12 +368,12 @@ fn verify_operation(
         )));
     }
     let receipt = events
-        .get(binding.receipt)
+        .get(binding.receipt.as_str())
         .ok_or_else(|| RenderError::Binding(format!("unallocated receipt {}", binding.receipt)))?;
     let exact_receipt =
         *receipt == row.event || row.emitted_events.iter().any(|event| event == receipt);
-    let mode = match (binding.kind, exact_receipt) {
-        ("move", true) if role_actor(role, binding.owner, &row.actor) => BindingMode::Command,
+    let mode = match (binding.kind.as_str(), exact_receipt) {
+        ("move", true) if role_actor(role, &binding.owner, &row.actor) => BindingMode::Command,
         ("observed", true) => BindingMode::Observation,
         ("move", true) if binding.owner == "M35" && binding.row == "m35_t06_created_1_1" => {
             BindingMode::Observation
@@ -331,7 +383,7 @@ fn verify_operation(
     };
     Ok(VerifiedOperation {
         role,
-        machine: binding.owner,
+        machine: binding.owner.clone(),
         operation: row.operation.clone(),
         model_revision: source.revision,
         actor: actor.id.clone(),
@@ -410,6 +462,14 @@ fn check_protocol(root: &Path, repos: &Path) -> Result<(), RenderError> {
 
 /// Verify renderable owner bindings from their exact immutable operations.
 pub fn verified_operations(root: &Path, repos: &Path) -> Result<VerifiedOperations, RenderError> {
+    verified_operations_for(root, repos, &bindings())
+}
+
+fn verified_operations_for(
+    root: &Path,
+    repos: &Path,
+    declared: &[Binding],
+) -> Result<VerifiedOperations, RenderError> {
     check_protocol(root, repos)?;
     let catalog = read_blob(
         root,
@@ -437,24 +497,28 @@ pub fn verified_operations(root: &Path, repos: &Path) -> Result<VerifiedOperatio
     let mut contracts = BTreeMap::new();
     let mut unique = BTreeSet::new();
     let mut operations = Vec::new();
-    for binding in bindings() {
+    for binding in declared {
         let role = Role::ALL
             .into_iter()
             .find(|role| role.name() == binding.role)
             .ok_or_else(|| RenderError::Binding(format!("unknown role {}", binding.role)))?;
-        if !unique.insert((binding.role, binding.owner, binding.row)) {
+        if !unique.insert((
+            binding.role.clone(),
+            binding.owner.clone(),
+            binding.row.clone(),
+        )) {
             return Err(RenderError::Binding(format!(
                 "duplicate role row {}",
                 binding.row
             )));
         }
-        let owner =
-            source(binding.owner).ok_or_else(|| RenderError::Binding(binding.owner.to_string()))?;
-        let contract = match contracts.entry(binding.owner) {
+        let owner = source(&binding.owner)
+            .ok_or_else(|| RenderError::Binding(binding.owner.to_string()))?;
+        let contract = match contracts.entry(binding.owner.clone()) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::btree_map::Entry::Vacant(entry) => entry.insert(owner_contract(
                 &read_blob(root, repos, owner)?,
-                binding.owner,
+                &binding.owner,
             )?),
         };
         operations.push(verify_operation(&binding, role, owner, contract, &events)?);
@@ -465,10 +529,19 @@ pub fn verified_operations(root: &Path, repos: &Path) -> Result<VerifiedOperatio
 /// Render all installed role references from the pinned owner tables.
 #[implements("FR-019-AC-1")]
 pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, RenderError> {
-    let verified = verified_operations(root, repos)?;
+    render_with_declarations(root, repos, include_str!("../role-bindings.tsv"))
+}
+
+#[implements("FR-019-AC-1")]
+fn render_with_declarations(
+    root: &Path,
+    repos: &Path,
+    declarations: &str,
+) -> Result<BTreeMap<PathBuf, String>, RenderError> {
+    let parsed = bindings_from(declarations);
+    let verified = verified_operations_for(root, repos, &parsed)?;
     let mut owners = BTreeMap::new();
     let mut output = BTreeMap::new();
-    let parsed: Vec<_> = bindings().collect();
     for role in Role::ALL {
         let path = PathBuf::from(role.installed());
         let mut guide = format!("# Managed factory guidance for {}\n\n", role.name());
@@ -481,14 +554,17 @@ pub fn render(root: &Path, repos: &Path) -> Result<BTreeMap<PathBuf, String>, Re
             .zip(&verified.0)
             .filter(|(_, operation)| operation.role == role)
         {
-            if !owners.contains_key(binding.owner) {
-                owners.insert(binding.owner, table_rows(root, repos, binding.owner)?);
+            if !owners.contains_key(&binding.owner) {
+                owners.insert(
+                    binding.owner.clone(),
+                    table_rows(root, repos, &binding.owner)?,
+                );
             }
-            let owner = source(binding.owner)
+            let owner = source(&binding.owner)
                 .ok_or_else(|| RenderError::Binding(binding.owner.to_string()))?;
             let row = owners
-                .get(binding.owner)
-                .and_then(|rows| rows.get(binding.row))
+                .get(&binding.owner)
+                .and_then(|rows| rows.get(&binding.row))
                 .ok_or_else(|| {
                     RenderError::Binding(format!(
                         "{}/{} is unavailable",
