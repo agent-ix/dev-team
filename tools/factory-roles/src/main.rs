@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 use factory_roles::{
     Input, Refusal,
-    launch::{self, Event},
-    launch_store::{M25Journal, UnavailableDispatcher},
+    launch::Event,
+    launch_store::{ProductionOwner, UnavailableDispatcher},
     renderer,
 };
 
@@ -55,27 +55,16 @@ fn managed(database: Option<std::ffi::OsString>, extra: Option<std::ffi::OsStrin
             return ExitCode::FAILURE;
         }
     };
-    let mut journal = match M25Journal::open(Path::new(&database)) {
+    let mut owner = match ProductionOwner::open(Path::new(&database)) {
         Ok(journal) => journal,
         Err(reason) => {
             eprintln!("managed invocation refused: {reason}");
             return ExitCode::FAILURE;
         }
     };
-    match launch::handle(&mut journal, &input) {
-        Ok(_) => {
-            let mut dispatcher = UnavailableDispatcher;
-            loop {
-                match journal.dispatch_occurrence(&input.occurrence, &mut dispatcher) {
-                    Ok(false) => return ExitCode::SUCCESS,
-                    Ok(true) => continue,
-                    Err(reason) => {
-                        eprintln!("managed invocation refused: {reason}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-            }
-        }
+    let mut dispatcher = UnavailableDispatcher;
+    match owner.invoke(&input, &mut dispatcher) {
+        Ok(()) => ExitCode::SUCCESS,
         Err(reason) => {
             eprintln!("managed invocation refused: {reason}");
             ExitCode::FAILURE
