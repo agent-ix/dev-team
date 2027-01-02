@@ -218,6 +218,7 @@ fn acceptance_criteria(source: &str, requirement: &str) -> Vec<String> {
                 .take_while(|character| *character == marker)
                 .count();
             if width >= 3 {
+                in_table = false;
                 in_fence = Some((marker, width));
                 continue;
             }
@@ -324,7 +325,18 @@ mod tests {
     #[test]
     #[trace("FR-021-AC-1")]
     fn requirement_index_includes_only_declared_acceptance_criteria() {
-        let source = "# FR-1577\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-90 | unrelated table |\n\n## Acceptance Criteria\n\n| ID | Criteria | Verification |\n|---|---|---|\n| FR-1577-AC-1 | First | Test |\n| FR-1577-AC-2 | Second | Test |\n| FR-1577-AC-nope | Invalid | Test |\n| FR-15770-AC-3 | Other requirement | Test |\n\n| ID | Criteria | Change |\n|---|---|---|\n| FR-1577-AC-9 | retired history row | Retired |\n\nExample: FR-1577-AC-4\n\n```markdown\n| FR-1577-AC-5 | Example | Test |\n```\n\n## Dependencies\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-6 | unrelated table |\n";
+        let source = concat!(
+            "# FR-1577\n\n| ID | Criteria |\n|---|---|\n| FR-1577-AC-90 | unrelated table |\n\n",
+            "## Acceptance Criteria\n\n| ID | Criteria | Verification |\n|---|---|---|\n",
+            "| FR-1577-AC-1 | First | Test |\n| FR-1577-AC-2 | Second | Test |\n",
+            "| FR-1577-AC-nope | Invalid | Test |\n| FR-15770-AC-3 | Other requirement | Test |\n",
+            "```markdown\n| FR-1577-AC-5 | Example | Test |\n```\n",
+            "| FR-1577-AC-10 | retired row after fence | Retired |\n\n",
+            "| ID | Criteria | Change |\n|---|---|---|\n",
+            "| FR-1577-AC-9 | retired history row | Retired |\n\n",
+            "Example: FR-1577-AC-4\n\n## Dependencies\n\n",
+            "| ID | Criteria |\n|---|---|\n| FR-1577-AC-6 | unrelated table |\n",
+        );
         assert_eq!(
             acceptance_criteria(source, "FR-1577"),
             ["FR-1577-AC-1", "FR-1577-AC-2"]
