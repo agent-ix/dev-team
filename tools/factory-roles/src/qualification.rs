@@ -199,7 +199,12 @@ pub struct State {
 mod record_key_map {
     use std::collections::BTreeMap;
 
-    use serde::{Deserialize, Deserializer, Serializer, de::Error, ser::SerializeSeq};
+    use serde::{
+        Deserializer, Serializer,
+        de::{Error, IgnoredAny, MapAccess, SeqAccess, Visitor},
+        ser::SerializeSeq,
+    };
+    use std::fmt;
 
     use crate::Record;
 
@@ -219,18 +224,46 @@ mod record_key_map {
         sequence.end()
     }
 
+    struct ObservationsVisitor;
+
+    impl<'de> Visitor<'de> for ObservationsVisitor {
+        type Value = BTreeMap<Record, Observation>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("an M76 observation pair sequence or legacy empty object")
+        }
+
+        fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+        where
+            A: SeqAccess<'de>,
+        {
+            let mut observations = BTreeMap::new();
+            while let Some((record, observation)) = sequence.next_element()? {
+                if observations.insert(record, observation).is_some() {
+                    return Err(A::Error::custom("duplicate M76 observation identity"));
+                }
+            }
+            Ok(observations)
+        }
+
+        fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            if map.next_key::<IgnoredAny>()?.is_some() {
+                return Err(A::Error::custom(
+                    "legacy M76 observation object must be empty",
+                ));
+            }
+            Ok(BTreeMap::new())
+        }
+    }
+
     pub fn deserialize<'de, D>(deserializer: D) -> Result<BTreeMap<Record, Observation>, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let entries = Vec::<(Record, Observation)>::deserialize(deserializer)?;
-        let mut observations = BTreeMap::new();
-        for (record, observation) in entries {
-            if observations.insert(record, observation).is_some() {
-                return Err(D::Error::custom("duplicate M76 observation identity"));
-            }
-        }
-        Ok(observations)
+        deserializer.deserialize_any(ObservationsVisitor)
     }
 }
 

@@ -517,6 +517,16 @@ mod tests {
     }
 
     #[test]
+    fn empty_legacy_observation_object_remains_readable() {
+        let state = state();
+        let encoded = serde_json::to_string(&state).expect("serialize current M76 state");
+        let legacy = encoded.replace("\"observations\":[]", "\"observations\":{}");
+        assert_ne!(legacy, encoded);
+        let decoded: State = serde_json::from_str(&legacy).expect("read legacy empty map");
+        assert_eq!(decoded, state);
+    }
+
+    #[test]
     fn admission_receipt_and_initial_state_survive_owner_restart_once() {
         let directory = tempfile::tempdir().expect("temporary journal directory");
         let path = directory.path().join("m76.sqlite");
