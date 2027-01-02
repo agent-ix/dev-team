@@ -5,7 +5,7 @@ use factory_roles::assessment as m67;
 use factory_roles::guidance::{self, Role, Selection, Stop, StopDisposition, Turn, TurnOwner};
 use factory_roles::launch as m25;
 use factory_roles::worktree as m35;
-use factory_roles::worktree_owner::{self, CaseBindingReadbackV2};
+use factory_roles::worktree_owner::{self, BoardCliCaseBindingReadbackV2, CaseBindingReadbackV2};
 use factory_roles::{
     Admission, Case, Decision, Delivery, Input, Occurrence, Owner, Persisted, Receipt, Record,
     Refusal, renderer,
@@ -1947,6 +1947,41 @@ fn production_m35_entry_refuses_when_board_m12_readback_is_unavailable() {
         Err(Refusal::Unknown)
     );
     assert!(board.called);
+    assert!(store.receipts.is_empty());
+}
+
+#[test]
+#[trace("FR-1596-AC-2")]
+fn production_m35_entry_refuses_when_board_cli_is_unavailable() {
+    let build = m35::Build {
+        request: record("ix-build/M36", "request-cli-m12"),
+        owner: "queue-7".into(),
+        operation: record("ix-build/M36", "operation-cli-m12"),
+        worktree: worktree(),
+        case_binding: Some(build_case_binding_v2(
+            &worktree(),
+            &record("ix-build/M36", "operation-cli-m12"),
+        )),
+        source: "source-cli-m12".into(),
+        execution: None,
+    };
+    let mut store = worktree_store(m35::Phase::Editing);
+    set_original_build_evidence(&mut store, &build);
+    let mut event = input(
+        "ix-build:queue-7/queue-controller",
+        "request-cli-m12/E163",
+        m35::Event::Queue(build),
+    );
+    event.version = 2;
+    let mut board = BoardCliCaseBindingReadbackV2::with_executable(
+        "dev-team",
+        "/missing/ix-board-production-test-binary",
+    );
+
+    assert_eq!(
+        worktree_owner::handle(&mut store, &mut board, &event),
+        Err(Refusal::Unknown)
+    );
     assert!(store.receipts.is_empty());
 }
 
