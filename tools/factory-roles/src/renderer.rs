@@ -169,12 +169,20 @@ fn read_blob(root: &Path, repos: &Path, source: Source) -> Result<String, Render
     }
 }
 
+#[implements("FR-019-AC-1")]
 fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderError> {
     let frontmatter = source
         .strip_prefix("---\n")
         .and_then(|source| source.split_once("\n---\n"))
         .ok_or_else(|| RenderError::Binding(format!("missing {machine} owner frontmatter")))?;
-    let artifact: OwnerArtifact = yaml_serde::from_str(frontmatter.0)
+    let value: serde_json::Value = yaml_serde::from_str(frontmatter.0)
+        .map_err(|error| RenderError::Binding(format!("{machine}: {error}")))?;
+    let operating = value
+        .get("operating_contract")
+        .ok_or_else(|| RenderError::Binding(format!("{machine}: missing operating_contract")))?;
+    factory_machine::model::validate_operating_contract(operating)
+        .map_err(|error| RenderError::Binding(format!("{machine}: {error}")))?;
+    let artifact: OwnerArtifact = serde_json::from_value(value)
         .map_err(|error| RenderError::Binding(format!("{machine}: {error}")))?;
     let expected = match machine {
         "M07" => "M07-CoordinatorPass",
@@ -190,6 +198,53 @@ fn owner_contract(source: &str, machine: &str) -> Result<OwnerContract, RenderEr
         )));
     }
     Ok(artifact.operating_contract)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::owner_contract;
+    use ix_trace_rs::trace;
+
+    const M25: &str = include_str!("../../../spec/machines/role-lane-launch/machine_m25.md");
+
+    #[test]
+    #[trace("FR-019-AC-1", "FR-021-AC-1")]
+    fn rejects_operating_contract_fields_the_shared_machine_parser_rejects() {
+        let valid = owner_contract(M25, "M25");
+        assert!(valid.is_ok());
+
+        let mutated = M25.replacen(
+            "operating_contract:\n",
+            "operating_contract:\n  renderer_only_field: true\n",
+            1,
+        );
+        assert_ne!(mutated, M25);
+        assert!(owner_contract(&mutated, "M25").is_err());
+    }
+
+    #[test]
+    #[trace("FR-019-AC-1")]
+    fn accepted_declaration_change_is_parsed_deterministically() {
+        let changed = M25.replacen(
+            "    - id: authorized_launcher\n      authority: ix://agent-ix/dev-team/FR-1577",
+            "    - id: authorized_launcher\n      authority: ix://agent-ix/dev-team/FR-1630",
+            1,
+        );
+        let first = owner_contract(&changed, "M25").unwrap();
+        let second = owner_contract(&changed, "M25").unwrap();
+        let authority = |contract: &super::OwnerContract| {
+            contract
+                .actors
+                .iter()
+                .find(|actor| actor.id == "authorized_launcher")
+                .map(|actor| actor.authority.clone())
+        };
+        assert_eq!(
+            authority(&first).as_deref(),
+            Some("ix://agent-ix/dev-team/FR-1630")
+        );
+        assert_eq!(authority(&first), authority(&second));
+    }
 }
 
 // A declared controller/projection actor is never an executable role command.
